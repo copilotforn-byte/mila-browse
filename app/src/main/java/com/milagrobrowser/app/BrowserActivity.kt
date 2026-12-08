@@ -1418,9 +1418,7 @@ open class BrowserActivity : Activity(), ProfileSessionOwner {
     }
 
     private fun safeNavigate(tab: BrowserTab, raw: String) {
-        val uri = runCatching { raw.toUri() }.getOrNull() ?: return
-        val scheme = uri.scheme?.lowercase()
-        if (scheme == "https" || scheme == "http") navigateTo(tab, uri.toString())
+        if (BrowserAddressPolicy.isWebDestination(raw)) navigateTo(tab, raw.trim())
     }
 
     private fun requestSiteGeolocation(origin: String, callback: GeolocationPermissions.Callback) {
@@ -3541,12 +3539,8 @@ open class BrowserActivity : Activity(), ProfileSessionOwner {
         hideAddressSuggestions()
         val raw = address.text.toString().trim()
         if (raw.isBlank()) return
-        val url = when {
-            raw.matches(Regex("^[a-zA-Z][a-zA-Z0-9+.-]*://.*")) -> raw
-            raw.contains(" ") -> AppPrefs.searchUrl(this, raw, options)
-            raw.contains(".") -> "https://$raw"
-            else -> AppPrefs.searchUrl(this, raw, options)
-        }
+        val url = BrowserAddressPolicy.resolve(raw) { query -> AppPrefs.searchUrl(this, query, options) }
+            ?: return
         activeTab?.let { navigateTo(it, url) }
         (getSystemService(Context.INPUT_METHOD_SERVICE) as? InputMethodManager)
             ?.hideSoftInputFromWindow(address.windowToken, 0)

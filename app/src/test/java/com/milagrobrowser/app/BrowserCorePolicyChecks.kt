@@ -76,6 +76,19 @@ fun main() {
     check(BrowserMemoryPolicy.warmBackgroundTabsForTrim(10, 5, 5) == 1) // Running low.
     check(BrowserMemoryPolicy.warmBackgroundTabsForTrim(40, 5, 5) == 0) // Background pressure.
     check(BrowserMemoryPolicy.warmBackgroundTabsForTrim(5, 3, 5) == 3)  // Moderate/no change above configured cap.
+    check(BrowserAddressPolicy.resolve("https://example.com/path?q=a", { it }) == "https://example.com/path?q=a")
+    check(BrowserAddressPolicy.resolve("example.com/path", { it }) == "https://example.com/path")
+    check(BrowserAddressPolicy.resolve("www.example.org", { it }) == "https://www.example.org")
+    check(BrowserAddressPolicy.resolve("mila browse") { "search:$it" } == "search:mila browse")
+    check(BrowserAddressPolicy.resolve("javascript:alert(1)", { it }) == "javascript:alert(1)")
+    check(BrowserAddressPolicy.resolve("intent://open#Intent;scheme=https;end", { it }) == "intent://open#Intent;scheme=https;end")
+    check(BrowserAddressPolicy.resolve("https://", { it }) == "https://")
+    check(BrowserAddressPolicy.resolve("", { it }) == null)
+    check(BrowserAddressPolicy.isWebDestination("https://example.com"))
+    check(BrowserAddressPolicy.isWebDestination("http://localhost:8080"))
+    check(!BrowserAddressPolicy.isWebDestination("javascript:alert(1)"))
+    check(!BrowserAddressPolicy.isWebDestination("intent://open#Intent;scheme=https;end"))
+    check(!BrowserAddressPolicy.isWebDestination("https://"))
     check(SearchEngineCatalog.normalize("duckduckgo") == "duckduckgo")
     check(SearchEngineCatalog.normalize("custom") == SearchEngineCatalog.DEFAULT_ID)
     check(SearchEngineCatalog.normalizeOverride("custom").isEmpty())
@@ -140,5 +153,5 @@ fun main() {
         val shortPhone = BrowserLayoutPolicy.resolve(412, 690, false, false)
         check(shortPhone.compactControls)
     }
-    println("Browser core checks passed: renderer-pool 5, pop-up policy 5, memory policy 6, search catalog 6, profile routing 14, tab-session 9, adaptive layout 12")
+    println("Browser core checks passed: address policy 13, renderer-pool 5, pop-up policy 5, memory policy 6, search catalog 6, profile routing 14, tab-session 9, adaptive layout 12")
 }
