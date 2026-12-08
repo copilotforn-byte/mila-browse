@@ -1,23 +1,27 @@
 package com.milagrobrowser.app
 
+/** Stable identity required by the tab-session model; deliberately contains no Android types. */
+internal interface BrowserTabIdentity {
+    val sessionId: String
+}
+
 /**
  * Owns one profile window's ordered tab set and selected-tab identity.
- * The UI may inspect the ordered tabs but must mutate membership through this type,
- * keeping selection valid when tabs are closed or replaced after renderer failure.
+ * Generic tab identities keep membership/selection rules testable without WebView or Activity.
  */
-internal class BrowserTabSession {
-    private val entries = mutableListOf<BrowserTab>()
-    val tabs: List<BrowserTab> get() = entries
-    var activeTab: BrowserTab? = null
+internal class BrowserTabSession<T : BrowserTabIdentity> {
+    private val entries = mutableListOf<T>()
+    val tabs: List<T> get() = entries
+    var activeTab: T? = null
         private set
 
-    fun add(tab: BrowserTab) {
+    fun add(tab: T) {
         require(entries.none { it === tab }) { "Tab is already registered" }
         require(entries.none { it.sessionId == tab.sessionId }) { "Tab session ID is already registered" }
         entries.add(tab)
     }
 
-    fun select(tab: BrowserTab?) {
+    fun select(tab: T?) {
         if (tab == null) {
             activeTab = null
             return
@@ -26,14 +30,14 @@ internal class BrowserTabSession {
         activeTab = tab
     }
 
-    fun remove(tab: BrowserTab): Boolean {
+    fun remove(tab: T): Boolean {
         val removed = entries.remove(tab)
         if (removed && activeTab === tab) activeTab = null
         return removed
     }
 
     /** Replace a tab without changing its stable identity or its position in the switcher. */
-    fun replaceAt(index: Int, replacement: BrowserTab) {
+    fun replaceAt(index: Int, replacement: T) {
         require(index in entries.indices) { "Tab index is outside this browser session" }
         val current = entries[index]
         require(current.sessionId == replacement.sessionId) { "Replacement must retain the tab identity" }
@@ -49,8 +53,8 @@ internal class BrowserTabSession {
         activeTab = null
     }
 
-    fun contains(tab: BrowserTab): Boolean = entries.any { it === tab }
-    fun indexOf(tab: BrowserTab): Int = entries.indexOf(tab)
+    fun contains(tab: T): Boolean = entries.any { it === tab }
+    fun indexOf(tab: T): Int = entries.indexOf(tab)
     val size: Int get() = entries.size
     val isEmpty: Boolean get() = entries.isEmpty()
 }

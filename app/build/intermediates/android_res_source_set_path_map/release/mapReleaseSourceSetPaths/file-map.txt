@@ -1,9 +1,0 @@
-com.milagrobrowser.app-pngs-0 /workspace/mila/app/build/generated/res/pngs/release
-com.milagrobrowser.app-updated_navigation_xml-1 /workspace/mila/app/build/generated/updated_navigation_xml/release
-com.milagrobrowser.app-packageReleaseResources-2 /workspace/mila/app/build/intermediates/incremental/release/packageReleaseResources/merged.dir
-com.milagrobrowser.app-packageReleaseResources-3 /workspace/mila/app/build/intermediates/incremental/release/packageReleaseResources/stripped.dir
-com.milagrobrowser.app-merged-not-compiled-resources-4 /workspace/mila/app/build/intermediates/merged-not-compiled-resources/release
-com.milagrobrowser.app-release-5 /workspace/mila/app/build/intermediates/merged_res/release/mergeReleaseResources
-com.milagrobrowser.app-main-6 /workspace/mila/app/src/main/res
-com.milagrobrowser.app-release-7 /workspace/mila/app/src/release/res
-gradleHome-0 /home/user/.gradle

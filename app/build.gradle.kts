@@ -56,14 +56,21 @@ dependencies {
 
 // Dependency-free regression checks for the renderer budget policy. They run on the
 // build JVM and do not require an Android emulator or a third-party test framework.
-tasks.register<JavaExec>("verifyBrowserRendererPoolPolicy") {
+tasks.register<JavaExec>("verifyBrowserCorePolicies") {
     group = "verification"
-    description = "Runs deterministic renderer-pool policy regression checks."
+    description = "Runs deterministic browser, profile-routing, tab and renderer policy regression checks."
     dependsOn("compileDebugUnitTestKotlin")
-    mainClass.set("com.milagrobrowser.app.BrowserRendererPoolPolicyChecksKt")
+    mainClass.set("com.milagrobrowser.app.BrowserCorePolicyChecksKt")
     classpath = files(
         layout.buildDirectory.dir("intermediates/built_in_kotlinc/debugUnitTest/compileDebugUnitTestKotlin/classes"),
         layout.buildDirectory.dir("intermediates/built_in_kotlinc/debug/compileDebugKotlin/classes"),
         configurations.getByName("debugRuntimeClasspath")
     )
+}
+
+// Keep the earlier task name as a compatibility alias for existing local workflows.
+tasks.register("verifyBrowserRendererPoolPolicy") {
+    group = "verification"
+    description = "Compatibility alias for verifyBrowserCorePolicies."
+    dependsOn("verifyBrowserCorePolicies")
 }

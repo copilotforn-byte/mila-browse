@@ -3,7 +3,6 @@ package com.milagrobrowser.app
 import androidx.core.content.edit
 import androidx.core.net.toUri
 import android.content.Context
-import android.net.Uri
 import java.io.File
 import java.util.UUID
 
@@ -20,7 +19,6 @@ data class BrowserOptions(
     val javaScript: Boolean = true,
     val desktopMode: Boolean = false,
     val blockTrackers: Boolean = false,
-    val customHomePage: String = "",
     val loadImages: Boolean = true,
     val acceptCookies: Boolean = true,
     val thirdPartyCookies: Boolean = true,
@@ -38,7 +36,6 @@ data class BrowserOptions(
     val restoreLastSession: Boolean = true,
     val useSystemAutofill: Boolean = true,
     val translationLanguage: String = "en",
-    val customSearchUrl: String = "",
     val blockedHosts: String = "",
     val customCss: String = "",
     val darkWebPages: Boolean = false,
@@ -218,7 +215,6 @@ object Profiles {
             javaScript = p.getBoolean("js_$id", g.getBoolean("default_js", true)),
             desktopMode = p.getBoolean("desktop_$id", g.getBoolean("default_desktop", false)),
             blockTrackers = p.getBoolean("trackers_$id", g.getBoolean("default_trackers", false)),
-            customHomePage = p.getString("home_$id", "") ?: "",
             loadImages = p.getBoolean("images_$id", g.getBoolean("default_images", true)),
             acceptCookies = p.getBoolean("cookies_$id", g.getBoolean("default_cookies", true)),
             thirdPartyCookies = p.getBoolean("thirdparty_$id", g.getBoolean("default_thirdparty", true)),
@@ -233,12 +229,11 @@ object Profiles {
                 ?: if (p.getBoolean("desktop_$id", g.getBoolean("default_desktop", false))) "desktop_chrome_windows"
                 else (g.getString("default_user_agent", "android_chrome") ?: "android_chrome"),
             cacheMode = p.getString("cache_$id", g.getString("default_cache", "default")) ?: "default",
-            searchEngine = p.getString("search_engine_$id", "") ?: "",
+            searchEngine = SearchEngineCatalog.normalizeOverride(p.getString("search_engine_$id", "") ?: ""),
             searchSuggestions = p.getBoolean("suggestions_$id", g.getBoolean("search_suggestions", true)),
             restoreLastSession = p.getBoolean("restore_session_$id", g.getBoolean("restore_last_session", true)),
             useSystemAutofill = p.getBoolean("autofill_$id", g.getBoolean("system_autofill", true)),
             translationLanguage = LanguageCatalog.normalize(p.getString("translate_language_$id", g.getString("translation_language", "en")) ?: "en"),
-            customSearchUrl = p.getString("search_url_$id", "") ?: "",
             blockedHosts = p.getString("blocked_hosts_$id", "") ?: "",
             customCss = p.getString("custom_css_$id", "") ?: "",
             darkWebPages = p.getBoolean("dark_pages_$id", g.getBoolean("default_dark_pages", false)),
@@ -274,7 +269,6 @@ object Profiles {
             bool("zoomcontrols_", o.zoomControls, global.getBoolean("default_zoom_controls", true))
             int("zoom_", o.textZoom, global.getInt("default_text_zoom", 100))
             string("font_family_", BrowserFontCatalog.normalize(o.fontFamilyPreset), global.getString("default_font_family", "system") ?: "system")
-            string("home_", o.customHomePage)
             string("ua_", o.customUserAgent.trim(), global.getString("default_custom_user_agent", "") ?: "")
             string("ua_preset_", o.userAgentPreset, global.getString("default_user_agent", "android_chrome") ?: "android_chrome")
             string("cache_", o.cacheMode, global.getString("default_cache", "default") ?: "default")
@@ -283,7 +277,6 @@ object Profiles {
             bool("restore_session_", o.restoreLastSession, global.getBoolean("restore_last_session", true))
             bool("autofill_", o.useSystemAutofill, global.getBoolean("system_autofill", true))
             string("translate_language_", LanguageCatalog.normalize(o.translationLanguage), global.getString("translation_language", "en") ?: "en")
-            string("search_url_", o.customSearchUrl.trim())
             string("blocked_hosts_", o.blockedHosts.trim())
             string("custom_css_", o.customCss)
             bool("dark_pages_", o.darkWebPages, global.getBoolean("default_dark_pages", false))
@@ -434,35 +427,12 @@ object AppPrefs {
     fun putBool(context: Context, key: String, value: Boolean) = prefs(context).edit {putBoolean(key, value)}
     fun putInt(context: Context, key: String, value: Int) = prefs(context).edit {putInt(key, value)}
     fun defaultStartPage(context: Context): String = "mila://home"
-    fun searchUrl(context: Context, query: String): String {
-        val encoded = Uri.encode(query)
-        val template = string(context, "custom_search_url", "")
-        if (string(context, "search_engine", "google") == "custom" && template.contains("%s")) return template.replace("%s", encoded)
-        return when (string(context, "search_engine", "google")) {
-            "duckduckgo" -> "https://duckduckgo.com/?q=$encoded"
-            "brave" -> "https://search.brave.com/search?q=$encoded"
-            "bing" -> "https://www.bing.com/search?q=$encoded"
-            "startpage" -> "https://www.startpage.com/sp/search?query=$encoded"
-            "qwant" -> "https://www.qwant.com/?q=$encoded"
-            "ecosia" -> "https://www.ecosia.org/search?q=$encoded"
-            else -> "https://www.google.com/search?q=$encoded"
-        }
-    }
+    fun searchUrl(context: Context, query: String): String = SearchEngineCatalog.url(
+        string(context, "search_engine", SearchEngineCatalog.DEFAULT_ID), query
+    )
 
-    fun searchUrl(context: Context, query: String, options: BrowserOptions): String {
-        val encoded = Uri.encode(query)
-        val engine = options.searchEngine.ifBlank { string(context, "search_engine", "google") }
-        val template = options.customSearchUrl.ifBlank { string(context, "custom_search_url", "") }
-        if (engine == "custom" && template.contains("%s")) return template.replace("%s", encoded)
-        return when (engine) {
-            "duckduckgo" -> "https://duckduckgo.com/?q=$encoded"
-            "brave" -> "https://search.brave.com/search?q=$encoded"
-            "bing" -> "https://www.bing.com/search?q=$encoded"
-            "startpage" -> "https://www.startpage.com/sp/search?query=$encoded"
-            "qwant" -> "https://www.qwant.com/?q=$encoded"
-            "ecosia" -> "https://www.ecosia.org/search?q=$encoded"
-            else -> "https://www.google.com/search?q=$encoded"
-        }
-    }
+    fun searchUrl(context: Context, query: String, options: BrowserOptions): String = SearchEngineCatalog.url(
+        options.searchEngine.ifBlank { string(context, "search_engine", SearchEngineCatalog.DEFAULT_ID) }, query
+    )
 
 }

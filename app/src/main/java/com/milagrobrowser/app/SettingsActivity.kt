@@ -479,7 +479,7 @@ class SettingsActivity : Activity() {
             "Page" -> {
                 section(content, "Start, search and page")
                 card(content) {
-                    row("Search engine", searchLabel(profileOptions.searchEngine.ifBlank { AppPrefs.string(this@SettingsActivity, "search_engine", "google") }), "") { chooseProfileSearch() }
+                    row("Search engine", if (profileOptions.searchEngine.isBlank()) "Use app default" else searchLabel(profileOptions.searchEngine), "") { chooseProfileSearch() }
                     divider(this)
                     toggleRow("Search suggestions", "", profileOptions.searchSuggestions) { updateProfile { copy(searchSuggestions = it) } }
                     divider(this)
@@ -1371,37 +1371,26 @@ class SettingsActivity : Activity() {
     }
 
     private fun chooseGlobalSearch() {
-        val labels = arrayOf("Google", "DuckDuckGo", "Brave", "Bing", "Startpage", "Qwant", "Ecosia", "Custom")
-        val values = arrayOf("google", "duckduckgo", "brave", "bing", "startpage", "qwant", "ecosia", "custom")
-        showChoices("Search engine", labels, values.indexOf(AppPrefs.string(this, "search_engine", "google")).coerceAtLeast(0)) { index ->
-            if (values[index] == "custom") editGlobalSearchUrl()
-            else { AppPrefs.putString(this, "search_engine", values[index]); buildScreen() }
+        val engines = SearchEngineCatalog.engines
+        val labels = engines.map { it.label }.toTypedArray()
+        val values = engines.map { it.id }
+        val selected = values.indexOf(SearchEngineCatalog.normalize(AppPrefs.string(this, "search_engine", SearchEngineCatalog.DEFAULT_ID)))
+            .coerceAtLeast(0)
+        showChoices("Search engine", labels, selected) { index ->
+            AppPrefs.putString(this, "search_engine", values[index])
+            buildScreen()
         }
     }
 
     private fun chooseProfileSearch() {
-        val labels = arrayOf("Use app default", "Google", "DuckDuckGo", "Brave", "Bing", "Startpage", "Qwant", "Ecosia", "Custom")
-        val values = arrayOf("", "google", "duckduckgo", "brave", "bing", "startpage", "qwant", "ecosia", "custom")
-        val selected = values.indexOf(profileOptions.searchEngine).coerceAtLeast(0)
+        val engines = SearchEngineCatalog.engines
+        val labels = (listOf("Use app default") + engines.map { it.label }).toTypedArray()
+        val values = listOf("") + engines.map { it.id }
+        val selected = values.indexOf(SearchEngineCatalog.normalizeOverride(profileOptions.searchEngine)).coerceAtLeast(0)
         showChoices("Search engine", labels, selected) { index ->
-            if (values[index] == "custom") editProfileSearchUrl()
-            else { updateProfile { copy(searchEngine = values[index]) }; buildScreen() }
+            updateProfile { copy(searchEngine = values[index]) }
+            buildScreen()
         }
-    }
-
-    private fun editGlobalSearchUrl() = editTextDialog("Custom search URL", AppPrefs.string(this, "custom_search_url", ""), "https://example.com/search?q=%s") { value ->
-        if (value.isNotBlank() && value.contains("%s")) {
-            AppPrefs.putString(this, "custom_search_url", value.trim())
-            AppPrefs.putString(this, "search_engine", "custom")
-            buildScreen()
-        } else Toast.makeText(this, "Enter a search URL containing %s", Toast.LENGTH_SHORT).show()
-    }
-
-    private fun editProfileSearchUrl() = editTextDialog("Custom search URL", profileOptions.customSearchUrl, "https://example.com/search?q=%s") { value ->
-        if (value.isNotBlank() && value.contains("%s")) {
-            updateProfile { copy(searchEngine = "custom", customSearchUrl = value.trim()) }
-            buildScreen()
-        } else Toast.makeText(this, "Enter a search URL containing %s", Toast.LENGTH_SHORT).show()
     }
 
     private fun chooseGlobalUserAgent() {
@@ -1757,10 +1746,7 @@ class SettingsActivity : Activity() {
         return if (trimmed.contains("://")) trimmed else "https://$trimmed"
     }
 
-    private fun searchLabel(value: String) = when (value) {
-        "duckduckgo" -> "DuckDuckGo"; "brave" -> "Brave"; "bing" -> "Bing"; "startpage" -> "Startpage"
-        "qwant" -> "Qwant"; "ecosia" -> "Ecosia"; "custom" -> "Custom"; else -> "Google"
-    }
+    private fun searchLabel(value: String) = SearchEngineCatalog.label(value)
     private fun shortUrl(value: String): String = value.removePrefix("https://").removePrefix("http://").let { if (it.length > 28) it.take(25) + "…" else it }
     private fun toolbarLayoutLabel() = when (AppPrefs.string(this, "toolbar_layout", "top")) { "buttons" -> "Button bar"; "split" -> "Split bar"; else -> "Top bar" }
     private fun themeLabel() = when (AppPrefs.string(this, "theme", "system")) { "light" -> "Light"; "dark" -> "Dark"; "amoled" -> "AMOLED"; else -> "System" }

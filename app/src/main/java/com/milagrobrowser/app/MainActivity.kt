@@ -670,37 +670,34 @@ class MainActivity : Activity() {
                     val existingSlot = ProfileProcessSlots.existingSlot(this, current.id)
                     val nativeWasAssigned = ProfileProcessSlots.isNativeProfile(this, current.id)
                     val nativeAvailable = app.supportsWebViewProfiles()
-                    check(!(nativeWasAssigned && existingSlot != null)) {
-                        "This profile has conflicting storage assignments. Its website data has been left untouched."
-                    }
-                    check(!(nativeWasAssigned && !nativeAvailable)) {
-                        "This profile uses WebView's named storage. Update Android System WebView before opening it; its data has not been moved or cleared."
-                    }
-                    val nativeProfile = if (existingSlot == null && nativeAvailable) {
-                        // Do not silently fork an existing profile into a new cookie jar
-                        // when the provider claims MULTI_PROFILE but assignment fails.
-                        val stored = ProfileStore.getInstance().getOrCreateProfile(current.id)
-                        check(stored.name == current.id) { "WebView returned a different profile" }
-                        val probe = WebView(this)
-                        try {
-                            WebViewCompat.setProfile(probe, current.id)
-                            check(WebViewCompat.getProfile(probe).name == current.id) {
-                                "WebView rejected profile assignment"
+                    when (val route = ProfileStorageRoutingPolicy.resolve(
+                        existingSlot = existingSlot,
+                        nativeWasAssigned = nativeWasAssigned,
+                        nativeAvailable = nativeAvailable
+                    )) {
+                        ProfileStorageRoutingPolicy.Route.NamedWebViewProfile -> {
+                            // Probe the exact named partition before opening it. Never fall
+                            // back to a new cookie jar if this provider rejects assignment.
+                            val stored = ProfileStore.getInstance().getOrCreateProfile(current.id)
+                            check(stored.name == current.id) { "WebView returned a different profile" }
+                            val probe = WebView(this)
+                            try {
+                                WebViewCompat.setProfile(probe, current.id)
+                                check(WebViewCompat.getProfile(probe).name == current.id) {
+                                    "WebView rejected profile assignment"
+                                }
+                            } finally {
+                                runCatching { probe.stopLoading(); probe.destroy() }
                             }
-                        } finally {
-                            runCatching { probe.stopLoading(); probe.destroy() }
+                            if (!nativeWasAssigned) ProfileProcessSlots.markNativeProfile(this, current.id)
+                            android.util.Log.i("MilaProfileRoute", "Resolved ${current.id} to named WebView profile")
+                            launchProfileTask(current, nativeProfile = true, slot = null)
                         }
-                        ProfileProcessSlots.markNativeProfile(this, current.id)
-                        stored
-                    } else null
-
-                    if (nativeProfile != null) {
-                        android.util.Log.i("MilaProfileRoute", "Resolved ${current.id} to named WebView profile")
-                        launchProfileTask(current, nativeProfile = true, slot = null)
-                    } else {
-                        val slot = existingSlot ?: ProfileProcessSlots.slotFor(this, current.id)
-                        android.util.Log.i("MilaProfileRoute", "Resolved ${current.id} to isolated slot $slot")
-                        launchProfileTask(current, nativeProfile = false, slot = slot)
+                        is ProfileStorageRoutingPolicy.Route.IsolatedProcess -> {
+                            val slot = route.existingSlot ?: ProfileProcessSlots.slotFor(this, current.id)
+                            android.util.Log.i("MilaProfileRoute", "Resolved ${current.id} to isolated slot $slot")
+                            launchProfileTask(current, nativeProfile = false, slot = slot)
+                        }
                     }
                 } catch (error: Exception) {
                     android.util.Log.e("MilaProfileRoute", "Could not resolve route for ${current.id}", error)

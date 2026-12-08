@@ -101,7 +101,7 @@ open class BrowserActivity : Activity(), ProfileSessionOwner {
     private lateinit var address: EditText
     private var profileIllustrationView: ImageView? = null
     private lateinit var progress: ProgressBar
-    private val tabSession = BrowserTabSession()
+    private val tabSession = BrowserTabSession<BrowserTab>()
     private val tabs: List<BrowserTab> get() = tabSession.tabs
     private var activeTab: BrowserTab?
         get() = tabSession.activeTab
@@ -170,8 +170,12 @@ open class BrowserActivity : Activity(), ProfileSessionOwner {
         val app = application as MilaApplication
         val requestedSlot = intent.getIntExtra(ProfileProcessSlots.EXTRA_PROFILE_SLOT, -1)
         val existingSlot = if (expectedPrivate) null else ProfileProcessSlots.existingSlot(this, launchProfileId)
-        val nativeProfilesAvailable = app.supportsWebViewProfiles() &&
-            (expectedPrivate || (requestedSlot !in 0 until ProfileProcessSlots.COUNT && existingSlot == null))
+        val nativeProfilesAvailable = ProfileStorageRoutingPolicy.browserShouldUseNamedProfile(
+            nativeAvailable = app.supportsWebViewProfiles(),
+            privateSession = expectedPrivate,
+            requestedSlot = requestedSlot,
+            existingSlot = existingSlot
+        )
         android.util.Log.i(
             "MilaProfileRoute",
             "Browser entry: profile=$launchProfileId class=${javaClass.simpleName} process=${android.app.Application.getProcessName()} requestedSlot=$requestedSlot existingSlot=$existingSlot native=$nativeProfilesAvailable"
@@ -245,8 +249,12 @@ open class BrowserActivity : Activity(), ProfileSessionOwner {
                             ProfileProcessSlots.isPrivateProcess()
                         } else {
                             val expected = intent.getIntExtra(ProfileProcessSlots.EXTRA_PROFILE_SLOT, -1)
-                            expected in 0 until ProfileProcessSlots.COUNT &&
-                                ProfileProcessSlots.currentProcessSlot() == expected
+                            val assigned = ProfileProcessSlots.existingSlot(this@BrowserActivity, profileId)
+                            ProfileStorageRoutingPolicy.ownsProcessSlot(
+                                requestedSlot = expected,
+                                currentProcessSlot = ProfileProcessSlots.currentProcessSlot(),
+                                assignedProfileSlot = assigned
+                            )
                         }
                         check(ownsStorage) { "Browser process does not own the requested profile storage slot" }
                     }
@@ -3743,18 +3751,10 @@ open class BrowserActivity : Activity(), ProfileSessionOwner {
                     tab.pendingUrl = null
                     runCatching { tab.view.onResume() }
                     navigateTo(tab, restoreUrl)
-                } else if (!tab.isLoading && tab.progressPercent >= 100) {
-                    val expected = if (restoreUrl == HOME_ALIAS) HOME_ASSET_URL else restoreUrl
-                    val probe = "(function(){var b=document.body;return !!(document.documentElement&&b&&(b.childElementCount>0||b.textContent.trim().length>0));})()"
-                    tab.view.evaluateJavascript(probe) { result ->
-                        if (result != "true" && !isFinishing && !isDestroyed && activeTab === tab &&
-                            !tab.isLoading && tab.url.isNotBlank()) {
-                            android.util.Log.w("MilaBrowse", "Restoring an empty WebView surface for profile $profileId")
-                            tab.pendingUrl = null
-                            navigateTo(tab, expected)
-                        }
-                    }
                 }
+                // Do not infer renderer failure from document.body or a JavaScript return
+                // value. Empty documents and script-restricted pages are valid; reloading
+                // them here caused unwanted navigation whenever the app resumed.
             }
         }
         registerConnectivityMonitor()
@@ -3821,9 +3821,9 @@ open class BrowserActivity : Activity(), ProfileSessionOwner {
     }
 
     override fun onTrimMemory(level: Int) {
-        // UI_HIDDEN is a one-time lifecycle signal, not a memory-pressure warning.
-        // Save warm background tabs here without repeating the selected/cold-tab snapshots.
-        if (level >= android.content.ComponentCallbacks2.TRIM_MEMORY_UI_HIDDEN) saveWarmBackgroundTabStates()
+        // UI_HIDDEN is a lifecycle signal, not a request to synchronously snapshot every
+        // warm renderer. The selected tab is checkpointed in onPause; background tabs
+        // retain their saved URL and are checkpointed if they are later cold-evicted.
         backgroundWarmLimit = BrowserMemoryPolicy.warmBackgroundTabsForTrim(
             trimLevel = level,
             configuredWarmTabs = configuredBackgroundWarmLimit(),
@@ -4005,29 +4005,6 @@ open class BrowserActivity : Activity(), ProfileSessionOwner {
             return
         }
         saveTabState(tab, view, currentUrl)
-    }
-
-    /**
-     * UI_HIDDEN arrives after the Activity has paused. Snapshot only the remaining warm
-     * background WebViews; cold tabs were already saved when the renderer pool evicted them.
-     */
-    private fun saveWarmBackgroundTabStates() {
-        if (isPrivateSession || !::profileId.isInitialized) return
-        tabs.forEach { tab ->
-            if (tab === activeTab) return@forEach
-            val view = tab.existingView ?: return@forEach
-            val currentUrl = tab.pendingUrl?.takeIf(String::isNotBlank)
-                ?: tab.url.takeIf(String::isNotBlank)
-                ?: view.url?.takeIf(String::isNotBlank)
-                ?: return@forEach
-            if (tab.isLoading || tab.rendererUnresponsive) {
-                BrowserSessionStateStore.delete(this, profileId, tab.sessionId)
-                tab.lastSnapshotUrl = null
-                tab.lastSnapshotEpoch = -1L
-            } else if (tab.lastSnapshotUrl != currentUrl || tab.lastSnapshotEpoch != tab.navigationEpoch) {
-                saveTabState(tab, view, currentUrl)
-            }
-        }
     }
 
     override fun onSaveInstanceState(outState: Bundle) {

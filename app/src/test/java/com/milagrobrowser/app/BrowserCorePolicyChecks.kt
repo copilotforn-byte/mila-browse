@@ -1,0 +1,124 @@
+package com.milagrobrowser.app
+
+private fun candidate(id: String, recency: Long, live: Boolean = true) =
+    RendererTabCandidate(id, recency, live)
+
+/** Standalone checks intentionally use Kotlin's built-in check() and no test framework. */
+fun main() {
+    run {
+        val plan = BrowserRendererPoolPolicy.plan(
+            tabs = listOf(candidate("a", 5), candidate("b", 4), candidate("c", 3)),
+            selectedTabId = "a",
+            requestedWarmTabs = 0,
+            configuredWarmTabs = 5
+        )
+        check(plan.warmBackgroundTabIds.isEmpty())
+        check(plan.evictColdTabIds == setOf("b", "c"))
+        check(plan.effectiveWarmLimit == 0)
+    }
+    run {
+        val plan = BrowserRendererPoolPolicy.plan(
+            tabs = listOf(
+                candidate("selected", 100), candidate("old", 10), candidate("newest", 90),
+                candidate("middle", 50), candidate("older", 5)
+            ),
+            selectedTabId = "selected",
+            requestedWarmTabs = 2,
+            configuredWarmTabs = 4
+        )
+        check(plan.warmBackgroundTabIds == setOf("newest", "middle"))
+        check(plan.evictColdTabIds == setOf("old", "older"))
+        check(plan.effectiveWarmLimit == 2)
+    }
+    run {
+        val candidates = (0..8).map { candidate("tab$it", it.toLong()) }
+        val plan = BrowserRendererPoolPolicy.plan(
+            tabs = candidates,
+            selectedTabId = "tab8",
+            requestedWarmTabs = 8,
+            configuredWarmTabs = 9,
+            maximumBackgroundTabs = 5
+        )
+        check(plan.effectiveWarmLimit == 5)
+        check(plan.warmBackgroundTabIds.size == 5)
+        check("tab8" !in plan.evictColdTabIds)
+    }
+    run {
+        val plan = BrowserRendererPoolPolicy.plan(
+            tabs = listOf(candidate("selected", 10), candidate("warm-record", 9, live = false), candidate("live-cold", 1)),
+            selectedTabId = "selected",
+            requestedWarmTabs = 1,
+            configuredWarmTabs = 1
+        )
+        check(plan.warmBackgroundTabIds == setOf("warm-record"))
+        check(plan.evictColdTabIds == setOf("live-cold"))
+    }
+    run {
+        val plan = BrowserRendererPoolPolicy.plan(
+            tabs = listOf(candidate("a", 1)),
+            selectedTabId = "a",
+            requestedWarmTabs = -2,
+            configuredWarmTabs = -1,
+            maximumBackgroundTabs = -3
+        )
+        check(plan.effectiveWarmLimit == 0)
+        check(plan.warmBackgroundTabIds.isEmpty())
+        check(plan.evictColdTabIds.isEmpty())
+    }
+    check(!BrowserPopupPolicy.shouldAllow(siteDecision = false, globallyAllowed = true, userGesture = true))
+    check(BrowserPopupPolicy.shouldAllow(siteDecision = true, globallyAllowed = false, userGesture = false))
+    check(BrowserPopupPolicy.shouldAllow(siteDecision = null, globallyAllowed = false, userGesture = true))
+    check(!BrowserPopupPolicy.shouldAllow(siteDecision = null, globallyAllowed = false, userGesture = false))
+    check(BrowserPopupPolicy.shouldAllow(siteDecision = null, globallyAllowed = true, userGesture = false))
+    check(BrowserMemoryPolicy.warmBackgroundTabsForTrim(20, 5, 0) == 5) // UI hidden: keep configured tabs.
+    check(BrowserMemoryPolicy.warmBackgroundTabsForTrim(25, 5, 0) == 5) // Future intermediate hidden level.
+    check(BrowserMemoryPolicy.warmBackgroundTabsForTrim(15, 5, 5) == 0) // Running critical.
+    check(BrowserMemoryPolicy.warmBackgroundTabsForTrim(10, 5, 5) == 1) // Running low.
+    check(BrowserMemoryPolicy.warmBackgroundTabsForTrim(40, 5, 5) == 0) // Background pressure.
+    check(BrowserMemoryPolicy.warmBackgroundTabsForTrim(5, 3, 5) == 3)  // Moderate/no change above configured cap.
+    check(SearchEngineCatalog.normalize("duckduckgo") == "duckduckgo")
+    check(SearchEngineCatalog.normalize("custom") == SearchEngineCatalog.DEFAULT_ID)
+    check(SearchEngineCatalog.normalizeOverride("custom").isEmpty())
+    check(SearchEngineCatalog.label("brave") == "Brave")
+    check(SearchEngineCatalog.url("brave", "mila browse & tabs") == "https://search.brave.com/search?q=mila%20browse%20%26%20tabs")
+    check(SearchEngineCatalog.url("unsupported", "hello") == "https://www.google.com/search?q=hello")
+    check(ProfileStorageRoutingPolicy.resolve(null, nativeWasAssigned = false, nativeAvailable = true) ===
+        ProfileStorageRoutingPolicy.Route.NamedWebViewProfile)
+    check(ProfileStorageRoutingPolicy.resolve(4, nativeWasAssigned = false, nativeAvailable = true) ==
+        ProfileStorageRoutingPolicy.Route.IsolatedProcess(4))
+    check(ProfileStorageRoutingPolicy.resolve(null, nativeWasAssigned = false, nativeAvailable = false) ==
+        ProfileStorageRoutingPolicy.Route.IsolatedProcess(null))
+    check(ProfileStorageRoutingPolicy.resolve(null, nativeWasAssigned = true, nativeAvailable = true) ===
+        ProfileStorageRoutingPolicy.Route.NamedWebViewProfile)
+    check(runCatching { ProfileStorageRoutingPolicy.resolve(4, nativeWasAssigned = true, nativeAvailable = true) }.isFailure)
+    check(runCatching { ProfileStorageRoutingPolicy.resolve(null, nativeWasAssigned = true, nativeAvailable = false) }.isFailure)
+    check(ProfileStorageRoutingPolicy.ownsProcessSlot(4, currentProcessSlot = 4, assignedProfileSlot = 4))
+    check(!ProfileStorageRoutingPolicy.ownsProcessSlot(4, currentProcessSlot = 4, assignedProfileSlot = 3))
+    check(!ProfileStorageRoutingPolicy.ownsProcessSlot(4, currentProcessSlot = 3, assignedProfileSlot = 4))
+    check(!ProfileStorageRoutingPolicy.ownsProcessSlot(21, currentProcessSlot = 21, assignedProfileSlot = 21))
+    check(ProfileStorageRoutingPolicy.browserShouldUseNamedProfile(true, privateSession = true, requestedSlot = -1, existingSlot = null))
+    check(ProfileStorageRoutingPolicy.browserShouldUseNamedProfile(true, privateSession = false, requestedSlot = -1, existingSlot = null))
+    check(!ProfileStorageRoutingPolicy.browserShouldUseNamedProfile(true, privateSession = false, requestedSlot = 4, existingSlot = 4))
+    check(!ProfileStorageRoutingPolicy.browserShouldUseNamedProfile(false, privateSession = true, requestedSlot = -1, existingSlot = null))
+    run {
+        data class TestTab(override val sessionId: String) : BrowserTabIdentity
+        val first = TestTab("first")
+        val second = TestTab("second")
+        val replacement = TestTab("first")
+        val session = BrowserTabSession<TestTab>()
+        session.add(first)
+        session.add(second)
+        session.select(first)
+        check(session.tabs == listOf(first, second))
+        check(session.activeTab === first)
+        session.replaceAt(0, replacement)
+        check(session.activeTab === replacement)
+        check(session.tabs[0] === replacement)
+        check(runCatching { session.add(TestTab("second")) }.isFailure)
+        check(runCatching { session.select(TestTab("outside")) }.isFailure)
+        check(session.remove(replacement))
+        check(session.activeTab == null)
+        check(session.tabs == listOf(second))
+    }
+    println("Browser core checks passed: renderer-pool 5, pop-up policy 5, memory policy 6, search catalog 6, profile routing 14, tab-session 9")
+}

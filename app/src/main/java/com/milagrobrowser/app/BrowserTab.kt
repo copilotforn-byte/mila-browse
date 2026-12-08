@@ -9,11 +9,11 @@ import android.webkit.WebView
  */
 internal class BrowserTab(
     private val viewFactory: (BrowserTab) -> WebView,
-    val sessionId: String,
+    override val sessionId: String,
     var popup: Boolean = false,
     var parent: BrowserTab? = null,
     var lastUsedAt: Long = 0L
-) {
+) : BrowserTabIdentity {
     private var liveView: WebView? = null
     val view: WebView get() = liveView ?: viewFactory(this).also { liveView = it }
     val existingView: WebView? get() = liveView
