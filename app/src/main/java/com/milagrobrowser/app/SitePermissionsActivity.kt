@@ -87,32 +87,23 @@ class SitePermissionsActivity : Activity() {
                     card.addView(View(this).apply { setBackgroundColor(palette.outline) },
                         LinearLayout.LayoutParams(-1, UiKit.dp(this@SitePermissionsActivity, 1)))
                 }
-                val row = LinearLayout(this).apply {
-                    gravity = Gravity.CENTER_VERTICAL
-                    minimumHeight = UiKit.dp(this@SitePermissionsActivity, 54)
-                }
-                val labels = LinearLayout(this@SitePermissionsActivity).apply { orientation = LinearLayout.VERTICAL }
-                labels.addView(UiKit.text(this@SitePermissionsActivity,
-                    capabilityLabel(entry.capability), 14f, palette.text, true))
-                labels.addView(UiKit.text(this@SitePermissionsActivity,
-                    if (entry.allowed) "Allowed" else "Blocked", 11f,
-                    if (entry.allowed) palette.accent else palette.danger).apply {
-                    setPadding(0, UiKit.dp(this@SitePermissionsActivity, 3), 0, 0)
-                })
-                if (profileId == null) labels.addView(UiKit.text(this@SitePermissionsActivity, profile.title,
-                    10.5f, palette.muted).apply { setPadding(0, UiKit.dp(this@SitePermissionsActivity, 2), 0, 0) })
-                row.addView(labels, LinearLayout.LayoutParams(0, -2, 1f))
-                row.addView(UiKit.togglePill(this@SitePermissionsActivity, palette, entry.allowed) { allowed ->
+                val subtitle = buildList {
+                    add(if (entry.allowed) "Allowed" else "Blocked")
+                    if (profileId == null) add(profile.title)
+                }.joinToString(" · ")
+                val row = MilaComponents.settingsToggleRow(
+                    this@SitePermissionsActivity, palette, capabilityLabel(entry.capability), entry.allowed,
+                    subtitle,
+                    MilaComponents.HeaderAction(R.drawable.ic_close,
+                        "Forget ${entry.capability} permission for ${entry.origin}") {
+                        SitePermissionStore.remove(this@SitePermissionsActivity, profile.id, entry.origin, entry.capability)
+                        renderEntries()
+                        Toast.makeText(this@SitePermissionsActivity, "Permission decision removed", Toast.LENGTH_SHORT).show()
+                    }
+                ) { allowed ->
                     SitePermissionStore.set(this@SitePermissionsActivity, profile.id, entry.origin, entry.capability, allowed)
                     renderEntries()
-                })
-                row.addView(UiKit.iconButton(this@SitePermissionsActivity, R.drawable.ic_close, palette,
-                    "Forget ${entry.capability} permission for ${entry.origin}", 34) {
-                    SitePermissionStore.remove(this@SitePermissionsActivity, profile.id, entry.origin, entry.capability)
-                    renderEntries()
-                    Toast.makeText(this@SitePermissionsActivity, "Permission decision removed", Toast.LENGTH_SHORT).show()
-                }.apply { layoutParams = LinearLayout.LayoutParams(UiKit.dp(this@SitePermissionsActivity, 34),
-                    UiKit.dp(this@SitePermissionsActivity, 34)).apply { leftMargin = UiKit.dp(this@SitePermissionsActivity, 7) } })
+                }
                 card.addView(row)
             }
             content.addView(card, LinearLayout.LayoutParams(-1, -2).apply {
@@ -130,7 +121,7 @@ class SitePermissionsActivity : Activity() {
     }
 
     private fun confirmReset() {
-        android.app.AlertDialog.Builder(this)
+        val dialog = android.app.AlertDialog.Builder(this)
             .setTitle("Reset site permissions?")
             .setMessage("Saved allow and block decisions will be removed. Sites will ask again next time.")
             .setNegativeButton("Cancel", null)
@@ -139,6 +130,8 @@ class SitePermissionsActivity : Activity() {
                 profiles.forEach { profile -> SitePermissionStore.clearProfile(this, profile.id) }
                 renderEntries()
             }
-            .show()
+            .create()
+        dialog.show()
+        UiKit.styleDialog(dialog, palette, this, 440)
     }
 }

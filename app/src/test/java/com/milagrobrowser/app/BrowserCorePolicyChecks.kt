@@ -126,6 +126,23 @@ fun main() {
     check(!ProfileStorageRoutingPolicy.ownsProcessSlot(4, currentProcessSlot = 4, assignedProfileSlot = 3))
     check(!ProfileStorageRoutingPolicy.ownsProcessSlot(4, currentProcessSlot = 3, assignedProfileSlot = 4))
     check(!ProfileStorageRoutingPolicy.ownsProcessSlot(21, currentProcessSlot = 21, assignedProfileSlot = 21))
+    // Slot zero is the first valid isolated WebView process and must not be treated
+    // as an unset/false value by either the route or process-name resolver.
+    check(ProfileProcessSlots.activityClassName(0) == "com.milagrobrowser.app.ProfileBrowserSlot00Activity")
+    check(ProfileProcessSlots.processSuffixForName("com.milagrobrowser.app:web_profile_00") == "mila_profile_00")
+    check(ProfileStorageRoutingPolicy.ownsProcessSlot(0, currentProcessSlot = 0, assignedProfileSlot = 0))
+    check(!ProfileStorageRoutingPolicy.ownsProcessSlot(0, currentProcessSlot = null, assignedProfileSlot = 0))
+    check(ProfileStorageRoutingPolicy.resolve(0, nativeWasAssigned = false, nativeAvailable = true) ==
+        ProfileStorageRoutingPolicy.Route.IsolatedProcess(0))
+    check(!ProfileStorageRoutingPolicy.browserShouldUseNamedProfile(
+        nativeAvailable = true, privateSession = false, requestedSlot = -1, existingSlot = 0
+    ))
+    check(ProfileStorageRoutingPolicy.browserShouldUseNamedProfile(
+        nativeAvailable = true, privateSession = false, requestedSlot = -1, existingSlot = null
+    ))
+    check(ProfileStorageRoutingPolicy.mayFallbackFromUnassignedNamedProfile(nativeWasAssigned = false, existingSlot = null))
+    check(!ProfileStorageRoutingPolicy.mayFallbackFromUnassignedNamedProfile(nativeWasAssigned = true, existingSlot = null))
+    check(!ProfileStorageRoutingPolicy.mayFallbackFromUnassignedNamedProfile(nativeWasAssigned = false, existingSlot = 0))
     check(ProfileStorageRoutingPolicy.browserShouldUseNamedProfile(true, privateSession = true, requestedSlot = -1, existingSlot = null))
     check(ProfileStorageRoutingPolicy.browserShouldUseNamedProfile(true, privateSession = false, requestedSlot = -1, existingSlot = null))
     check(!ProfileStorageRoutingPolicy.browserShouldUseNamedProfile(true, privateSession = false, requestedSlot = 4, existingSlot = 4))
@@ -222,5 +239,30 @@ fun main() {
         val shortPhone = BrowserLayoutPolicy.resolve(412, 690, false, false)
         check(shortPhone.compactControls)
     }
-    println("Browser core checks passed: address policy 19, suggestion policy 4, UI policy 7, navigation-state 22, recovery-gate 7, renderer-pool 5, pop-up policy 5, memory policy 6, search catalog 6, profile routing 14, tab-session 9, adaptive layout 12")
+    run {
+        val profiles = listOf(
+            BrowserProfile("older", "Zeta", 0, createdAt = 100L),
+            BrowserProfile("newest", "Beta", 0, createdAt = 300L),
+            BrowserProfile("middle", "Alpha", 0, createdAt = 200L)
+        )
+        check(ProfileSortPolicy.sort(profiles, "newest", emptyList()).map { it.id } == listOf("newest", "middle", "older"))
+        check(ProfileSortPolicy.sort(profiles, "oldest", emptyList()).map { it.id } == listOf("older", "middle", "newest"))
+        check(ProfileSortPolicy.sort(profiles, "az", emptyList()).map { it.title } == listOf("Alpha", "Beta", "Zeta"))
+        check(ProfileSortPolicy.sort(profiles, "za", emptyList()).map { it.title } == listOf("Zeta", "Beta", "Alpha"))
+        check(ProfileSortPolicy.sort(profiles, "manual", listOf("middle", "older", "newest")).map { it.id } == listOf("middle", "older", "newest"))
+        val equalTime = listOf(
+            BrowserProfile("id-z", "Same", 0, createdAt = 500L),
+            BrowserProfile("id-a", "Same", 0, createdAt = 500L),
+            BrowserProfile("id-m", "Same", 0, createdAt = 500L)
+        )
+        check(ProfileSortPolicy.sort(equalTime, "newest", emptyList()).map { it.id } == listOf("id-a", "id-m", "id-z"))
+        check(ProfileSortPolicy.sort(equalTime, "oldest", emptyList()).map { it.id } == listOf("id-a", "id-m", "id-z"))
+        check(ProfileSortPolicy.sort(equalTime, "manual", listOf("id-m", "id-a", "id-z")).map { it.id } == listOf("id-m", "id-a", "id-z"))
+        check(ProfileOrderPolicy.move(listOf("a", "b", "c", "d"), "a", "c", after = false) == listOf("b", "a", "c", "d"))
+        check(ProfileOrderPolicy.move(listOf("a", "b", "c", "d"), "a", "c", after = true) == listOf("b", "c", "a", "d"))
+        check(ProfileOrderPolicy.move(listOf("a", "b", "c", "d"), "d", "a", after = false) == listOf("d", "a", "b", "c"))
+        check(ProfileOrderPolicy.move(listOf("a", "b", "c"), "b", "b", after = true) == listOf("a", "b", "c"))
+        check(ProfileOrderPolicy.move(listOf("a", "b", "c"), "x", "b", after = false) == listOf("a", "b", "c"))
+    }
+    println("Browser core checks passed: address policy 19, suggestion policy 4, UI policy 7, navigation-state 22, recovery-gate 7, renderer-pool 5, pop-up policy 5, memory policy 6, search catalog 6, profile routing 17, tab-session 9, adaptive layout 12, profile sorting 13, slot-zero routing 10")
 }

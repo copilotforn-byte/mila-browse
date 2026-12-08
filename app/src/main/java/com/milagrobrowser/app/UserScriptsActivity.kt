@@ -118,25 +118,16 @@ class UserScriptsActivity : Activity() {
             return
         }
         scripts.forEachIndexed { index, script ->
-            val row = LinearLayout(this).apply {
-                orientation = LinearLayout.HORIZONTAL
-                gravity = Gravity.CENTER_VERTICAL
-                minimumHeight = UiKit.dp(this@UserScriptsActivity, 60)
-                setPadding(dp(14), dp(10), dp(12), dp(10))
-                background = UiKit.rippleBackground(this@UserScriptsActivity, palette, palette.surface, 16f, palette.outline)
-            }
-            val text = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
-            text.addView(UiKit.text(this, script.name, 14f, palette.text, true).apply { maxLines = 1; ellipsize = android.text.TextUtils.TruncateAt.END })
             val hostLabel = script.matches.take(2).joinToString(" · ").ifBlank { "Choose websites" }
-            text.addView(UiKit.text(this, hostLabel, 11f, palette.muted).apply { maxLines = 1; ellipsize = android.text.TextUtils.TruncateAt.END; setPadding(0, dp(4), 0, 0) })
-            row.addView(text, LinearLayout.LayoutParams(0, -2, 1f))
-            row.addView(UiKit.togglePill(this, palette, script.enabled, "") { checked ->
-                UserScriptStore.toggle(this@UserScriptsActivity, profileId, script.id, checked); render()
-            })
-            row.setOnClickListener { showEditor(script) }
-            row.setOnLongClickListener {
-                showScriptActions(script)
-                true
+            val row = MilaComponents.settingsToggleRow(
+                this, palette, script.name, script.enabled, hostLabel,
+                MilaComponents.HeaderAction(R.drawable.ic_edit, "Edit ${script.name}") { showEditor(script) }
+            ) { checked ->
+                UserScriptStore.toggle(this@UserScriptsActivity, profileId, script.id, checked)
+                render()
+            }.apply {
+                background = UiKit.rippleBackground(this@UserScriptsActivity, palette, palette.surface, 15f, palette.outline)
+                setOnLongClickListener { showScriptActions(script); true }
             }
             list.addView(row, LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = dp(7) })
         }
@@ -176,7 +167,7 @@ class UserScriptsActivity : Activity() {
             setHorizontallyScrolling(false)
         }
         var enabledValue = current.enabled
-        val enabledPill = UiKit.togglePill(this, palette, current.enabled, "Enabled") { enabledValue = it }
+        val enabledControl = MilaComponents.switchControl(this, palette, "Enabled", current.enabled) { enabledValue = it }
         listOf("Name", "Websites and @include patterns", "Excluded websites", "Run timing", "JavaScript").forEach { panel.addView(UiKit.text(this, it, 12f, palette.muted, true).apply { setPadding(dp(2), dp(10), 0, dp(5)) }) }
         panel.addView(name, LinearLayout.LayoutParams(-1, dp(46)))
         panel.addView(matches, LinearLayout.LayoutParams(-1, dp(82)).apply { topMargin = dp(6) })
@@ -186,7 +177,7 @@ class UserScriptsActivity : Activity() {
         panel.addView(LinearLayout(this).apply {
             gravity = Gravity.CENTER_VERTICAL
             addView(UiKit.text(this@UserScriptsActivity, "Enabled", 13f, palette.text, true), LinearLayout.LayoutParams(0, -2, 1f))
-            addView(enabledPill)
+            addView(enabledControl, LinearLayout.LayoutParams(dp(58), UiKit.touchTargetDp(this@UserScriptsActivity, 48)))
         }.apply { setPadding(0, dp(10), 0, 0) })
         val scroll = ScrollView(this).apply { overScrollMode = View.OVER_SCROLL_NEVER; addView(panel) }
         val dialog = AlertDialog.Builder(this).setTitle(if (existing == null) "New script" else "Edit script")
@@ -251,15 +242,12 @@ class UserScriptsActivity : Activity() {
             }
         }
         dialog.show()
-        styleDialogWindow(dialog)
+        UiKit.styleDialog(dialog, palette, this, 460)
     }
 
     private fun styleDialogWindow(dialog: AlertDialog) {
-        dialog.window?.apply {
-            setWindowAnimations(0)
-            setBackgroundDrawable(UiKit.shape(palette.surface, 23f, null, context = this@UserScriptsActivity))
-            setLayout((resources.displayMetrics.widthPixels - dp(28)).coerceAtMost(dp(460)), -2)
-        }
+        UiKit.styleDialog(dialog, palette, this, 460)
+        dialog.window?.setLayout((resources.displayMetrics.widthPixels - dp(28)).coerceAtMost(dp(460)), -2)
     }
 
     private fun importScript() {

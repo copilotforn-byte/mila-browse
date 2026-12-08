@@ -37,6 +37,14 @@ internal object ProfileStorageRoutingPolicy {
     ): Boolean = nativeAvailable &&
         (privateSession || (requestedSlot !in 0 until ProfileProcessSlots.COUNT && existingSlot == null))
 
+    /**
+     * A failed named-profile probe may use a fresh process slot only when no durable
+     * backend assignment exists. Once a profile has stored cookies in either backend,
+     * switching stores would silently fork its login session.
+     */
+    fun mayFallbackFromUnassignedNamedProfile(nativeWasAssigned: Boolean, existingSlot: Int?): Boolean =
+        !nativeWasAssigned && existingSlot == null
+
     /** A slot is valid only when the process and persisted owner agree with the launch. */
     fun ownsProcessSlot(requestedSlot: Int, currentProcessSlot: Int?, assignedProfileSlot: Int?): Boolean =
         requestedSlot in 0 until ProfileProcessSlots.COUNT &&

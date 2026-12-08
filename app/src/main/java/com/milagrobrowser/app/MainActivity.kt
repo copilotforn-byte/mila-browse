@@ -46,6 +46,12 @@ class MainActivity : Activity() {
     private var profileQuery = ""
     private var layoutSignature = ""
     private var dashboardBackCallback: OnBackInvokedCallback? = null
+    private var reorderMode = false
+    private var reorderBanner: LinearLayout? = null
+    private var draggingProfileId: String? = null
+    private var dragOrderChanged = false
+    private var dragHoverTile: ProfileTileFrame? = null
+    private var dragHoverOriginalBackground: android.graphics.drawable.Drawable? = null
 
     private fun currentLayoutSignature() = listOf(
         AppPrefs.int(this, "density", 1),
@@ -173,15 +179,21 @@ class MainActivity : Activity() {
             "list" -> R.drawable.ic_view_list
             else -> R.drawable.ic_grid_view
         }
-        val profileStyleButton = UiKit.iconButton(
+        lateinit var profileStyleButton: ImageView
+        profileStyleButton = UiKit.iconButton(
             this, profileStyleIcon, palette,
             "Profile layout: ${activeProfileStyle.replaceFirstChar { it.uppercase() }}. Change layout"
-        ) { }
+        ) { showProfileStyleMenu(profileStyleButton) }
         profileStyleButton.layoutParams = LinearLayout.LayoutParams(headerButtonSize, headerButtonSize).apply {
             rightMargin = dp(6)
         }
-        profileStyleButton.setOnClickListener { showProfileStyleMenu(profileStyleButton) }
         top.addView(profileStyleButton)
+        lateinit var sortButton: ImageView
+        sortButton = UiKit.iconButton(this, R.drawable.ic_sort, palette, "Sort and arrange profiles") {
+            showProfileSortMenu(sortButton)
+        }
+        sortButton.layoutParams = LinearLayout.LayoutParams(headerButtonSize, headerButtonSize).apply { rightMargin = dp(6) }
+        top.addView(sortButton)
         top.addView(UiKit.iconButton(this, R.drawable.ic_settings, palette, "Settings") {
             startActivity(Intent(this, SettingsActivity::class.java))
             @Suppress("DEPRECATION")
@@ -213,6 +225,24 @@ class MainActivity : Activity() {
             topMargin = dp(18)
             bottomMargin = dp(6)
         })
+        reorderBanner = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+            visibility = if (reorderMode) View.VISIBLE else View.GONE
+            setPadding(dp(11), dp(5), dp(5), dp(5))
+            background = UiKit.shape(palette.accentSoft, 13f, palette.outline, context = this@MainActivity)
+            addView(UiKit.text(this@MainActivity, "Long-press a profile, then drag it to reorder", 11.5f, palette.text, true),
+                LinearLayout.LayoutParams(0, -2, 1f))
+            addView(MilaComponents.actionButton(this@MainActivity, palette, "Done", true) {
+                reorderMode = false
+                visibility = View.GONE
+                renderProfiles()
+            }, LinearLayout.LayoutParams(-2, dp(38)))
+        }
+        root.addView(reorderBanner, LinearLayout.LayoutParams(-1, -2).apply {
+            topMargin = dp(5)
+            bottomMargin = dp(5)
+        })
 
         grid = GridView(this).apply {
             val layoutSpec = BrowserLayoutPolicy.resolve(
@@ -239,6 +269,107 @@ class MainActivity : Activity() {
         }
         profileAdapter = ProfileAdapter()
         grid.adapter = profileAdapter
+        grid.setOnDragListener { _, event ->
+            fun dropPosition(): Int {
+                val direct = grid.pointToPosition(event.x.toInt(), event.y.toInt())
+                if (direct != GridView.INVALID_POSITION) return direct
+                // GridView reports INVALID_POSITION in the gutters between cells. Pick
+                // the nearest visible cell so a drop beside an item still has a target.
+                var nearestPosition = GridView.INVALID_POSITION
+                var nearestDistance = Float.MAX_VALUE
+                for (index in 0 until grid.childCount) {
+                    val child = grid.getChildAt(index)
+                    val dx = when {
+                        event.x < child.left -> child.left - event.x
+                        event.x > child.right -> event.x - child.right
+                        else -> 0f
+                    }
+                    val dy = when {
+                        event.y < child.top -> child.top - event.y
+                        event.y > child.bottom -> event.y - child.bottom
+                        else -> 0f
+                    }
+                    val distance = dx * dx + dy * dy
+                    if (distance < nearestDistance) {
+                        nearestDistance = distance
+                        nearestPosition = grid.firstVisiblePosition + index
+                    }
+                }
+                return nearestPosition
+            }
+            fun restoreHover() {
+                dragHoverTile?.background = dragHoverOriginalBackground
+                dragHoverTile = null
+                dragHoverOriginalBackground = null
+            }
+            when (event.action) {
+                android.view.DragEvent.ACTION_DRAG_STARTED -> reorderMode &&
+                    event.clipDescription?.hasMimeType("text/plain") == true
+                android.view.DragEvent.ACTION_DRAG_ENTERED -> reorderMode
+                android.view.DragEvent.ACTION_DRAG_LOCATION -> {
+                    if (!reorderMode) return@setOnDragListener false
+                    val position = dropPosition()
+                    val candidate = if (position == GridView.INVALID_POSITION) null
+                        else grid.getChildAt(position - grid.firstVisiblePosition) as? ProfileTileFrame
+                    if (candidate !== dragHoverTile) {
+                        restoreHover()
+                        if (candidate != null) {
+                            dragHoverTile = candidate
+                            dragHoverOriginalBackground = candidate.background
+                            val id = candidate.getTag(R.id.profile_tile_id) as? String
+                            val targetProfile = id?.let { targetId -> Profiles.all(this).firstOrNull { it.id == targetId } }
+                            val targetPalette = targetProfile?.let { Palette.from(this, it.colorIndex) } ?: palette
+                            candidate.background = UiKit.rippleBackground(this, targetPalette,
+                                targetPalette.accentSoft, 17f, targetPalette.accent)
+                        }
+                    }
+                    // Edge scrolling lets a long profile list be reordered without
+                    // requiring a precise drop inside the currently visible rows.
+                    if (event.y < dp(42)) grid.smoothScrollBy(-dp(28), 90)
+                    else if (event.y > grid.height - dp(42)) grid.smoothScrollBy(dp(28), 90)
+                    true
+                }
+                android.view.DragEvent.ACTION_DRAG_EXITED -> {
+                    restoreHover()
+                    reorderMode
+                }
+                android.view.DragEvent.ACTION_DROP -> {
+                    val movingId = event.localState as? String ?: draggingProfileId
+                    val position = dropPosition()
+                    val targetProfile = profileAdapter?.itemAt(position)
+                    val child = if (position == GridView.INVALID_POSITION) null
+                        else grid.getChildAt(position - grid.firstVisiblePosition)
+                    if (reorderMode && !movingId.isNullOrBlank() && targetProfile != null && !dragOrderChanged) {
+                        val listStyle = AppPrefs.string(this, "profile_view_style", "grid") == "list"
+                        val after = child != null && if (listStyle) {
+                            event.y > child.top + child.height / 2f
+                        } else {
+                            val horizontalOffset = kotlin.math.abs(event.x - (child.left + child.width / 2f))
+                            val verticalOffset = kotlin.math.abs(event.y - (child.top + child.height / 2f))
+                            if (horizontalOffset >= verticalOffset) event.x > child.left + child.width / 2f
+                            else event.y > child.top + child.height / 2f
+                        }
+                        dragOrderChanged = Profiles.moveTo(this, movingId, targetProfile.id, after)
+                    }
+                    restoreHover()
+                    true
+                }
+                android.view.DragEvent.ACTION_DRAG_ENDED -> {
+                    val source = event.localState as? String
+                    restoreHover()
+                    if (source != null && source == draggingProfileId) {
+                        draggingProfileId = null
+                        val changed = dragOrderChanged
+                        dragOrderChanged = false
+                        if (changed) grid.post {
+                            if (!isFinishing && !isDestroyed && reorderMode) renderProfiles(forceRebind = true)
+                        }
+                    }
+                    reorderMode
+                }
+                else -> false
+            }
+        }
         // GridView must receive a bounded height directly. Wrapping it in a ScrollView
         // can force measurement of every row and defeat adapter view recycling.
         root.addView(grid, LinearLayout.LayoutParams(-1, 0, 1f))
@@ -247,17 +378,17 @@ class MainActivity : Activity() {
         renderProfiles()
     }
 
-    private fun renderProfiles() {
+    private fun renderProfiles(forceRebind: Boolean = false) {
         if (!::grid.isInitialized) return
-        profileAdapter?.refresh()
+        profileAdapter?.refresh(forceRebind)
     }
 
     private inner class ProfileAdapter : BaseAdapter() {
         private var items: List<BrowserProfile> = emptyList()
-        fun refresh() {
+        fun refresh(forceRebind: Boolean = false) {
             val all = Profiles.all(this@MainActivity)
             val nextItems = if (profileQuery.isBlank()) all else all.filter { it.title.contains(profileQuery.trim(), ignoreCase = true) }
-            if (nextItems == items) return
+            if (!forceRebind && nextItems == items) return
             items = nextItems
             notifyDataSetChanged()
         }
@@ -319,6 +450,20 @@ class MainActivity : Activity() {
             isLongClickable = false
         }, LinearLayout.LayoutParams(if (listStyle) 0 else -1, -2, if (listStyle) 1f else 0f))
         frame.addView(row, FrameLayout.LayoutParams(-1, -1))
+        val dragHandle = ImageView(this).apply {
+            tag = "profile_drag_handle"
+            setImageResource(R.drawable.ic_drag_handle)
+            imageTintList = android.content.res.ColorStateList.valueOf(itemPalette.accent)
+            background = UiKit.shape(itemPalette.accentSoft, 9f, null, context = this@MainActivity)
+            setPadding(dp(3), dp(3), dp(3), dp(3))
+            visibility = if (reorderMode) View.VISIBLE else View.GONE
+            isClickable = false
+            isFocusable = false
+            contentDescription = "Drag to reorder"
+        }
+        frame.addView(dragHandle, FrameLayout.LayoutParams(dp(22), dp(22), Gravity.TOP or Gravity.END).apply {
+            topMargin = dp(2); rightMargin = dp(5)
+        })
         UiKit.quiet(frame)
         return frame
     }
@@ -329,6 +474,11 @@ class MainActivity : Activity() {
         val iconSize = if (listStyle) 42 else if (style == "apps") 48 else 56
         val itemPalette = Palette.from(this, profile.colorIndex)
         tile.background = UiKit.rippleBackground(this, itemPalette, itemPalette.surface, 16f, itemPalette.outline)
+        tile.findViewWithTag<ImageView>("profile_drag_handle")?.apply {
+            visibility = if (reorderMode) View.VISIBLE else View.GONE
+            imageTintList = android.content.res.ColorStateList.valueOf(itemPalette.accent)
+            background = UiKit.shape(itemPalette.accentSoft, 9f, null, context = this@MainActivity)
+        }
         val row = tile.findViewWithTag<LinearLayout>("profile_content")
         row?.orientation = if (listStyle) LinearLayout.HORIZONTAL else LinearLayout.VERTICAL
         row?.gravity = if (listStyle) Gravity.CENTER_VERTICAL else Gravity.CENTER
@@ -340,7 +490,14 @@ class MainActivity : Activity() {
         icon.background = UiKit.faviconShape(this, iconSize); icon.outlineProvider = android.view.ViewOutlineProvider.BACKGROUND; icon.clipToOutline = true
         icon.contentDescription = profile.iconTitle?.takeIf(String::isNotBlank) ?: "${profile.title} website icon"
         val source = profile.iconUri?.takeIf(String::isNotBlank) ?: ProfileIconCatalog.faviconUrl(profile.icon)
-        ProfileImageLoader.load(this, source, icon)
+        ProfileImageLoader.load(this, source, icon, placeholderTint = itemPalette.accent) { loaded ->
+            if (!loaded && icon.getTag(R.id.profile_image_uri) == source) {
+                icon.setImageResource(R.drawable.ic_public)
+                icon.imageTintList = android.content.res.ColorStateList.valueOf(itemPalette.accent)
+                icon.scaleType = ImageView.ScaleType.CENTER_INSIDE
+                icon.setPadding(dp(11), dp(11), dp(11), dp(11))
+            }
+        }
         val title = tile.findViewWithTag<TextView>("profile_title")?.apply {
             text = profile.title
             setTextColor(itemPalette.text)
@@ -363,18 +520,64 @@ class MainActivity : Activity() {
         // Important: children never consume touch. The actual tile view is the
         // single click/long-click target over the whole visual surface, including
         // the website logo. Rebind the action on every recycled adapter bind.
+        tile.setTag(R.id.profile_tile_id, profile.id)
         tile.isClickable = true
         tile.isFocusable = true
         tile.isLongClickable = true
-        tile.setOnClickListener { openProfile(profile) }
+        tile.setOnClickListener { if (!reorderMode) openProfile(profile) }
         tile.setOnLongClickListener {
-            when (AppPrefs.string(this, "profile_long_press_action", "menu")) {
-                "open" -> { openProfile(profile); true }
-                "off" -> false
-                else -> { showProfileActions(profile, tile); true }
+            if (reorderMode) {
+                val payload = android.content.ClipData.newPlainText("Mila Browse profile", profile.id)
+                draggingProfileId = profile.id
+                dragOrderChanged = false
+                val started = tile.startDragAndDrop(payload, View.DragShadowBuilder(tile), profile.id, 0)
+                if (!started) draggingProfileId = null
+                started
+            } else {
+                when (AppPrefs.string(this, "profile_long_press_action", "menu")) {
+                    "open" -> { openProfile(profile); true }
+                    "off" -> false
+                    else -> { showProfileActions(profile, tile); true }
+                }
             }
         }
-        tile.contentDescription = "Open ${profile.title} profile. Long press for profile actions"
+        tile.contentDescription = if (reorderMode) "Drag ${profile.title} to reorder profiles" else
+            "Open ${profile.title} profile. Long press for profile actions"
+    }
+
+    private fun showProfileSortMenu(anchor: View) {
+        val selected = Profiles.sortMode(this)
+        val choices = listOf(
+            UiKit.FloatingMenuItem("Created · newest first", R.drawable.ic_history,
+                action = { setProfileSortMode("newest") }, checked = selected == "newest", section = "Sort profiles"),
+            UiKit.FloatingMenuItem("Created · oldest first", R.drawable.ic_history,
+                action = { setProfileSortMode("oldest") }, checked = selected == "oldest", section = "Sort profiles"),
+            UiKit.FloatingMenuItem("Name A–Z", R.drawable.ic_sort,
+                action = { setProfileSortMode("az") }, checked = selected == "az", section = "Sort profiles"),
+            UiKit.FloatingMenuItem("Name Z–A", R.drawable.ic_sort,
+                action = { setProfileSortMode("za") }, checked = selected == "za", section = "Sort profiles"),
+            UiKit.FloatingMenuItem("Arrange manually", R.drawable.ic_grid_view,
+                action = { enterProfileReorderMode() }, checked = selected == "manual", section = "Manual order")
+        )
+        UiKit.showFloatingMenu(this, anchor, palette, choices, widthDp = 238, maxHeightDp = 320, heading = "Sort profiles")
+    }
+
+    private fun setProfileSortMode(mode: String) {
+        Profiles.setSortMode(this, mode)
+        reorderMode = false
+        reorderBanner?.visibility = View.GONE
+        renderProfiles(forceRebind = true)
+    }
+
+    private fun enterProfileReorderMode() {
+        if (profileQuery.isNotBlank()) profileSearch.setText("")
+        Profiles.setSortMode(this, "manual")
+        reorderMode = true
+        draggingProfileId = null
+        dragOrderChanged = false
+        reorderBanner?.visibility = View.VISIBLE
+        renderProfiles(forceRebind = true)
+        Toast.makeText(this, "Long-press a profile, then drag it to reorder", Toast.LENGTH_SHORT).show()
     }
 
     private fun showProfileStyleMenu(anchor: View) {
@@ -488,7 +691,7 @@ class MainActivity : Activity() {
             }
         }
         dialog.show()
-        dialog.window?.setWindowAnimations(0)
+        UiKit.styleDialog(dialog, palette, this, 380)
     }
 
     private fun showProfileActions(profile: BrowserProfile, anchor: View) {
@@ -519,17 +722,19 @@ class MainActivity : Activity() {
             }, section = "Manage"),
             UiKit.FloatingMenuItem("Delete profile", R.drawable.ic_delete, action = { confirmDelete(profile) }, destructive = true, section = "Manage")
         )
+        val profilePalette = Palette.from(this, profile.colorIndex)
         runCatching {
-            UiKit.showFloatingMenu(this, anchor, palette, actions, widthDp = 252, maxHeightDp = 500)
+            UiKit.showFloatingMenu(this, anchor, profilePalette, actions, widthDp = 252, maxHeightDp = 500,
+                heading = profile.title)
         }.onFailure {
             val labels = actions.map { it.title }.toTypedArray()
-            showAppDialog(
-                AlertDialog.Builder(this)
-                    .setTitle(profile.title + " options")
-                    .setItems(labels) { _, index -> actions[index].action.invoke() }
-                    .setNegativeButton("Close", null)
-                    .create()
-            )
+            val dialog = AlertDialog.Builder(this)
+                .setTitle(profile.title + " options")
+                .setItems(labels) { _, index -> actions[index].action.invoke() }
+                .setNegativeButton("Close", null)
+                .create()
+            dialog.show()
+            UiKit.styleDialog(dialog, profilePalette, this, 420)
         }
     }
 
@@ -614,8 +819,7 @@ class MainActivity : Activity() {
                     }
                 }
             }.create()
-        dialog.setOnShowListener { dialog.window?.setWindowAnimations(0) }
-        dialog.show(); dialog.window?.setWindowAnimations(0)
+        showAppDialog(dialog)
     }
 
     private fun openPrivateSession() {
@@ -653,9 +857,14 @@ class MainActivity : Activity() {
         app.afterWebViewStartup {
             runOnUiThread {
                 if (isFinishing || isDestroyed) return@runOnUiThread
+                val existingSlot = runCatching { ProfileProcessSlots.existingSlot(this, current.id) }
+                    .getOrElse { error ->
+                        android.util.Log.e("MilaProfileRoute", "Could not read storage assignment for ${current.id}", error)
+                        Toast.makeText(this, error.message ?: "Profile storage could not be checked", Toast.LENGTH_LONG).show()
+                        return@runOnUiThread
+                    }
+                val nativeWasAssigned = ProfileProcessSlots.isNativeProfile(this, current.id)
                 try {
-                    val existingSlot = ProfileProcessSlots.existingSlot(this, current.id)
-                    val nativeWasAssigned = ProfileProcessSlots.isNativeProfile(this, current.id)
                     val nativeAvailable = app.supportsWebViewProfiles()
                     when (val route = ProfileStorageRoutingPolicy.resolve(
                         existingSlot = existingSlot,
@@ -688,11 +897,28 @@ class MainActivity : Activity() {
                     }
                 } catch (error: Exception) {
                     android.util.Log.e("MilaProfileRoute", "Could not resolve route for ${current.id}", error)
-                    Toast.makeText(
-                        this,
-                        error.message?.takeIf(String::isNotBlank) ?: "Could not open this profile",
-                        Toast.LENGTH_LONG
-                    ).show()
+                    if (ProfileStorageRoutingPolicy.mayFallbackFromUnassignedNamedProfile(nativeWasAssigned, existingSlot) &&
+                        !ProfileProcessSlots.isNativeProfile(this, current.id)) {
+                        // Some Android System WebView builds advertise MULTI_PROFILE but
+                        // reject getOrCreateProfile/setProfile at runtime. For a profile
+                        // that has never been assigned storage, a dedicated process slot
+                        // is a safe first assignment. Never take this path for an existing
+                        // native/slot partition: that would fork cookies and sign-ins.
+                        runCatching {
+                            val slot = ProfileProcessSlots.slotFor(this, current.id)
+                            android.util.Log.w("MilaProfileRoute", "Named-profile probe failed; assigning unassigned profile ${current.id} to isolated slot $slot")
+                            launchProfileTask(current, nativeProfile = false, slot = slot)
+                        }.onFailure { fallbackError ->
+                            android.util.Log.e("MilaProfileRoute", "Safe isolated fallback failed for ${current.id}", fallbackError)
+                            Toast.makeText(this, fallbackError.message ?: "Could not open this profile", Toast.LENGTH_LONG).show()
+                        }
+                    } else {
+                        Toast.makeText(
+                            this,
+                            error.message?.takeIf(String::isNotBlank) ?: "Could not open this profile",
+                            Toast.LENGTH_LONG
+                        ).show()
+                    }
                 }
             }
         }
@@ -738,7 +964,7 @@ class MainActivity : Activity() {
             if (slot != null) putExtra(ProfileProcessSlots.EXTRA_PROFILE_SLOT, slot)
         }
         try {
-            android.util.Log.i("MilaProfileRoute", "Starting ${component.className} for ${profile.id}; slot=$slot")
+            android.util.Log.i("MilaProfileRoute", "Starting ${component.className} for ${profile.id}; slot=$slot; named=$nativeProfile; created=${profile.createdAt}")
             startActivity(intent)
             @Suppress("DEPRECATION")
             overridePendingTransition(0, 0)
@@ -772,18 +998,8 @@ class MainActivity : Activity() {
     }
 
     private fun showAppDialog(dialog: AlertDialog) {
-        dialog.setOnShowListener {
-            dialog.window?.apply {
-                setWindowAnimations(0)
-                setBackgroundDrawable(UiKit.shape(palette.surface, 24f, null, context = this@MainActivity))
-                setLayout((resources.displayMetrics.widthPixels - dp(28)).coerceAtMost(dp(440)), -2)
-            }
-            listOf(AlertDialog.BUTTON_POSITIVE, AlertDialog.BUTTON_NEGATIVE, AlertDialog.BUTTON_NEUTRAL).forEach { which ->
-                dialog.getButton(which)?.setTextColor(palette.accent)
-            }
-        }
-        dialog.show()
-        dialog.window?.setWindowAnimations(0)
+        if (!dialog.isShowing) dialog.show()
+        UiKit.styleDialog(dialog, palette, this, 440)
     }
 
     private fun blendProfileColor(base: Int, tint: Int, amount: Float): Int {

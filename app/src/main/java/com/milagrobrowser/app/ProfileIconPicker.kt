@@ -100,7 +100,16 @@ object ProfileIconPicker {
                 }
                 cell.contentDescription = site.label
                 cell.layoutParams = android.widget.AbsListView.LayoutParams(-1, UiKit.dp(activity, 78))
-                ProfileImageLoader.load(activity, ProfileIconCatalog.faviconUrl(site.key), image)
+                val source = ProfileIconCatalog.faviconUrl(site.key)
+                ProfileImageLoader.load(activity, source, image, placeholderTint = palette.accent) { loaded ->
+                    if (!loaded && image.getTag(R.id.profile_image_uri) == source) {
+                        image.setImageResource(R.drawable.ic_public)
+                        image.imageTintList = android.content.res.ColorStateList.valueOf(palette.accent)
+                        image.scaleType = ImageView.ScaleType.CENTER_INSIDE
+                        image.setPadding(UiKit.dp(activity, 11), UiKit.dp(activity, 11),
+                            UiKit.dp(activity, 11), UiKit.dp(activity, 11))
+                    }
+                }
                 return cell
             }
         }
@@ -122,12 +131,11 @@ object ProfileIconPicker {
             }
             override fun afterTextChanged(s: android.text.Editable?) = Unit
         })
-        dialog.setOnShowListener { dialog.window?.setWindowAnimations(0) }
         dialog.show()
-        dialog.window?.apply {
-            setWindowAnimations(0)
-            setBackgroundDrawable(UiKit.shape(palette.surface, 22f, null, context = activity))
-            setLayout((activity.resources.displayMetrics.widthPixels - UiKit.dp(activity, 30)).coerceAtMost(UiKit.dp(activity, 440)), UiKit.dp(activity, 500).coerceAtMost(activity.resources.displayMetrics.heightPixels - UiKit.dp(activity, 100)))
-        }
+        UiKit.styleDialog(dialog, palette, activity, 440)
+        dialog.window?.setLayout(
+            (activity.resources.displayMetrics.widthPixels - UiKit.dp(activity, 30)).coerceAtMost(UiKit.dp(activity, 440)),
+            UiKit.dp(activity, 500).coerceAtMost(activity.resources.displayMetrics.heightPixels - UiKit.dp(activity, 100))
+        )
     }
 }

@@ -12,7 +12,8 @@ data class BrowserProfile(
     val colorIndex: Int,
     val icon: String = "google",
     val iconUri: String? = null,
-    val iconTitle: String? = null
+    val iconTitle: String? = null,
+    val createdAt: Long = 0L
 )
 
 data class BrowserOptions(
@@ -57,26 +58,99 @@ object Profiles {
     private const val HOME = "home_"
     private const val LAST_URL = "last_url_"
 
+    private const val CREATED_AT = "created_at_"
+    private const val PROFILE_ORDER = "profile_order"
+    private const val SORT_MODE = "profile_sort_mode"
+
+    fun sortMode(context: Context): String = prefs(context).getString(SORT_MODE, "newest")
+        ?.takeIf { it in setOf("az", "za", "newest", "oldest", "manual") } ?: "newest"
+
+    fun setSortMode(context: Context, mode: String) {
+        require(mode in setOf("az", "za", "newest", "oldest", "manual"))
+        synchronized(mutationLock) {
+            val store = prefs(context)
+            if (mode == "manual" && store.getString(SORT_MODE, "newest") != "manual") {
+                val visibleOrder = all(context).map { it.id }
+                val order = org.json.JSONArray().apply { visibleOrder.forEach(::put) }
+                store.edit(commit = true) {
+                    putString(PROFILE_ORDER, order.toString())
+                    putString(SORT_MODE, "manual")
+                }
+            } else {
+                store.edit(commit = true) { putString(SORT_MODE, mode) }
+            }
+        }
+    }
+
+    private fun storedOrder(context: Context): MutableList<String> {
+        val raw = prefs(context).getString(PROFILE_ORDER, null) ?: return mutableListOf()
+        return runCatching {
+            val array = org.json.JSONArray(raw)
+            (0 until array.length()).mapNotNull { array.optString(it).takeIf(String::isNotBlank) }.toMutableList()
+        }.getOrDefault(mutableListOf())
+    }
+
     fun all(context: Context): List<BrowserProfile> {
-        val prefs = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
-        val storedIds = prefs.getStringSet(IDS, emptySet()).orEmpty()
+        val store = prefs(context)
+        val storedIds = store.getStringSet(IDS, emptySet()).orEmpty()
         // Keep any legacy profile record hidden, rather than deleting metadata during
         // a read. Its data-directory slot may still contain Chromium data and must not
         // become reusable until that exact store has been wiped.
-        return storedIds.filterNot { it == DEFAULT_PROFILE_ID }.mapNotNull { id ->
-            val storedTitle = prefs.getString(TITLE + id, null) ?: return@mapNotNull null
-            val title = storedTitle
+        val visibleIds = storedIds.filterNot { it == DEFAULT_PROFILE_ID }
+        val missingCreationTimes = visibleIds.filter { store.getLong(CREATED_AT + it, 0L) <= 0L }
+            .sortedWith(compareBy<String> { store.getString(TITLE + it, "")?.lowercase(java.util.Locale.ROOT).orEmpty() }.thenBy { it })
+        if (missingCreationTimes.isNotEmpty()) {
+            // Older builds did not save a creation timestamp. Their original creation
+            // order cannot be reconstructed from a SharedPreferences StringSet, so do
+            // not invent an order from profile names. Give the legacy cohort one shared
+            // timestamp; newly-created profiles then sort ahead/behind it accurately.
+            val legacyCreatedAt = (System.currentTimeMillis() - 1L).coerceAtLeast(1L)
+            store.edit(commit = true) {
+                missingCreationTimes.forEach { id -> putLong(CREATED_AT + id, legacyCreatedAt) }
+            }
+        }
+        val profiles = visibleIds.mapNotNull { id ->
+            val title = store.getString(TITLE + id, null) ?: return@mapNotNull null
             BrowserProfile(
                 id = id,
                 title = title,
-                colorIndex = prefs.getInt(COLOR + id, 0),
-                icon = ProfileIconCatalog.normalize(prefs.getString(ICON + id, ProfileIconCatalog.suggestedForTitle(title)) ?: "google"),
-                iconUri = prefs.getString(ICON_URI + id, null),
-                iconTitle = prefs.getString(ICON_TITLE + id, null)
+                colorIndex = store.getInt(COLOR + id, 0),
+                icon = ProfileIconCatalog.normalize(store.getString(ICON + id, ProfileIconCatalog.suggestedForTitle(title)) ?: "google"),
+                iconUri = store.getString(ICON_URI + id, null),
+                iconTitle = store.getString(ICON_TITLE + id, null),
+                createdAt = store.getLong(CREATED_AT + id, 0L)
             )
-        }.sortedBy { it.title.lowercase() }
+        }
+        return ProfileSortPolicy.sort(profiles, sortMode(context), storedOrder(context))
     }
 
+    /** Persist the drag order independently of profile metadata and browser storage. */
+    fun reorder(context: Context, orderedIds: List<String>) {
+        synchronized(mutationLock) {
+            val valid = prefs(context).getStringSet(IDS, emptySet()).orEmpty()
+                .filterNot { it == DEFAULT_PROFILE_ID }.toSet()
+            val completeOrder = orderedIds.filter { it in valid }.distinct().toMutableList()
+            val remainder = valid.filterNot { it in completeOrder }
+                .sortedWith(compareBy<String> { prefs(context).getString(TITLE + it, "")?.lowercase(java.util.Locale.ROOT).orEmpty() }.thenBy { it })
+            completeOrder.addAll(remainder)
+            val array = org.json.JSONArray().apply { completeOrder.forEach(::put) }
+            prefs(context).edit(commit = true) {
+                putString(PROFILE_ORDER, array.toString())
+                putString(SORT_MODE, "manual")
+            }
+        }
+    }
+
+    fun moveBefore(context: Context, movingId: String, targetId: String): Boolean =
+        moveTo(context, movingId, targetId, after = false)
+
+    fun moveTo(context: Context, movingId: String, targetId: String, after: Boolean): Boolean {
+        val current = all(context).map { it.id }
+        val next = ProfileOrderPolicy.move(current, movingId, targetId, after)
+        if (next == current) return false
+        reorder(context, next)
+        return true
+    }
 
     fun create(
         context: Context,
@@ -96,13 +170,22 @@ object Profiles {
         ids.add(id)
         val color = (colorIndex ?: (ids.size - 1) % Palette.ACCENT_NAMES.size).coerceIn(Palette.ACCENT_NAMES.indices)
         val chosenIcon = ProfileIconCatalog.normalize(icon ?: ProfileIconCatalog.suggestedForTitle(cleanTitle))
+        // Persist a strictly increasing sequence even when several profiles are added
+        // in the same clock tick or the device clock moves backwards.
+        val newestStored = ids.asSequence().map { prefs.getLong(CREATED_AT + it, 0L) }.maxOrNull() ?: 0L
+        val createdAt = maxOf(System.currentTimeMillis(), newestStored + 1L)
         prefs.edit(commit = true) {
             putStringSet(IDS, ids)
                 .putString(TITLE + id, cleanTitle)
                 .putInt(COLOR + id, color)
                 .putString(ICON + id, chosenIcon)
+                .putLong(CREATED_AT + id, createdAt)
         }
-        BrowserProfile(id, cleanTitle, color, chosenIcon)
+        if (prefs.getString(SORT_MODE, "newest") == "manual") {
+            val order = storedOrder(context).apply { remove(id); add(id) }
+            prefs.edit(commit = true) { putString(PROFILE_ORDER, org.json.JSONArray(order).toString()) }
+        }
+        BrowserProfile(id, cleanTitle, color, chosenIcon, createdAt = createdAt)
     }
 
     fun rename(context: Context, profile: BrowserProfile, newTitle: String) {
@@ -134,7 +217,9 @@ object Profiles {
         val prefs = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
         val ids = prefs.getStringSet(IDS, emptySet()).orEmpty().toMutableSet()
         ids.remove(id)
-        prefs.edit { putStringSet(IDS, ids).remove(TITLE + id).remove(COLOR + id).remove(ICON + id).remove(ICON_URI + id).remove(ICON_TITLE + id).remove("artwork_$id").remove(HOME + id).remove(LAST_URL + id)
+        val order = storedOrder(context).apply { remove(id) }
+        prefs.edit { putStringSet(IDS, ids).putString(PROFILE_ORDER, org.json.JSONArray(order).toString())
+            .remove(CREATED_AT + id).remove(TITLE + id).remove(COLOR + id).remove(ICON + id).remove(ICON_URI + id).remove(ICON_TITLE + id).remove("artwork_$id").remove(HOME + id).remove(LAST_URL + id)
             listOf("js_", "desktop_", "images_", "thirdparty_", "cookies_", "zoom_", "font_family_", "ua_", "motion_", "autoplay_", "popups_", "trackers_", "safe_", "zoomcontrols_", "ua_preset_", "cache_", "css_", "script_", "blocked_", "home_", "search_engine_", "search_url_", "blocked_hosts_", "custom_css_", "dark_pages_", "wallpaper_", "suggestions_", "restore_session_", "autofill_", "translate_language_", "max_open_tabs_").forEach { remove(it + id) }
             remove("bookmarks_$id").remove("history_$id").remove("quick_links_$id")
             .remove("tabs_$id").remove("tab_titles_$id").remove("tab_recency_$id").remove("tab_ids_$id").remove("active_tab_$id")}
@@ -415,6 +500,43 @@ object Profiles {
 
     fun history(context: Context, id: String): List<String> = historyEntries(context, id).map { it.url }
     private fun prefs(context: Context) = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+}
+
+
+internal object ProfileOrderPolicy {
+    /** Move a dragged ID immediately before or after the target; unknown/self drops are no-ops. */
+    fun move(ids: List<String>, movingId: String, targetId: String, after: Boolean): List<String> {
+        if (movingId == targetId || movingId !in ids || targetId !in ids) return ids
+        val result = ids.toMutableList()
+        result.remove(movingId)
+        val targetIndex = result.indexOf(targetId)
+        if (targetIndex < 0) return ids
+        result.add((targetIndex + if (after) 1 else 0).coerceIn(0, result.size), movingId)
+        return result
+    }
+}
+
+internal object ProfileSortPolicy {
+    fun sort(profiles: List<BrowserProfile>, mode: String, manualOrder: List<String>): List<BrowserProfile> {
+        val stableNewest = compareByDescending<BrowserProfile> { it.createdAt }
+            .thenBy { it.title.lowercase(java.util.Locale.ROOT) }
+            .thenBy { it.id }
+        return when (mode) {
+            "az" -> profiles.sortedWith(compareBy<BrowserProfile> { it.title.lowercase(java.util.Locale.ROOT) }.thenBy { it.id })
+            "za" -> profiles.sortedWith(compareByDescending<BrowserProfile> { it.title.lowercase(java.util.Locale.ROOT) }.thenBy { it.id })
+            "oldest" -> profiles.sortedWith(compareBy<BrowserProfile> { it.createdAt }
+                .thenBy { it.title.lowercase(java.util.Locale.ROOT) }
+                .thenBy { it.id })
+            "manual" -> {
+                val rank = manualOrder.withIndex().associate { it.value to it.index }
+                profiles.sortedWith(compareBy<BrowserProfile> { rank[it.id] ?: Int.MAX_VALUE }
+                    .thenByDescending { it.createdAt }
+                    .thenBy { it.title.lowercase(java.util.Locale.ROOT) }
+                    .thenBy { it.id })
+            }
+            else -> profiles.sortedWith(stableNewest)
+        }
+    }
 }
 
 object AppPrefs {

@@ -253,20 +253,24 @@ class SettingsActivity : Activity() {
             available.forEach { category ->
                 val chip = LinearLayout(this).apply {
                     orientation = LinearLayout.HORIZONTAL
-                    gravity = Gravity.CENTER
-                    setPadding(dp(13), dp(9), dp(15), dp(9))
+                    gravity = Gravity.CENTER_VERTICAL
+                    setPadding(dp(8), dp(5), dp(13), dp(5))
                     isClickable = true
                     isFocusable = true
                     stateListAnimator = null
                     clearAnimation()
                     UiKit.quiet(this)
-                    val icon = ImageView(this@SettingsActivity).apply {
-                        tag = "category_icon"
-                        setImageResource(categoryIcon(category))
-                        scaleType = ImageView.ScaleType.FIT_CENTER
+                    val iconFrame = FrameLayout(this@SettingsActivity).apply {
+                        tag = "category_icon_frame"
+                        background = UiKit.shape(palette.field, 10f, null, context = this@SettingsActivity)
+                        addView(ImageView(this@SettingsActivity).apply {
+                            tag = "category_icon"
+                            setImageResource(categoryIcon(category))
+                            scaleType = ImageView.ScaleType.FIT_CENTER
+                        }, FrameLayout.LayoutParams(dp(19), dp(19), Gravity.CENTER))
                     }
-                    addView(icon, LinearLayout.LayoutParams(dp(17), dp(17)).apply { rightMargin = dp(7) })
-                    addView(UiKit.text(this@SettingsActivity, category, 12f, palette.text, true).apply {
+                    addView(iconFrame, LinearLayout.LayoutParams(dp(32), dp(32)).apply { rightMargin = dp(8) })
+                    addView(UiKit.text(this@SettingsActivity, category, 12.5f, palette.text, true).apply {
                         tag = "category_label"
                         maxLines = 1
                     })
@@ -281,11 +285,14 @@ class SettingsActivity : Activity() {
             val selected = category == selectedCategory
             chip.background = UiKit.rippleBackground(
                 this, palette,
-                if (selected) palette.accentSoft else palette.surface, 16f,
+                if (selected) palette.accentSoft else palette.surface, 15f,
                 if (selected) palette.accent else palette.outline
             )
+            chip.findViewWithTag<FrameLayout>("category_icon_frame")?.background = UiKit.shape(
+                if (selected) palette.accent else palette.field, 10f, null, context = this
+            )
             chip.findViewWithTag<ImageView>("category_icon")?.imageTintList = android.content.res.ColorStateList.valueOf(
-                if (selected) palette.accent else palette.muted
+                if (selected) UiKit.onAccent(palette) else palette.muted
             )
             chip.findViewWithTag<TextView>("category_label")?.setTextColor(if (selected) palette.accent else palette.text)
             chip.contentDescription = "$category${if (selected) ", selected" else ""}"
@@ -731,7 +738,7 @@ class SettingsActivity : Activity() {
     }
 
     private fun LinearLayout.toggleRow(title: String, subtitle: String, checked: Boolean, onChange: (Boolean) -> Unit) {
-        addView(MilaComponents.settingsToggleRow(this@SettingsActivity, palette, title, checked, onChange))
+        addView(MilaComponents.settingsToggleRow(this@SettingsActivity, palette, title, checked, subtitle, null, onChange))
     }
 
     private fun divider(parent: LinearLayout) {
@@ -759,28 +766,8 @@ class SettingsActivity : Activity() {
         widthDp: Int = 340,
         maxHeightDp: Int = 540
     ): android.widget.PopupWindow {
-        val visible = android.graphics.Rect()
-        anchor.getWindowVisibleDisplayFrame(visible)
-        if (visible.width() <= 0 || visible.height() <= 0) {
-            visible.set(0, 0, resources.displayMetrics.widthPixels, resources.displayMetrics.heightPixels)
-        }
-        val width = dp(widthDp).coerceAtMost((visible.width() - dp(28)).coerceAtLeast(dp(220)))
-        val maxHeight = dp(maxHeightDp).coerceAtMost((visible.height() - dp(36)).coerceAtLeast(dp(180)))
         UiKit.quietTree(panel)
-        panel.measure(
-            View.MeasureSpec.makeMeasureSpec(width, View.MeasureSpec.EXACTLY),
-            View.MeasureSpec.makeMeasureSpec(maxHeight, View.MeasureSpec.AT_MOST)
-        )
-        val height = panel.measuredHeight.coerceAtMost(maxHeight).coerceAtLeast(dp(180))
-        val popup = android.widget.PopupWindow(panel, width, height, true).apply {
-            setBackgroundDrawable(Color.TRANSPARENT.toDrawable())
-            isOutsideTouchable = true
-            isClippingEnabled = true
-            elevation = dp(16).toFloat()
-            setOnDismissListener { selectionAnchor = null }
-        }
-        popup.showAtLocation(anchor.rootView, Gravity.CENTER, 0, 0)
-        return popup
+        return UiKit.showAnchoredPanel(this, anchor, panel, widthDp, maxHeightDp)
     }
 
     private fun selectionPanel(title: String, close: () -> Unit): LinearLayout = LinearLayout(this).apply {
@@ -1062,6 +1049,7 @@ class SettingsActivity : Activity() {
             palette = Palette.from(this, profileAccentIndex())
             UiKit.applyAccentTheme(this, profileAccentIndex())
             UiKit.applyWindow(window, palette)
+            categoryViews.clear()
             buildScreen()
         }
     }
@@ -1181,7 +1169,6 @@ class SettingsActivity : Activity() {
     ) {
         if (labels.isEmpty()) return
         val checked = initial.copyOf()
-        val width = dp(304).coerceAtMost(resources.displayMetrics.widthPixels - dp(28))
         val panel = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             setPadding(dp(9), dp(8), dp(9), dp(9))
@@ -1279,25 +1266,8 @@ class SettingsActivity : Activity() {
         actions.addView(cancel, LinearLayout.LayoutParams(0, -2, 1f).apply { rightMargin = dp(5) })
         actions.addView(apply, LinearLayout.LayoutParams(0, -2, 1f))
         panel.addView(actions, LinearLayout.LayoutParams(-1, -2))
-        popup = android.widget.PopupWindow(panel, width, -2, true).apply {
-            setBackgroundDrawable(Color.TRANSPARENT.toDrawable())
-            isOutsideTouchable = true
-            isClippingEnabled = true
-            elevation = dp(16).toFloat()
-        }
-        panel.measure(
-            View.MeasureSpec.makeMeasureSpec(width, View.MeasureSpec.EXACTLY),
-            View.MeasureSpec.makeMeasureSpec(resources.displayMetrics.heightPixels - dp(72), View.MeasureSpec.AT_MOST)
-        )
-        popup.height = panel.measuredHeight
-        val anchor = selectionAnchor ?: root
-        val frame = android.graphics.Rect()
-        anchor.getWindowVisibleDisplayFrame(frame)
-        val top = frame.top + (frame.height() - popup.height) / 2
-        val left = frame.left + (frame.width() - width) / 2
-        val rootPosition = IntArray(2)
-        anchor.rootView.getLocationOnScreen(rootPosition)
-        popup.showAtLocation(anchor.rootView, Gravity.TOP or Gravity.START, left - rootPosition[0], top - rootPosition[1])
+        val anchor = selectionAnchor?.takeIf { it.isAttachedToWindow } ?: root
+        popup = UiKit.showAnchoredPanel(this, anchor, panel, widthDp = 304, maxHeightDp = 540)
     }
 
     private fun chooseMoreTrigger() {
@@ -1430,7 +1400,7 @@ class SettingsActivity : Activity() {
                         updateProfile { copy(customCss = "") }; dialog.dismiss(); buildScreen()
                     }
                 }
-                dialog.show(); dialog.window?.setWindowAnimations(0)
+                show(dialog)
             }
     }
 
@@ -1511,39 +1481,19 @@ class SettingsActivity : Activity() {
     }
 
     private fun showSingleColumnChoices(title: String, labels: Array<String>, selected: Int, onSelect: (Int) -> Unit) {
-        val list = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(dp(12), dp(6), dp(12), dp(8)) }
-        labels.forEachIndexed { index, label ->
-            val row = LinearLayout(this).apply {
-                orientation = LinearLayout.HORIZONTAL
-                gravity = Gravity.CENTER_VERTICAL
-                minimumHeight = dp(48)
-                setPadding(dp(14), dp(8), dp(14), dp(8))
-                background = if (index == selected) UiKit.shape(palette.accentSoft, 14f, palette.accent, context = this@SettingsActivity)
-                    else UiKit.shape(palette.surface, 14f, palette.outline, context = this@SettingsActivity)
-                addView(ImageView(this@SettingsActivity).apply {
-                    setImageResource(selectionIconFor(title, index, label))
-                    imageTintList = android.content.res.ColorStateList.valueOf(if (index == selected) palette.accent else palette.muted)
-                    scaleType = ImageView.ScaleType.FIT_CENTER
-                }, LinearLayout.LayoutParams(dp(20), dp(20)).apply { rightMargin = dp(11) })
-                addView(UiKit.text(this@SettingsActivity, label, 13f, if (index == selected) palette.accent else palette.text, index == selected).apply {
-                    maxLines = 1
-                    ellipsize = android.text.TextUtils.TruncateAt.END
-                }, LinearLayout.LayoutParams(0, -2, 1f))
-                if (index == selected) addView(ImageView(this@SettingsActivity).apply {
-                    setImageResource(R.drawable.ic_check)
-                    imageTintList = android.content.res.ColorStateList.valueOf(palette.accent)
-                    scaleType = ImageView.ScaleType.FIT_CENTER
-                }, LinearLayout.LayoutParams(dp(19), dp(19)).apply { leftMargin = dp(8) })
-                UiKit.quiet(this)
-            }
-            list.addView(row, LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = dp(5) })
+        if (labels.isEmpty()) return
+        val anchor = selectionAnchor ?: root
+        val choices = labels.mapIndexed { index, label ->
+            UiKit.FloatingMenuItem(
+                title = label,
+                icon = selectionIconFor(title, index, label),
+                action = { onSelect(index) },
+                checked = index == selected,
+                section = title
+            )
         }
-        val scroll = ScrollView(this).apply { isFillViewport = true; overScrollMode = View.OVER_SCROLL_NEVER; addView(list) }
-        val dialog = AlertDialog.Builder(this).setTitle(title).setView(scroll).setNegativeButton("Close", null).create()
-        for (index in 0 until list.childCount) {
-            list.getChildAt(index).setOnClickListener { dialog.dismiss(); onSelect(index) }
-        }
-        show(dialog)
+        UiKit.showFloatingMenu(this, anchor, palette, choices,
+            widthDp = 270, maxHeightDp = 470, heading = title)
     }
 
     private fun selectionIconFor(title: String, index: Int, label: String): Int =
@@ -1572,19 +1522,8 @@ class SettingsActivity : Activity() {
     }
 
     private fun show(dialog: AlertDialog) {
-        dialog.setOnShowListener {
-            dialog.window?.apply {
-                setWindowAnimations(0)
-                setBackgroundDrawable(UiKit.shape(palette.surface, 24f, null, context = this@SettingsActivity))
-                setLayout((resources.displayMetrics.widthPixels - dp(28)).coerceAtMost(dp(460)), -2)
-            }
-            dialog.findViewById<TextView>(android.R.id.message)?.setTextColor(palette.muted)
-            listOf(AlertDialog.BUTTON_POSITIVE, AlertDialog.BUTTON_NEGATIVE, AlertDialog.BUTTON_NEUTRAL).forEach { which ->
-                dialog.getButton(which)?.setTextColor(palette.accent)
-            }
-        }
-        dialog.show()
-        dialog.window?.setWindowAnimations(0)
+        if (!dialog.isShowing) dialog.show()
+        UiKit.styleDialog(dialog, palette, this, 460)
     }
 
     private fun styleInput(input: EditText) {

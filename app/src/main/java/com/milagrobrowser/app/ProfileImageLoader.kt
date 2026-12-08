@@ -2,6 +2,7 @@ package com.milagrobrowser.app
 
 import androidx.core.net.toUri
 import android.content.Context
+import android.content.res.ColorStateList
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import android.net.Uri
@@ -21,9 +22,11 @@ import java.util.concurrent.Executors
 
 /** Original-resolution PNG/WebP icon loader with request coalescing and a versioned disk cache. */
 object ProfileImageLoader {
-    private const val CACHE_DIR = "profile-favicons-original-v6"
+    private const val CACHE_DIR = "profile-favicons-original-v7"
     private const val MAX_IMAGE_BYTES = 2 * 1024 * 1024
     private const val MAX_HTML_BYTES = 256 * 1024
+    private const val CONNECT_TIMEOUT_MS = 2_200
+    private const val READ_TIMEOUT_MS = 2_800
 
     private val executor = Executors.newFixedThreadPool(4) { task ->
         Thread(task, "MilaFavicon").apply { isDaemon = true }
@@ -42,12 +45,22 @@ object ProfileImageLoader {
     private val failedUntil = java.util.concurrent.ConcurrentHashMap<String, Long>()
     private val pending = mutableMapOf<String, MutableList<PendingTarget>>()
 
-    fun load(context: Context, uriValue: String, target: ImageView, onComplete: ((Boolean) -> Unit)? = null) {
+    fun load(
+        context: Context,
+        uriValue: String,
+        target: ImageView,
+        placeholderTint: Int? = null,
+        onComplete: ((Boolean) -> Unit)? = null
+    ) {
         if (uriValue.isBlank()) return
         val previousUri = target.getTag(R.id.profile_image_uri) as? String
         target.setTag(R.id.profile_image_uri, uriValue)
-        if (previousUri != uriValue) target.setImageDrawable(null)
-        target.imageTintList = null
+        if (previousUri != uriValue || target.drawable == null) {
+            // Keep recycled rows from showing the wrong site's favicon while the new
+            // request is in flight. A palette-tinted local placeholder is immediate.
+            target.setImageResource(R.drawable.ic_globe)
+            target.imageTintList = ColorStateList.valueOf(placeholderTint ?: Palette.from(context).accent)
+        }
         target.clearColorFilter()
         target.imageAlpha = 255
         val now = System.currentTimeMillis()
@@ -58,6 +71,7 @@ object ProfileImageLoader {
         }
         if (retryAfter != null) failedUntil.remove(uriValue)
         cache.get(uriValue)?.let {
+            target.imageTintList = null
             target.setImageBitmap(it)
             onComplete?.invoke(true)
             return
@@ -88,14 +102,17 @@ object ProfileImageLoader {
                 failedUntil.remove(uriValue)
             } else {
                 // Retry transient host failures soon; don't leave a broken icon stuck for half an hour.
-                failedUntil[uriValue] = System.currentTimeMillis() + 2L * 60L * 1000L
+                failedUntil[uriValue] = System.currentTimeMillis() + 35_000L
             }
             val targets = synchronized(lock) { pending.remove(uriValue).orEmpty().toList() }
             main.post {
                 targets.forEach { item ->
                     val image = item.view.get()
                     val accepted = image != null && image.getTag(R.id.profile_image_uri) == uriValue && bitmap != null
-                    if (accepted) image!!.setImageBitmap(bitmap)
+                    if (accepted) {
+                        image.imageTintList = null
+                        image.setImageBitmap(bitmap)
+                    }
                     item.onComplete?.invoke(accepted)
                 }
             }
@@ -107,6 +124,25 @@ object ProfileImageLoader {
         failedUntil.clear()
         val cacheDirectory = File(context.cacheDir, CACHE_DIR)
         executor.execute { runCatching { cacheDirectory.deleteRecursively() } }
+    }
+
+    /** Invalidate only the selected website, leaving every other profile favicon cached. */
+    fun clearCacheForUrl(context: Context, pageUrl: String) {
+        val origin = originPageUrl(pageUrl)
+        val host = runCatching { URI(origin).host }.getOrNull()
+            ?.lowercase(Locale.ROOT)?.removePrefix("www.")?.trimEnd('.') ?: return
+        val key = sha256(host)
+        cache.snapshot().keys.filter { candidate ->
+            candidate == pageUrl || runCatching {
+                URI(originPageUrl(candidate)).host?.lowercase(Locale.ROOT)?.removePrefix("www.")?.trimEnd('.') == host
+            }.getOrDefault(false)
+        }.forEach { cache.remove(it) }
+        failedUntil.keys.filter { candidate ->
+            candidate == pageUrl || runCatching {
+                URI(originPageUrl(candidate)).host?.lowercase(Locale.ROOT)?.removePrefix("www.")?.trimEnd('.') == host
+            }.getOrDefault(false)
+        }.forEach { failedUntil.remove(it) }
+        executor.execute { runCatching { File(context.cacheDir, CACHE_DIR).resolve("$key.img").delete() } }
     }
 
     private fun decodeContentUri(context: Context, uriValue: String): Bitmap? {
@@ -123,7 +159,13 @@ object ProfileImageLoader {
         val pageUrl = originPageUrl(primaryUrl)
         val host = runCatching { URI(pageUrl).host }.getOrNull()
             ?.lowercase(Locale.ROOT)?.removePrefix("www.")?.trimEnd('.')
-        val cacheKey = host?.takeIf { it.isNotBlank() } ?: primaryUrl
+        val primaryUri = runCatching { URI(primaryUrl) }.getOrNull()
+        val isFaviconProxy = primaryUri?.host.equals("www.google.com", ignoreCase = true) &&
+            primaryUri?.path == "/s2/favicons"
+        val hasExplicitImagePath = !isFaviconProxy && primaryUri?.path.orEmpty().let { it.isNotBlank() && it != "/" }
+        // A user-selected icon URL must have its own cache key. Keying every request by
+        // host made two different profile artworks on the same site overwrite each other.
+        val cacheKey = if (hasExplicitImagePath) primaryUrl else host?.takeIf { it.isNotBlank() } ?: primaryUrl
         val cacheFile = File(cacheDir, sha256(cacheKey) + ".img")
         if (cacheFile.isFile && cacheFile.length() in 1..MAX_IMAGE_BYTES.toLong()) {
             val bytes = runCatching { cacheFile.readBytes() }.getOrNull()
@@ -132,31 +174,45 @@ object ProfileImageLoader {
         }
 
         val candidates = linkedSetOf<String>()
+        // Preserve an explicit URL first (custom artwork or the already-sized Google
+        // favicon response). The previous implementation stripped its path and fetched
+        // the site's generic favicon instead, so chosen images often never appeared.
+        candidates += primaryUrl
         if (!host.isNullOrBlank()) {
-            // Prefer the actual PNG/WebP declared by the site, using its advertised size.
-            val declaredIcons = discoverPageIcons(pageUrl)
-            // Use native large artwork first; a tiny 16/32/48px site icon should not
-            // outrank the higher-resolution PNG favicon endpoint.
-            declaredIcons.filter { it.score >= 2000 }.take(3).forEach { candidates += it.url }
-            candidates += ProfileIconCatalog.faviconUrlForHost(host)
-            declaredIcons.filter { it.score < 2000 }.take(3).forEach { candidates += it.url }
+            val proxy = ProfileIconCatalog.faviconUrlForHost(host)
+            candidates += proxy
             candidates += "https://$host/apple-touch-icon.png"
-            candidates += "https://$host/android-chrome-192x192.png"
-            candidates += "https://$host/favicon-192x192.png"
+            candidates += "https://$host/android-chrome-512x512.png"
             candidates += "https://$host/favicon.png"
             candidates += "https://$host/favicon.webp"
-        } else {
-            candidates += primaryUrl
+            candidates += "https://$host/favicon.ico"
         }
 
+        // A valid favicon is better than a blank tile. In particular, the S2 endpoint
+        // returns real PNG artwork for sites whose own /favicon.ico is missing or blocks
+        // embedded requests. Accept 16px/32px favicons immediately instead of waiting
+        // behind several slow 404 requests; the requested endpoint is already size=256.
         for (candidate in candidates) {
             val bytes = fetchBytes(candidate, "image/png,image/webp,image/*;q=0.8,*/*;q=0.2", MAX_IMAGE_BYTES)
                 ?: continue
             val bitmap = decodeOriginalImage(bytes) ?: continue
-            // Reject tiny 16px/32px legacy icons rather than stretching a blurry raster.
-            if (bitmap.width < 48 || bitmap.height < 48) continue
-            runCatching { cacheFile.writeBytes(bytes) }
-            return bitmap
+            if (bitmap.width > 0 && bitmap.height > 0) {
+                runCatching { cacheFile.writeBytes(bytes) }
+                return bitmap
+            }
+        }
+        // Metadata-discovered icons are a last resort for sites with no conventional
+        // endpoint. Keep the count low so a missing favicon never blocks a screen.
+        if (!host.isNullOrBlank()) {
+            discoverPageIcons(pageUrl).take(2).forEach { candidate ->
+                val bytes = fetchBytes(candidate.url, "image/png,image/webp,image/*;q=0.8,*/*;q=0.2", MAX_IMAGE_BYTES)
+                    ?: return@forEach
+                val bitmap = decodeOriginalImage(bytes) ?: return@forEach
+                if (bitmap.width > 0 && bitmap.height > 0) {
+                    runCatching { cacheFile.writeBytes(bytes) }
+                    return bitmap
+                }
+            }
         }
         return null
     }
@@ -178,8 +234,8 @@ object ProfileImageLoader {
         val html: String
         val finalUrl: String
         try {
-            connection.connectTimeout = 1300
-            connection.readTimeout = 1700
+            connection.connectTimeout = CONNECT_TIMEOUT_MS
+            connection.readTimeout = READ_TIMEOUT_MS
             connection.instanceFollowRedirects = true
             connection.setRequestProperty("User-Agent", "Mozilla/5.0 (Linux; Android 10) AppleWebKit/537.36 Chrome Mobile Safari/537.36")
             connection.setRequestProperty("Accept", "text/html,application/xhtml+xml;q=0.9,*/*;q=0.5")
@@ -233,8 +289,8 @@ object ProfileImageLoader {
     private fun fetchBytes(urlValue: String, accept: String, maxBytes: Int): ByteArray? {
         val connection = runCatching { URL(urlValue).openConnection() as HttpURLConnection }.getOrNull() ?: return null
         return try {
-            connection.connectTimeout = 1300
-            connection.readTimeout = 1700
+            connection.connectTimeout = CONNECT_TIMEOUT_MS
+            connection.readTimeout = READ_TIMEOUT_MS
             connection.instanceFollowRedirects = true
             connection.setRequestProperty("User-Agent", "Mozilla/5.0 (Linux; Android 10) AppleWebKit/537.36 Chrome Mobile Safari/537.36")
             connection.setRequestProperty("Accept", accept)

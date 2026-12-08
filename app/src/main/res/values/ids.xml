@@ -1,3 +1,4 @@
 <resources>
     <item name="profile_image_uri" type="id" />
+    <item name="profile_tile_id" type="id" />
 </resources>

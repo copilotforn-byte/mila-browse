@@ -84,7 +84,7 @@ open class BrowserActivity : Activity(), ProfileSessionOwner {
         private const val MAX_OPEN_TABS = 20
         private const val MAX_BACKGROUND_WARM_TABS = 5
         private const val HOME_ALIAS = "mila://home"
-        private const val HOME_ASSET_URL = "https://appassets.androidplatform.net/assets/home/index.html?v=065"
+        private const val HOME_ASSET_URL = "https://appassets.androidplatform.net/assets/home/index.html?v=071"
     }
 
 
@@ -353,7 +353,7 @@ open class BrowserActivity : Activity(), ProfileSessionOwner {
                 clipToOutline = true
                 profile?.let { selected ->
                     val source = selected.iconUri?.takeIf(String::isNotBlank) ?: ProfileIconCatalog.faviconUrl(selected.icon)
-                    ProfileImageLoader.load(this@BrowserActivity, source, this)
+                    ProfileImageLoader.load(this@BrowserActivity, source, this, placeholderTint = palette.accent)
                 }
             }
             contentDescription = if (isPrivateSession) "Private browsing" else profile?.iconTitle?.takeIf(String::isNotBlank) ?: profile?.title ?: "Profile"
@@ -1036,9 +1036,28 @@ open class BrowserActivity : Activity(), ProfileSessionOwner {
             }
             val icon = ImageView(this).apply {
                 scaleType = ImageView.ScaleType.CENTER_CROP
-                if (tab.favicon != null && !tab.favicon!!.isRecycled) setImageBitmap(tab.favicon)
-                else setImageResource(R.drawable.ic_web)
-                imageTintList = if (tab.favicon == null) android.content.res.ColorStateList.valueOf(palette.muted) else null
+                val currentIcon = tab.favicon?.takeUnless { it.isRecycled }
+                if (currentIcon != null) {
+                    setImageBitmap(currentIcon)
+                } else {
+                    setImageResource(R.drawable.ic_web)
+                    imageTintList = android.content.res.ColorStateList.valueOf(palette.muted)
+                    val displayedUrl = tab.pendingUrl?.takeIf(String::isNotBlank) ?: tab.url
+                    ProfileIconCatalog.faviconUrlForPage(displayedUrl)?.let { source ->
+                        ProfileImageLoader.load(this@BrowserActivity, source, this, placeholderTint = palette.accent) { loaded ->
+                            val bitmap = (drawable as? android.graphics.drawable.BitmapDrawable)?.bitmap
+                            val stillSamePage = (tab.pendingUrl?.takeIf(String::isNotBlank) ?: tab.url) == displayedUrl
+                            if (loaded && bitmap != null && !bitmap.isRecycled && tabs.any { it === tab } && stillSamePage) {
+                                tab.favicon = bitmap
+                                imageTintList = null
+                                desktopTabsSignature = ""
+                            } else if (!loaded && getTag(R.id.profile_image_uri) == source) {
+                                setImageResource(R.drawable.ic_web)
+                                imageTintList = android.content.res.ColorStateList.valueOf(palette.muted)
+                            }
+                        }
+                    }
+                }
             }
             item.addView(icon, LinearLayout.LayoutParams(dp(18), dp(18)).apply { rightMargin = dp(7) })
             item.addView(UiKit.text(this, displayTitle(tab), 12f, if (selected) palette.accent else palette.text, selected).apply {
@@ -1101,7 +1120,9 @@ open class BrowserActivity : Activity(), ProfileSessionOwner {
                     KeyEvent.KEYCODE_R -> { activeTab?.let(::reloadOrStop); return true }
                     KeyEvent.KEYCODE_F -> { findInPage(); return true }
                     KeyEvent.KEYCODE_J -> {
-                        startActivity(Intent(this, DownloadsActivity::class.java))
+                        startActivity(Intent(this, DownloadsActivity::class.java).apply {
+                            if (!isPrivateSession) putExtra(DownloadsActivity.EXTRA_PROFILE_ID, profileId)
+                        })
                         @Suppress("DEPRECATION")
                         overridePendingTransition(0, 0)
                         return true
@@ -1291,12 +1312,8 @@ open class BrowserActivity : Activity(), ProfileSessionOwner {
                 refreshHome(tab)
             }
         }
-        dialog.show()
-        dialog.window?.apply {
-            setWindowAnimations(0)
-            setBackgroundDrawable(UiKit.shape(palette.surface, 22f, null, context = this@BrowserActivity))
-            setLayout((resources.displayMetrics.widthPixels - dp(30)).coerceAtMost(dp(430)), -2)
-        }
+        showBrowserDialog(dialog)
+        dialog.window?.setLayout((resources.displayMetrics.widthPixels - dp(30)).coerceAtMost(dp(430)), -2)
     }
 
     private fun showShortcutActions(tab: BrowserTab, url: String) {
@@ -1348,7 +1365,7 @@ open class BrowserActivity : Activity(), ProfileSessionOwner {
     }
 
     private fun showActionSheet(
-        @Suppress("UNUSED_PARAMETER") title: String,
+        title: String,
         actions: List<Pair<String, () -> Unit>>,
         anchor: View = address
     ) {
@@ -1374,22 +1391,12 @@ open class BrowserActivity : Activity(), ProfileSessionOwner {
         }
         showAnchoredMenu(anchor, actions.map { (label, action) ->
             BrowserMenuItem(label, iconFor(label), action = action)
-        })
+        }, heading = title)
     }
 
     private fun showBrowserDialog(dialog: AlertDialog) {
-        dialog.setOnShowListener {
-            dialog.window?.apply {
-                setWindowAnimations(0)
-                setBackgroundDrawable(UiKit.shape(palette.surface, 23f, null, context = this@BrowserActivity))
-                setLayout((resources.displayMetrics.widthPixels - dp(28)).coerceAtMost(dp(460)), -2)
-            }
-            listOf(AlertDialog.BUTTON_POSITIVE, AlertDialog.BUTTON_NEGATIVE, AlertDialog.BUTTON_NEUTRAL).forEach { which ->
-                dialog.getButton(which)?.setTextColor(palette.accent)
-            }
-        }
-        dialog.show()
-        dialog.window?.setWindowAnimations(0)
+        if (!dialog.isShowing) dialog.show()
+        UiKit.styleDialog(dialog, palette, this, 460)
     }
 
     private fun navigateFromHome(tab: BrowserTab, raw: String) {
@@ -1411,7 +1418,7 @@ open class BrowserActivity : Activity(), ProfileSessionOwner {
             true -> requestAndroidGeolocation(origin, callback)
             null -> {
                 val host = SitePermissionStore.normalizeOrigin(origin).ifBlank { origin }
-                AlertDialog.Builder(this)
+                val dialog = AlertDialog.Builder(this)
                     .setTitle("Allow location?")
                     .setMessage("$host wants to access your location.")
                     .setNegativeButton("Block") { _, _ ->
@@ -1422,7 +1429,8 @@ open class BrowserActivity : Activity(), ProfileSessionOwner {
                         requestAndroidGeolocation(origin, callback)
                     }
                     .setOnCancelListener { callback.invoke(origin, false, false) }
-                    .show()
+                    .create()
+                showBrowserDialog(dialog)
             }
         }
     }
@@ -1468,7 +1476,7 @@ open class BrowserActivity : Activity(), ProfileSessionOwner {
             return
         }
         val capabilityText = capabilities.joinToString(" and ") { it }
-        AlertDialog.Builder(this)
+        val dialog = AlertDialog.Builder(this)
             .setTitle("Allow $capabilityText?")
             .setMessage("${SitePermissionStore.normalizeOrigin(origin).ifBlank { origin }} wants to use $capabilityText.")
             .setNegativeButton("Block") { _, _ ->
@@ -1477,7 +1485,8 @@ open class BrowserActivity : Activity(), ProfileSessionOwner {
             }
             .setPositiveButton("Allow") { _, _ -> grantWebMediaPermission(request, origin, capabilities) }
             .setOnCancelListener { request.deny() }
-            .show()
+            .create()
+        showBrowserDialog(dialog)
     }
 
     private fun grantWebMediaPermission(request: PermissionRequest, origin: String, capabilities: Set<String>) {
@@ -2459,7 +2468,7 @@ open class BrowserActivity : Activity(), ProfileSessionOwner {
                         outlineProvider = android.view.ViewOutlineProvider.BACKGROUND
                         clipToOutline = true
                         ProfileIconCatalog.faviconUrlForPage(shownUrl)?.let { source ->
-                            ProfileImageLoader.load(this@BrowserActivity, source, this) { loaded ->
+                            ProfileImageLoader.load(this@BrowserActivity, source, this, placeholderTint = palette.accent) { loaded ->
                                 if (!loaded && tab.favicon != null && !tab.favicon!!.isRecycled) setImageBitmap(tab.favicon)
                             }
                         }
@@ -2550,12 +2559,8 @@ open class BrowserActivity : Activity(), ProfileSessionOwner {
             }
             dialog.getButton(AlertDialog.BUTTON_NEGATIVE).setTextColor(palette.muted)
         }
-        dialog.show()
-        dialog.window?.apply {
-            setWindowAnimations(0)
-            setBackgroundDrawable(UiKit.shape(palette.surface, 23f, null, context = this@BrowserActivity))
-            setLayout((resources.displayMetrics.widthPixels - dp(28)).coerceAtMost(dp(470)), -2)
-        }
+        showBrowserDialog(dialog)
+        dialog.window?.setLayout((resources.displayMetrics.widthPixels - dp(28)).coerceAtMost(dp(470)), -2)
     }
 
     private fun duplicateTab(tab: BrowserTab) {
@@ -2571,7 +2576,7 @@ open class BrowserActivity : Activity(), ProfileSessionOwner {
         if (isPrivateSession) return
         val groups = BrowserTabLibrary.groups(this, profileId)
         val choices = listOf("No group") + groups + "Create new group…"
-        AlertDialog.Builder(this)
+        val dialog = AlertDialog.Builder(this)
             .setTitle("Tab group")
             .setItems(choices.toTypedArray()) { _, index ->
                 when (index) {
@@ -2587,7 +2592,8 @@ open class BrowserActivity : Activity(), ProfileSessionOwner {
                 }
             }
             .setNegativeButton("Cancel", null)
-            .show()
+            .create()
+        showBrowserDialog(dialog)
     }
 
     private fun createTabGroup(tab: BrowserTab, refreshTabList: () -> Unit) {
@@ -2784,7 +2790,8 @@ open class BrowserActivity : Activity(), ProfileSessionOwner {
             }
         }
         items += BrowserMenuItem("Online Refresh", R.drawable.ic_refresh) {
-            current?.let(::refreshOnline)
+            if (current != null && isWebsite && !isLocalHome) refreshOnline(current)
+            else Toast.makeText(this, "Open a website to refresh it online", Toast.LENGTH_SHORT).show()
         }
         items += BrowserMenuItem("Share page", R.drawable.ic_share) {
             if (isWebsite && !isLocalHome) shareText(pageUrl)
@@ -2794,11 +2801,11 @@ open class BrowserActivity : Activity(), ProfileSessionOwner {
             if (isWebsite && !isLocalHome) copyText(pageUrl)
             else Toast.makeText(this, "No page address", Toast.LENGTH_SHORT).show()
         }
-        items += BrowserMenuItem("Back", R.drawable.ic_back) {
-            current?.let { tab -> if (!tab.clearBackStackAfterLoad && tab.view.canGoBack()) tab.view.goBack() }
+        current?.takeIf { !it.clearBackStackAfterLoad && it.view.canGoBack() }?.let { tab ->
+            items += BrowserMenuItem("Back", R.drawable.ic_back) { if (!tab.clearBackStackAfterLoad && tab.view.canGoBack()) tab.view.goBack() }
         }
-        items += BrowserMenuItem("Forward", R.drawable.ic_forward) {
-            current?.let { tab -> if (tab.view.canGoForward()) tab.view.goForward() }
+        current?.takeIf { it.view.canGoForward() }?.let { tab ->
+            items += BrowserMenuItem("Forward", R.drawable.ic_forward) { if (tab.view.canGoForward()) tab.view.goForward() }
         }
         if (!isPrivateSession) items += BrowserMenuItem("Add bookmark", R.drawable.ic_bookmark) {
             if (isWebsite && !isLocalHome) {
@@ -2807,15 +2814,14 @@ open class BrowserActivity : Activity(), ProfileSessionOwner {
             } else Toast.makeText(this, "Open a page to bookmark", Toast.LENGTH_SHORT).show()
         }
         items += BrowserMenuItem("Home", R.drawable.ic_home) { loadHome() }
-        if (isWebsite && !isLocalHome) items += BrowserMenuItem("Reload favicon", R.drawable.ic_refresh) {
+        if (isWebsite && !isLocalHome) items += BrowserMenuItem("Refresh website icon", R.drawable.ic_refresh) {
             current?.let { tab ->
+                val page = tab.pendingUrl?.takeIf(String::isNotBlank) ?: tab.url
+                ProfileImageLoader.clearCacheForUrl(applicationContext, page)
                 tab.favicon = null
-                ProfileImageLoader.clearCache(applicationContext)
-                ProfileIconCatalog.faviconUrlForPage(tab.pendingUrl ?: tab.url)?.let { source ->
-                    val probe = ImageView(this)
-                    ProfileImageLoader.load(this, source, probe)
-                }
-                Toast.makeText(this, "Website icon cache refreshed", Toast.LENGTH_SHORT).show()
+                desktopTabsSignature = ""
+                renderDesktopTabs()
+                Toast.makeText(this, "Website icon cache cleared", Toast.LENGTH_SHORT).show()
             }
         }
 
@@ -2946,16 +2952,13 @@ open class BrowserActivity : Activity(), ProfileSessionOwner {
     private fun showQuickSettings() {
         val panel = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(dp(16), dp(6), dp(16), dp(8)) }
         fun profileToggle(label: String, enabled: Boolean, change: (BrowserOptions, Boolean) -> BrowserOptions) {
-            val row = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL; minimumHeight = dp(48) }
-            row.addView(UiKit.text(this, label, 14f, palette.text, true), LinearLayout.LayoutParams(0, -2, 1f))
-            row.addView(UiKit.togglePill(this, palette, enabled) { checked ->
+            panel.addView(MilaComponents.settingsToggleRow(this, palette, label, enabled) { checked ->
                 val updatedOptions = change(options, checked)
                 val javaScriptChanged = options.javaScript != updatedOptions.javaScript
                 options = updatedOptions
                 Profiles.saveOptions(this@BrowserActivity, profileId, options)
                 applyOptionsToTabs(reloadForJavaScriptChange = javaScriptChanged)
             })
-            panel.addView(row)
         }
         profileToggle("JavaScript", options.javaScript) { o, v -> o.copy(javaScript = v) }
         profileToggle("Accept cookies", options.acceptCookies) { o, v -> o.copy(acceptCookies = v) }
@@ -3109,7 +3112,7 @@ open class BrowserActivity : Activity(), ProfileSessionOwner {
                     clipToOutline = true
                     setPadding(0, 0, 0, 0)
                     contentDescription = pageTitle + " website icon"
-                    ProfileIconCatalog.faviconUrlForPage(url)?.let { source -> ProfileImageLoader.load(this@BrowserActivity, source, this) }
+                    ProfileIconCatalog.faviconUrlForPage(url)?.let { source -> ProfileImageLoader.load(this@BrowserActivity, source, this, placeholderTint = palette.accent) }
                 }
                 addView(mark, LinearLayout.LayoutParams(dp(50), dp(50)).apply { rightMargin = dp(12) })
                 val labels = LinearLayout(this@BrowserActivity).apply { orientation = LinearLayout.VERTICAL }
@@ -3171,7 +3174,7 @@ open class BrowserActivity : Activity(), ProfileSessionOwner {
                 }
             }
         }
-        dialog.show()
+        showBrowserDialog(dialog)
     }
 
     private fun showBookmarkTools() {
@@ -3418,7 +3421,9 @@ open class BrowserActivity : Activity(), ProfileSessionOwner {
     }
 
     private fun showDownloads() {
-        runCatching { startActivity(Intent(this, DownloadsActivity::class.java)) }
+        runCatching { startActivity(Intent(this, DownloadsActivity::class.java).apply {
+            if (!isPrivateSession) putExtra(DownloadsActivity.EXTRA_PROFILE_ID, profileId)
+        }) }
             .onFailure { Toast.makeText(this, "Downloads could not be opened", Toast.LENGTH_SHORT).show() }
     }
 
@@ -3901,7 +3906,7 @@ open class BrowserActivity : Activity(), ProfileSessionOwner {
                     image.setImageDrawable(null)
                     image.background = UiKit.faviconShape(this, 36)
                     val source = it.iconUri?.takeIf(String::isNotBlank) ?: ProfileIconCatalog.faviconUrl(it.icon)
-                    ProfileImageLoader.load(this, source, image)
+                    ProfileImageLoader.load(this, source, image, placeholderTint = palette.accent)
                     image.contentDescription = it.iconTitle?.takeIf(String::isNotBlank) ?: it.title + " website icon"
                 }
             }

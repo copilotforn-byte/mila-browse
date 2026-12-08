@@ -225,16 +225,19 @@ open class SiteDataActivity : Activity() {
             }
         }
         dialog.show()
+        UiKit.styleDialog(dialog, palette, this, 440)
     }
 
     private fun confirmDeleteSite(entry: OriginEntry) {
         val host = runCatching { entry.origin.toUri().host.orEmpty() }.getOrDefault(entry.origin)
-        AlertDialog.Builder(this)
+        val dialog = AlertDialog.Builder(this)
             .setTitle("Delete data for $host?")
             .setMessage("This removes cookies, cache and JavaScript storage for this domain and its subdomains when the installed WebView provider supports complete per-site deletion. It may sign you out.")
             .setNegativeButton("Cancel", null)
             .setPositiveButton("Delete") { _, _ -> deleteSite(entry.origin) }
-            .show()
+            .create()
+        dialog.show()
+        UiKit.styleDialog(dialog, palette, this, 460)
     }
 
     private fun deleteSite(origin: String) {

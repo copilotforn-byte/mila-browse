@@ -52,7 +52,11 @@ object ProfileFaviconDialog {
             if (iconUrl == null) url.error = "Enter a valid website address"
             else {
                 preview.imageTintList = null
-                ProfileImageLoader.load(activity, iconUrl, preview)
+                preview.setImageResource(R.drawable.ic_public)
+                preview.imageTintList = android.content.res.ColorStateList.valueOf(palette.muted)
+                ProfileImageLoader.load(activity, iconUrl, preview, placeholderTint = palette.accent) { loaded ->
+                    if (loaded) preview.imageTintList = null
+                }
             }
         }
         previewRow.addView(fetch, LinearLayout.LayoutParams(0, UiKit.touchTargetDp(activity, 42), 1f))
@@ -60,21 +64,20 @@ object ProfileFaviconDialog {
         val dialog = AlertDialog.Builder(activity).setTitle("Add page favicon").setView(panel)
             .setNegativeButton("Cancel", null).setPositiveButton("Save", null).create()
         dialog.setOnShowListener {
-            dialog.window?.setWindowAnimations(0)
-            dialog.getButton(AlertDialog.BUTTON_POSITIVE).setTextColor(palette.accent)
-            dialog.getButton(AlertDialog.BUTTON_NEGATIVE).setTextColor(palette.muted)
             dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener {
                 val cleanTitle = title.text.toString().trim()
                 val iconUrl = faviconUrl()
                 if (cleanTitle.isBlank()) { title.error = "Enter a page title"; return@setOnClickListener }
                 if (iconUrl == null) { url.error = "Enter a valid website address"; return@setOnClickListener }
-                ProfileImageLoader.load(activity, iconUrl, preview)
+                ProfileImageLoader.load(activity, iconUrl, preview, placeholderTint = palette.accent) { loaded ->
+                    if (!loaded) preview.setImageResource(R.drawable.ic_public)
+                }
                 Profiles.setIconUri(activity, profile.id, iconUrl, cleanTitle)
                 dialog.dismiss()
                 onSaved()
             }
         }
         dialog.show()
-        dialog.window?.setWindowAnimations(0)
+        UiKit.styleDialog(dialog, palette, activity, 440)
     }
 }

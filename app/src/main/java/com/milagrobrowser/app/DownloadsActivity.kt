@@ -31,6 +31,7 @@ import android.widget.ScrollView
 import android.widget.TextView
 import android.widget.Toast
 import androidx.core.content.ContextCompat
+import androidx.core.view.isNotEmpty
 import androidx.core.graphics.drawable.toDrawable
 import androidx.core.net.toUri
 import java.util.concurrent.Executors
@@ -39,15 +40,18 @@ import java.util.concurrent.atomic.AtomicInteger
 /** Full-screen downloads manager backed by Android's persistent DownloadManager queue. */
 class DownloadsActivity : Activity() {
     companion object {
+        const val EXTRA_PROFILE_ID = "downloads_profile_id"
         private const val STORAGE_PERMISSION_REQUEST = 9701
         private const val INSTALL_PERMISSION_REQUEST = 9702
     }
 
+    private var profileId: String? = null
     private lateinit var palette: Palette
     private lateinit var list: LinearLayout
     private lateinit var countLabel: TextView
     private lateinit var searchField: EditText
     private lateinit var searchRow: LinearLayout
+    private var moreActionsAnchor: View? = null
     private val worker = Executors.newSingleThreadExecutor { task ->
         Thread(task, "Mila-Downloads").apply { isDaemon = true }
     }
@@ -82,10 +86,12 @@ class DownloadsActivity : Activity() {
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {
+        profileId = intent.getStringExtra(EXTRA_PROFILE_ID)?.takeIf { id -> Profiles.all(this).any { it.id == id } }
+        val launchAccent = profileId?.let { id -> Profiles.all(this).firstOrNull { it.id == id }?.colorIndex }
         setTheme(if (Palette.isDarkMode(this)) R.style.AppTheme_Internal_Dark else R.style.AppTheme_Internal_Light)
-        palette = Palette.from(this)
+        UiKit.applyAccentTheme(this, launchAccent)
         super.onCreate(savedInstanceState)
-        UiKit.applyAccentTheme(this)
+        palette = Palette.from(this, launchAccent)
         UiKit.applyWindow(window, palette)
         buildUi()
         refresh()
@@ -114,6 +120,7 @@ class DownloadsActivity : Activity() {
             )
         )
         countLabel = header.findViewWithTag("screen_header_subtitle")
+        moreActionsAnchor = header.getChildAt(header.childCount - 1) ?: header
         root.addView(header, LinearLayout.LayoutParams(-1, UiKit.touchTargetDp(this, 54)))
 
         searchRow = LinearLayout(this).apply {
@@ -150,7 +157,7 @@ class DownloadsActivity : Activity() {
                 updateFilterAppearance(filterRow)
                 render(currentEntries)
             }.apply { tag = value }
-            filterRow.addView(chip, LinearLayout.LayoutParams(-2, dp(36)).apply {
+            filterRow.addView(chip, LinearLayout.LayoutParams(-2, UiKit.touchTargetDp(this, 40)).apply {
                 rightMargin = dp(7)
             })
         }
@@ -248,14 +255,19 @@ class DownloadsActivity : Activity() {
             setPadding(dp(12), dp(11), dp(10), dp(10))
         }
         val head = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL }
-        val icon = ImageView(this).apply {
-            setImageResource(if (apk) R.drawable.ic_apps else R.drawable.ic_download)
-            imageTintList = android.content.res.ColorStateList.valueOf(if (failed) palette.danger else palette.accent)
-            background = Color.TRANSPARENT.toDrawable()
-            scaleType = ImageView.ScaleType.FIT_CENTER
-            setPadding(0, 0, 0, 0)
+        val iconTile = FrameLayout(this).apply {
+            background = UiKit.shape(
+                if (failed) palette.field else palette.accentSoft,
+                13f, null, context = this@DownloadsActivity
+            )
+            addView(ImageView(this@DownloadsActivity).apply {
+                setImageResource(if (apk) R.drawable.ic_apps else R.drawable.ic_download)
+                imageTintList = android.content.res.ColorStateList.valueOf(if (failed) palette.danger else palette.accent)
+                scaleType = ImageView.ScaleType.FIT_CENTER
+                contentDescription = if (apk) "Application file" else "Downloaded file"
+            }, FrameLayout.LayoutParams(dp(22), dp(22), Gravity.CENTER))
         }
-        head.addView(icon, LinearLayout.LayoutParams(dp(38), dp(38)).apply { rightMargin = dp(10) })
+        head.addView(iconTile, LinearLayout.LayoutParams(dp(44), dp(44)).apply { rightMargin = dp(11) })
         val titles = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
         titles.addView(UiKit.text(this, item.title, 13.5f, palette.text, true).apply { maxLines = 1; ellipsize = android.text.TextUtils.TruncateAt.END })
         val detail = TextView(this).apply {
@@ -268,6 +280,11 @@ class DownloadsActivity : Activity() {
         }
         titles.addView(detail)
         head.addView(titles, LinearLayout.LayoutParams(0, -2, 1f))
+        lateinit var more: ImageView
+        more = UiKit.iconButton(this, R.drawable.ic_more, palette, "Options for ${item.title}", 42) {
+            showDownloadOptions(more, item, complete, failed, active, apk)
+        }
+        head.addView(more)
         card.addView(head)
 
         if (active && item.totalBytes > 0L) {
@@ -291,27 +308,43 @@ class DownloadsActivity : Activity() {
             gravity = Gravity.CENTER_VERTICAL
             setPadding(0, dp(10), 0, 0)
         }
-        if (complete) {
-            action(actions, if (apk) "Install" else "Open", R.drawable.ic_public, palette.accent) { open(item) }
-            action(actions, "Share", R.drawable.ic_share, palette.muted) { share(item) }
-        } else if (failed || item.status == DownloadManager.STATUS_PAUSED) {
-            action(actions, "Retry", R.drawable.ic_refresh, palette.accent) { retry(item) }
-        } else if (active) {
-            action(actions, "Cancel", R.drawable.ic_close, palette.danger) { confirmRemove(item, "Cancel download?") }
+        when {
+            complete -> action(actions, if (apk) "Install" else "Open", R.drawable.ic_public, palette.accent) { open(item) }
+            failed || item.status == DownloadManager.STATUS_PAUSED -> action(actions, "Retry", R.drawable.ic_refresh, palette.accent) { retry(item) }
+            // Running items keep their progress surface clean; Cancel remains in More.
         }
-        val spacer = View(this)
-        actions.addView(spacer, LinearLayout.LayoutParams(0, 1, 1f))
-        val remove = ImageView(this).apply {
-            setImageResource(R.drawable.ic_delete)
-            imageTintList = android.content.res.ColorStateList.valueOf(palette.muted)
-            background = UiKit.rippleBackground(this@DownloadsActivity, palette, Color.TRANSPARENT, 11f)
-            scaleType = ImageView.ScaleType.CENTER
-            contentDescription = if (active) "Cancel download" else "Remove download"
-            setOnClickListener { confirmRemove(item, if (active) "Cancel download?" else "Remove download?") }
+        if (actions.isNotEmpty()) {
+            val spacer = View(this)
+            actions.addView(spacer, LinearLayout.LayoutParams(0, 1, 1f))
+            card.addView(actions)
         }
-        actions.addView(remove, LinearLayout.LayoutParams(dp(40), dp(40)))
-        card.addView(actions)
         return card
+    }
+
+    private fun showDownloadOptions(anchor: View, item: MilaDownload, complete: Boolean, failed: Boolean, active: Boolean, apk: Boolean) {
+        val actions = mutableListOf<UiKit.FloatingMenuItem>()
+        if (complete) {
+            actions += UiKit.FloatingMenuItem(if (apk) "Install" else "Open", R.drawable.ic_public,
+                action = { open(item) }, section = "File")
+            actions += UiKit.FloatingMenuItem("Share", R.drawable.ic_share,
+                action = { share(item) }, section = "File")
+        } else if (failed || item.status == DownloadManager.STATUS_PAUSED) {
+            actions += UiKit.FloatingMenuItem("Retry download", R.drawable.ic_refresh,
+                action = { retry(item) }, section = "Transfer")
+        } else if (active) {
+            actions += UiKit.FloatingMenuItem("Cancel download", R.drawable.ic_close,
+                action = { confirmRemove(item, "Cancel download?") }, destructive = true, section = "Transfer")
+        }
+        if (item.sourceUrl.isNotBlank()) actions += UiKit.FloatingMenuItem("Copy download address", R.drawable.ic_copy,
+            action = {
+                val clipboard = getSystemService(Context.CLIPBOARD_SERVICE) as android.content.ClipboardManager
+                clipboard.setPrimaryClip(ClipData.newPlainText("Download address", item.sourceUrl))
+                Toast.makeText(this, "Address copied", Toast.LENGTH_SHORT).show()
+            }, section = "More")
+        if (!active || failed || item.status == DownloadManager.STATUS_PAUSED) actions += UiKit.FloatingMenuItem("Remove from downloads", R.drawable.ic_delete,
+            action = { confirmRemove(item, "Remove download?") },
+            destructive = true, section = "Manage")
+        UiKit.showFloatingMenu(this, anchor, palette, actions, widthDp = 246, maxHeightDp = 360, heading = "Download options")
     }
 
     private fun action(row: LinearLayout, label: String, iconRes: Int, color: Int, onClick: () -> Unit) {
@@ -319,19 +352,19 @@ class DownloadsActivity : Activity() {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
             background = UiKit.rippleBackground(this@DownloadsActivity, palette, palette.field, 12f)
-            minimumHeight = dp(36)
-            setPadding(dp(10), dp(8), dp(12), dp(8))
+            minimumHeight = UiKit.touchTargetDp(this@DownloadsActivity, 42)
+            setPadding(dp(11), dp(8), dp(13), dp(8))
             val icon = ImageView(this@DownloadsActivity).apply {
                 setImageResource(iconRes)
                 imageTintList = android.content.res.ColorStateList.valueOf(color)
                 scaleType = ImageView.ScaleType.CENTER
             }
             addView(icon, LinearLayout.LayoutParams(dp(17), dp(17)).apply { rightMargin = dp(6) })
-            addView(UiKit.text(this@DownloadsActivity, label, 11f, color, true))
+            addView(UiKit.text(this@DownloadsActivity, label, 11.5f, color, true))
             setOnClickListener { onClick() }
             UiKit.quiet(this)
         }
-        row.addView(item, LinearLayout.LayoutParams(-2, dp(36)).apply { rightMargin = dp(6) })
+        row.addView(item, LinearLayout.LayoutParams(-2, UiKit.touchTargetDp(this, 42)).apply { rightMargin = dp(6) })
     }
 
     private fun statusText(item: MilaDownload): String = when (item.status) {
@@ -433,8 +466,13 @@ class DownloadsActivity : Activity() {
             .onFailure { Toast.makeText(this, it.message ?: "Retry failed", Toast.LENGTH_SHORT).show() }
     }
 
+    private fun showStyledDialog(dialog: AlertDialog, widthDp: Int = 460) {
+        dialog.show()
+        UiKit.styleDialog(dialog, palette, this, widthDp)
+    }
+
     private fun confirmRemove(item: MilaDownload, title: String) {
-        AlertDialog.Builder(this)
+        val dialog = AlertDialog.Builder(this)
             .setTitle(title)
             .setMessage(if (item.status == DownloadManager.STATUS_RUNNING || item.status == DownloadManager.STATUS_PENDING) "The active transfer and partial file will be removed." else "The saved download will be removed from Downloads.")
             .setNegativeButton("Keep", null)
@@ -442,29 +480,36 @@ class DownloadsActivity : Activity() {
                 DownloadRepository.remove(this, item.id)
                 refresh()
             }
-            .show()
+            .create()
+        showStyledDialog(dialog)
     }
 
     private fun showMoreActions() {
-        val labels = arrayOf("Open system Downloads", "Remove completed downloads")
-        AlertDialog.Builder(this)
-            .setItems(labels) { _, index ->
-                when (index) {
-                    0 -> runCatching { startActivity(Intent(DownloadManager.ACTION_VIEW_DOWNLOADS)) }
+        val actions = listOf(
+            UiKit.FloatingMenuItem("Open system Downloads", R.drawable.ic_download,
+                action = {
+                    runCatching { startActivity(Intent(DownloadManager.ACTION_VIEW_DOWNLOADS)) }
                         .onFailure { Toast.makeText(this, "System Downloads is unavailable", Toast.LENGTH_SHORT).show() }
-                    1 -> {
-                        val completed = currentEntries.filter { it.status == DownloadManager.STATUS_SUCCESSFUL || it.status == DownloadManager.STATUS_FAILED }
-                        if (completed.isEmpty()) Toast.makeText(this, "No completed downloads to remove", Toast.LENGTH_SHORT).show()
-                        else AlertDialog.Builder(this).setTitle("Remove completed downloads?")
+                }, section = "Downloads"),
+            UiKit.FloatingMenuItem("Remove completed downloads", R.drawable.ic_delete,
+                action = {
+                    val completed = currentEntries.filter {
+                        it.status == DownloadManager.STATUS_SUCCESSFUL
+                    }
+                    if (completed.isEmpty()) {
+                        Toast.makeText(this, "No completed downloads to remove", Toast.LENGTH_SHORT).show()
+                    } else {
+                        val confirm = AlertDialog.Builder(this).setTitle("Remove completed downloads?")
                             .setMessage("${completed.size} files will be removed from the device.")
                             .setNegativeButton("Cancel", null)
                             .setPositiveButton("Remove") { _, _ -> DownloadRepository.removeCompleted(this, completed); refresh() }
-                            .show()
+                            .create()
+                        showStyledDialog(confirm)
                     }
-                }
-            }
-            .setNegativeButton("Close", null)
-            .show()
+                }, destructive = true, section = "Manage")
+        )
+        UiKit.showFloatingMenu(this, moreActionsAnchor ?: window.decorView, palette, actions,
+            widthDp = 254, maxHeightDp = 250, heading = "Downloads")
     }
 
     private fun showEmpty(title: String, subtitle: String) {
@@ -526,6 +571,13 @@ class DownloadsActivity : Activity() {
 
     override fun onResume() {
         super.onResume()
+        val fresh = Palette.from(this, profileId?.let { id -> Profiles.all(this).firstOrNull { it.id == id }?.colorIndex })
+        if (fresh != palette) {
+            palette = fresh
+            UiKit.applyAccentTheme(this, profileId?.let { id -> Profiles.all(this).firstOrNull { it.id == id }?.colorIndex })
+            UiKit.applyWindow(window, palette)
+            buildUi()
+        }
         if (!receiverRegistered) {
             val filter = IntentFilter().apply {
                 addAction(DownloadManager.ACTION_DOWNLOAD_COMPLETE)

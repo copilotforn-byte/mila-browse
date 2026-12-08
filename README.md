@@ -1,4 +1,4 @@
-# Mila Browse 0.20.57
+# Mila Browse 0.20.58
 
 Mila Browse is a native Android browser built on the device's Android System WebView. The engine is supplied by Android / the installed WebView provider; Mila Browse does not bundle a second Chromium engine.
 
@@ -45,7 +45,7 @@ Some identity providers reject OAuth requests inside embedded WebViews. In parti
 ```
 
 - Application ID: `com.milagrobrowser.app`
-- Version: `0.20.57` (versionCode 87)
+- Version: `0.20.58` (versionCode 88)
 - Minimum Android: 9 (API 28)
 
 ## Verification
@@ -61,7 +61,7 @@ The APK uses the same Android Debug keystore certificate as prior development re
 
 - Native Android icons are VectorDrawable resources in `res/drawable`, named alphabetically and mapped through `IconCatalog.kt` categories (Navigation, Browser, Profiles, Devices, Appearance, Content and Common).
 - Reused glyphs resolve through resource aliases, avoiding duplicate path data.
-- The home screen uses lightweight CSS-drawn search, grid, bookmark and history glyphs; the APK no longer carries a separate SVG icon directory.
+- The start page uses small inline SVG search, grid, bookmark and history glyphs; native screens use VectorDrawable resources. The APK does not carry a separate SVG icon directory.
 
 ## Reliability corrections in 0.20.47
 
@@ -121,7 +121,7 @@ The reported website freezes still require repeatable device-side testing agains
 - Android windows at 840dp and wider show a horizontal tab strip. Hardware keyboard/mouse on expanded Android windows enables a desktop-style navigation bar and Ctrl/Alt browser shortcuts. The UI recomputes when the Android window size or input-device configuration changes.
 - This repository has only an Android application module. The expanded-window UI is not a native Windows/macOS/Linux desktop browser; a separate desktop app and browser engine are not included.
 
-The 0.20.57 source still delegates page rendering to the installed Android System WebView. It does not ship Chromium, a first-party password vault, web push/notification permission UI, or an integrated translation engine. Android Autofill remains the password integration and page translation remains a Google Translate hand-off. The updated UI has not been visually certified on a physical phone, tablet or ChromeOS device in this build environment.
+The 0.20.58 source still delegates page rendering to the installed Android System WebView. It does not ship Chromium, a first-party password vault, web push/notification permission UI, or an integrated translation engine. Android Autofill remains the password integration and page translation remains a Google Translate hand-off. The updated UI has not been visually certified on a physical phone, tablet or ChromeOS device in this build environment.
 
 
 
@@ -153,3 +153,18 @@ Build validation does not replace Android device testing. This release candidate
 - Expanded deterministic core coverage to 116 assertions, including accent foreground selection and touch-target sizing.
 
 The homepage was checked in a local desktop-browser preview in light and dark palettes. All native screen source compiles and passes static lint; it was not run on a handset or emulator. Full visual QA at phone density, font scaling and Android device configurations remains outstanding.
+
+
+## Profile and native UI repair (0.20.58)
+
+- Fixed the favicon loader so it retains an explicit custom artwork URL, tries that image before a site fallback, and accepts valid small favicons rather than leaving the profile tile blank after rejecting every image below 48 pixels. Cache keys for explicit image URLs are distinct, so same-host custom images do not overwrite one another. A palette-tinted local placeholder appears while an image loads.
+- Rebuilt the start-page card spacing and Quick Access layout. Hidden empty-state content no longer reserves visible height; Quick Access menu controls sit above the favicons rather than covering the website artwork. The page uses the active profile's accent, foreground contrast, theme and tint strength.
+- Refined the custom settings switch dimensions, label alignment, accessibility state and row spacing. Settings category icons now sit in consistent rounded icon wells with selected-state accent foregrounds. Dialog theming covers text fields, switches, checkboxes/radio buttons, progress controls and spinners. Floating action menus use matching rounded icon tiles and profile accent colours.
+- Updated downloads UI actions and status handling. The per-download menu routes Open/Install, Share, Retry, Cancel, Copy address and Remove to their corresponding handlers; the bulk action removes successful downloads only.
+- Profile creation timestamps now advance monotonically, so Newest and Oldest sorting are based on persisted creation data. Legacy profiles that never stored a timestamp are kept in one stable timestamp cohort because their true historic order cannot be recovered. Manual drag sorting now shows a drag affordance, highlights a valid target, handles gutter drops and supports edge scrolling.
+- Audited profile-menu, browser-menu, Quick Access-menu and download-menu action dispatch. Each displayed action is linked to its operation handler; menu headings follow the actual action group. The first process slot (slot 00) remains an explicit valid route, with regression checks for its activity class, process suffix, slot ownership and named-profile routing decision.
+- Profile-accent matching is applied to profile options, settings, downloads, site data, site permissions, user scripts, favicon pickers, browser menus and the new-tab page.
+- `verifyBrowserCorePolicies` passed **142 deterministic assertions**. `:app:lintRelease` reports `No issues found.` Release compile and APK packaging passed.
+- The start page was previewed in desktop Chrome with test data. This is not Android native-device visual QA. No handset/emulator is attached; first-profile startup, WebView-provider-specific routing, Google sign-in, cookie isolation, drag interactions and download actions still need on-device verification. Kotlin compiler deprecation and unused-result warnings remain, even though Android lint is clean.
+
+Release APK: **763,774 bytes**, package `com.milagrobrowser.app`, versionCode 88, versionName `0.20.58`, minSdk 28, targetSdk 37. [GoFile download](https://gofile.io/d/FICTjrUx) was opened in Chrome, downloaded, and compared byte-for-byte with the final signed APK. ZIP alignment and APK Signature Scheme v3 verification passed. SHA-256: `70efb270ffdfc46f88c594c5b2a9c899a00fc68229550e7dcb35d3f0439a068c`. MD5: `469a78ca701975d8aada2cbf6e33121c`.

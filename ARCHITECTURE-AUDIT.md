@@ -105,3 +105,23 @@ The renderer recovery timer change addresses a specific callback starvation defe
 - 0.20.57 validation: 116 core policy assertions passed, Android release lint reports no issues, and the release build compiled/packaged.
 - APK: 747,278 bytes; versionCode 87; package `com.milagrobrowser.app`; minSdk 28; v3 signature and ZIP alignment verified.
 - GoFile download `https://gofile.io/d/g3C5GH8u` was retrieved and byte-compared with the signed APK. SHA-256: `878e5ebb46a4de59c24c21d6c4392dfa3843a26f786a249fad6562f0a126aae4`; MD5: `101993a5315f901c7ea437bcbad2fd30`.
+
+
+## Profile, start-page and native UI repair — 0.20.58
+
+- Fixed favicon resolution to preserve explicitly selected image URLs, check the requested image before conventional website icon endpoints, accept small-but-valid icon files, isolate cache entries by explicit image URL and display a palette-tinted placeholder while loading.
+- Rebuilt the start-page card spacing and Quick Access presentation. A hidden empty state no longer reserves space, and three-dot controls are offset above the favicon artwork. The native WebView bridge identifiers and action handlers remain in place.
+- Refined the custom switch component and settings toggle rows. Added a layout-tool-compatible switch constructor, compact track/thumb geometry, aligned label/control sizing and accessibility state. Category icon badges use the active palette.
+- Expanded shared dialog styling to include native switches, checkbox/radio controls, seek/progress indicators, spinners and text editors. Floating menus use consistent rounded accent/field icon surfaces.
+- Downloads cards/menu actions were inspected and updated; bulk removal is scoped to successful downloads instead of also removing failed entries.
+- Profile timestamps are now monotonically increasing for newly-created profiles. Existing profiles without creation metadata receive a shared legacy timestamp because no true original ordering exists in their stored unordered ID set. Manual sort persists an explicit order; drag targets have gutter fallback, target highlighting and edge scrolling.
+- Profile-specific palette routing is used by profile menus and remains propagated across browser/settings/download/site-data/site-permission/userscript/icon-picker surfaces. Browser/profile/Quick Access/download menu dispatch closures were audited.
+- Slot zero is the first valid isolated WebView process. Tests explicitly cover slot-00 Activity routing, process suffix parsing, ownership validation and preservation of existing named-profile decisions. This is source-level coverage, not a real Android first-launch test.
+
+### 0.20.58 verification
+
+- `verifyBrowserCorePolicies`: passed 142 deterministic assertions (including 17 profile-routing, 13 profile-sort and 10 slot-zero assertions).
+- `:app:lintRelease`: passed; report states `No issues found.`
+- `:app:assembleRelease`: passed. Kotlin compilation still emits deprecated-API and unused-result warnings; these are distinct from Android lint findings.
+- APK: 763,774 bytes, package `com.milagrobrowser.app`, versionCode 88, versionName 0.20.58, minSdk 28, targetSdk 37. [GoFile download](https://gofile.io/d/FICTjrUx) was retrieved and compared byte-for-byte to the final signed APK. APK v3 signature and ZIP alignment verified. SHA-256: `70efb270ffdfc46f88c594c5b2a9c899a00fc68229550e7dcb35d3f0439a068c`; MD5 `469a78ca701975d8aada2cbf6e33121c`.
+- Desktop Chrome preview checked the updated start page with representative data. No attached Android device or emulator was available, so native screen interaction, installed System WebView behavior, slot-00 first launch, Google OAuth, cross-profile cookie isolation and real download operations remain unverified.

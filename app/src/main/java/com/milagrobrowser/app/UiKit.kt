@@ -351,6 +351,95 @@ object UiKit {
         setOnClickListener { action() }
     }
 
+    /** Apply the same compact, palette-aware surface and button treatment to every native dialog. */
+    fun styleDialog(
+        dialog: android.app.AlertDialog,
+        palette: Palette,
+        context: Context = dialog.context,
+        maxWidthDp: Int = 460
+    ) {
+        dialog.window?.apply {
+            setWindowAnimations(0)
+            addFlags(android.view.WindowManager.LayoutParams.FLAG_DIM_BEHIND)
+            attributes = attributes.apply { dimAmount = 0.34f }
+            setBackgroundDrawable(shape(palette.elevated, 23f, palette.outline, context = context))
+            val available = (context.resources.displayMetrics.widthPixels - dp(context, 32)).coerceAtLeast(dp(context, 240))
+            // A few content-heavy dialogs intentionally set a bounded positive height.
+            // Keep that height rather than silently forcing them back to wrap-content.
+            val requestedHeight = attributes.height.takeIf { it != 0 } ?: -2
+            setLayout(available.coerceAtMost(dp(context, maxWidthDp)), requestedHeight)
+            setSoftInputMode(android.view.WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE)
+        }
+        dialog.findViewById<TextView>(android.R.id.title)?.apply {
+            setTextColor(palette.text)
+            textSize = 18f
+            typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
+        }
+        dialog.findViewById<TextView>(android.R.id.message)?.apply {
+            setTextColor(palette.muted)
+            textSize = 13f
+        }
+        listOf(android.app.AlertDialog.BUTTON_POSITIVE, android.app.AlertDialog.BUTTON_NEGATIVE,
+            android.app.AlertDialog.BUTTON_NEUTRAL).forEach { which ->
+            dialog.getButton(which)?.apply {
+                setTextColor(if (which == android.app.AlertDialog.BUTTON_NEGATIVE) palette.muted else palette.accent)
+                minHeight = touchTargetDp(context, 44)
+                isAllCaps = false
+                typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
+            }
+        }
+        dialog.listView?.apply {
+            setBackgroundColor(palette.elevated)
+            divider = shape(palette.outline, 0f, null, context = context)
+            dividerHeight = dp(context, 1)
+            selector = rippleBackground(context, palette, palette.accentSoft, 10f)
+            setPadding(0, dp(context, 3), 0, dp(context, 3))
+        }
+        // Dialogs built from custom panels may contain plain EditTexts that bypass the
+        // shared field component. Normalize only editor colors/surfaces, preserving the
+        // panel's own spacing and the screen-specific styling of other controls.
+        val checkedTint = ColorStateList(
+            arrayOf(intArrayOf(android.R.attr.state_checked), intArrayOf()),
+            intArrayOf(palette.accent, palette.muted)
+        )
+        val switchTrackTint = ColorStateList(
+            arrayOf(intArrayOf(android.R.attr.state_checked), intArrayOf()),
+            intArrayOf(palette.accentSoft, palette.field)
+        )
+        fun styleControls(view: View) {
+            when (view) {
+                is android.widget.EditText -> {
+                    view.setTextColor(palette.text)
+                    view.setHintTextColor(palette.muted)
+                    view.background = inputBackground(context, palette, 14f)
+                    view.backgroundTintList = ColorStateList.valueOf(Color.TRANSPARENT)
+                }
+                is android.widget.Switch -> {
+                    view.thumbTintList = checkedTint
+                    view.trackTintList = switchTrackTint
+                    view.textOn = "On"
+                    view.textOff = "Off"
+                }
+                is android.widget.CompoundButton -> view.buttonTintList = checkedTint
+                is android.widget.SeekBar -> {
+                    view.progressTintList = ColorStateList.valueOf(palette.accent)
+                    view.progressBackgroundTintList = ColorStateList.valueOf(palette.outline)
+                    view.thumbTintList = ColorStateList.valueOf(palette.accent)
+                }
+                is android.widget.ProgressBar -> {
+                    view.progressTintList = ColorStateList.valueOf(palette.accent)
+                    view.indeterminateTintList = ColorStateList.valueOf(palette.accent)
+                    view.progressBackgroundTintList = ColorStateList.valueOf(palette.outline)
+                }
+                is android.widget.Spinner -> view.backgroundTintList = ColorStateList.valueOf(palette.outline)
+            }
+            if (view is ViewGroup) {
+                for (index in 0 until view.childCount) styleControls(view.getChildAt(index))
+            }
+        }
+        dialog.window?.decorView?.let(::styleControls)
+    }
+
     data class FloatingMenuItem(
         val title: String,
         val icon: Int,
@@ -481,6 +570,64 @@ object UiKit {
         return popup
     }
 
+    /** Anchored popup surface for richer settings panels such as wallpaper grids. */
+    fun showAnchoredPanel(
+        context: Context,
+        anchor: View,
+        panel: View,
+        widthDp: Int,
+        maxHeightDp: Int = 540
+    ): PopupWindow {
+        val margin = dp(context, 12)
+        val visibleFrame = android.graphics.Rect()
+        anchor.getWindowVisibleDisplayFrame(visibleFrame)
+        if (visibleFrame.width() <= 0 || visibleFrame.height() <= 0) {
+            visibleFrame.set(0, 0, context.resources.displayMetrics.widthPixels,
+                context.resources.displayMetrics.heightPixels)
+        }
+        val availableWidth = (visibleFrame.width() - margin * 2).coerceAtLeast(dp(context, 220))
+        val width = dp(context, widthDp).coerceAtMost(availableWidth)
+        val availableHeight = (visibleFrame.height() - margin * 2).coerceAtLeast(dp(context, 160))
+        val maxHeight = dp(context, maxHeightDp).coerceAtMost(availableHeight)
+        panel.measure(
+            View.MeasureSpec.makeMeasureSpec(width, View.MeasureSpec.EXACTLY),
+            View.MeasureSpec.makeMeasureSpec(maxHeight, View.MeasureSpec.AT_MOST)
+        )
+        val height = panel.measuredHeight.coerceAtMost(maxHeight).coerceAtLeast(dp(context, 120))
+        val popup = PopupWindow(panel, width, height, true).apply {
+            setBackgroundDrawable(Color.TRANSPARENT.toDrawable())
+            isOutsideTouchable = true
+            isClippingEnabled = true
+            elevation = dp(context, 16).toFloat()
+            inputMethodMode = PopupWindow.INPUT_METHOD_NOT_NEEDED
+            softInputMode = android.view.WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE
+        }
+        if (!anchor.isAttachedToWindow) {
+            popup.showAtLocation(anchor.rootView, Gravity.CENTER, 0, 0)
+            return popup
+        }
+        val location = IntArray(2)
+        anchor.getLocationOnScreen(location)
+        val below = location[1] + anchor.height + dp(context, 6)
+        val above = location[1] - height - dp(context, 6)
+        val belowSpace = (visibleFrame.bottom - below - margin).coerceAtLeast(0)
+        val aboveSpace = (location[1] - visibleFrame.top - margin).coerceAtLeast(0)
+        val top = when {
+            height <= belowSpace -> below
+            height <= aboveSpace -> above
+            belowSpace >= aboveSpace -> (visibleFrame.bottom - height - margin).coerceAtLeast(visibleFrame.top + margin)
+            else -> (visibleFrame.top + margin)
+        }
+        val minLeft = visibleFrame.left + margin
+        val maxLeft = (visibleFrame.right - width - margin).coerceAtLeast(minLeft)
+        val left = (location[0] + anchor.width - width).coerceIn(minLeft, maxLeft)
+        val rootLocation = IntArray(2)
+        anchor.rootView.getLocationOnScreen(rootLocation)
+        popup.showAtLocation(anchor.rootView, Gravity.TOP or Gravity.START,
+            left - rootLocation[0], top - rootLocation[1])
+        return popup
+    }
+
     /** A compact, anchored menu with a fixed title row and a correctly bounded scroll region. */
     fun showFloatingMenu(
         context: Context,
@@ -526,7 +673,7 @@ object UiKit {
         val popupHolder = arrayOfNulls<PopupWindow>(1)
         var previousSection: String? = null
         items.forEachIndexed { index, item ->
-            val section = item.section
+            val section = item.section?.takeIf(String::isNotBlank)
             if (index > 0 && section != previousSection) {
                 list.addView(View(context).apply { setBackgroundColor(palette.outline) },
                     LinearLayout.LayoutParams(-1, dp(context, 1)).apply {
@@ -536,13 +683,29 @@ object UiKit {
                         rightMargin = dp(context, 11)
                     })
             }
+            if (section != null && section != previousSection) {
+                list.addView(TextView(context).apply {
+                    text = section.uppercase(java.util.Locale.ROOT)
+                    textSize = 9.5f
+                    letterSpacing = 0.08f
+                    setTextColor(palette.muted)
+                    typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
+                    includeFontPadding = false
+                    gravity = Gravity.CENTER_VERTICAL
+                    setPadding(dp(context, 12), dp(context, 7), dp(context, 8), dp(context, 3))
+                }, LinearLayout.LayoutParams(-1, dp(context, 25)))
+            }
             previousSection = section
-            val tint = if (item.destructive) palette.danger else palette.text
+            val tint = when {
+                item.destructive -> palette.danger
+                item.checked -> palette.accent
+                else -> palette.text
+            }
             val row = LinearLayout(context).apply {
                 orientation = LinearLayout.HORIZONTAL
                 gravity = Gravity.CENTER_VERTICAL
-                minimumHeight = dp(context, 46)
-                setPadding(dp(context, 12), dp(context, 4), dp(context, 11), dp(context, 4))
+                minimumHeight = dp(context, 52)
+                setPadding(dp(context, 10), dp(context, 5), dp(context, 10), dp(context, 5))
                 background = RippleDrawable(
                     ColorStateList.valueOf(palette.accentSoft),
                     Color.TRANSPARENT.toDrawable(),
@@ -552,17 +715,23 @@ object UiKit {
                 isFocusable = true
                 contentDescription = item.title
             }
-            val icon = ImageView(context).apply {
-                setImageResource(item.icon)
-                imageTintList = ColorStateList.valueOf(tint)
-                scaleType = ImageView.ScaleType.FIT_CENTER
+            val iconTile = FrameLayout(context).apply {
+                background = shape(
+                    if (item.checked) palette.accentSoft else palette.field,
+                    10f, null, context = context
+                )
+                addView(ImageView(context).apply {
+                    setImageResource(item.icon)
+                    imageTintList = ColorStateList.valueOf(if (item.destructive) palette.danger else if (item.checked) palette.accent else palette.muted)
+                    scaleType = ImageView.ScaleType.FIT_CENTER
+                }, FrameLayout.LayoutParams(dp(context, 18), dp(context, 18), Gravity.CENTER))
             }
-            row.addView(icon, LinearLayout.LayoutParams(dp(context, 24), dp(context, 24)).apply {
-                rightMargin = dp(context, 13)
+            row.addView(iconTile, LinearLayout.LayoutParams(dp(context, 32), dp(context, 32)).apply {
+                rightMargin = dp(context, 10)
             })
             val label = TextView(context).apply {
                 text = item.title
-                textSize = 14f
+                textSize = 13.5f
                 setTextColor(tint)
                 maxLines = 1
                 ellipsize = TextUtils.TruncateAt.END
@@ -578,7 +747,7 @@ object UiKit {
                     leftMargin = dp(context, 8)
                 })
             }
-            list.addView(row, LinearLayout.LayoutParams(-1, dp(context, 46)))
+            list.addView(row, LinearLayout.LayoutParams(-1, dp(context, 52)))
             row.setOnClickListener {
                 popupHolder[0]?.dismiss()
                 item.action.invoke()
@@ -596,12 +765,13 @@ object UiKit {
         )
         val fullHeight = list.measuredHeight + headingHeight + dp(context, 13)
         val maxScreenHeight = (visibleFrame.height() - margin * 2).coerceAtLeast(dp(context, 180))
-        val targetHeight = fullHeight.coerceAtMost(dp(context, maxHeightDp).coerceAtMost(maxScreenHeight))
-        val scrollHeight = (targetHeight - headingHeight - dp(context, 13)).coerceAtLeast(dp(context, 90))
+        val maximumHeight = dp(context, maxHeightDp).coerceAtMost(maxScreenHeight)
+        val desiredHeight = fullHeight.coerceAtMost(maximumHeight)
+        val scrollHeight = (desiredHeight - headingHeight - dp(context, 13)).coerceAtLeast(dp(context, 90))
         outer.addView(scroll, LinearLayout.LayoutParams(-1, scrollHeight))
         outer.measure(
             View.MeasureSpec.makeMeasureSpec(widthPx, View.MeasureSpec.EXACTLY),
-            View.MeasureSpec.makeMeasureSpec(targetHeight, View.MeasureSpec.AT_MOST)
+            View.MeasureSpec.makeMeasureSpec(desiredHeight, View.MeasureSpec.AT_MOST)
         )
         val popupHeight = outer.measuredHeight.coerceAtMost(maxScreenHeight)
         val popup = PopupWindow(outer, widthPx, popupHeight, true).apply {
@@ -609,62 +779,42 @@ object UiKit {
             isOutsideTouchable = true
             isClippingEnabled = true
             elevation = dp(context, 14).toFloat()
+            inputMethodMode = PopupWindow.INPUT_METHOD_NOT_NEEDED
+            softInputMode = android.view.WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE
         }
         popupHolder[0] = popup
-        // Let Android place the popup relative to the tapped control. This avoids
-        // incorrect screen/root offsets inside nested AlertDialogs and scroll lists.
-        if (anchor.isAttachedToWindow) {
-            popup.showAsDropDown(anchor, 0, dp(context, 6), Gravity.END)
-        } else {
+        if (!anchor.isAttachedToWindow) {
             popup.showAtLocation(anchor.rootView, Gravity.CENTER, 0, 0)
+            return popup
         }
+        val anchorLocation = IntArray(2)
+        anchor.getLocationOnScreen(anchorLocation)
+        val belowTop = anchorLocation[1] + anchor.height + dp(context, 6)
+        val aboveTop = anchorLocation[1] - popupHeight - dp(context, 6)
+        val belowSpace = (visibleFrame.bottom - belowTop - margin).coerceAtLeast(0)
+        val aboveSpace = (anchorLocation[1] - visibleFrame.top - margin).coerceAtLeast(0)
+        val placeBelow = when {
+            popupHeight <= belowSpace -> true
+            popupHeight <= aboveSpace -> false
+            else -> belowSpace >= aboveSpace
+        }
+        val top = if (placeBelow) {
+            belowTop.coerceAtMost(visibleFrame.bottom - popupHeight - margin)
+        } else {
+            aboveTop.coerceAtLeast(visibleFrame.top + margin)
+        }
+        val minLeft = visibleFrame.left + margin
+        val maxLeft = (visibleFrame.right - widthPx - margin).coerceAtLeast(minLeft)
+        val left = (anchorLocation[0] + anchor.width - widthPx).coerceIn(minLeft, maxLeft)
+        val rootPosition = IntArray(2)
+        anchor.rootView.getLocationOnScreen(rootPosition)
+        popup.showAtLocation(anchor.rootView, Gravity.TOP or Gravity.START,
+            left - rootPosition[0], top - rootPosition[1])
         return popup
     }
 
-    fun togglePill(context: Context, palette: Palette, initial: Boolean, label: String = "", onChange: (Boolean) -> Unit): TextView = TextView(context).apply {
-        var checked = initial
-        textSize = 10f
-        typeface = Typeface.DEFAULT_BOLD
-        gravity = Gravity.CENTER
-        minWidth = touchTargetDp(context, if (label.isBlank()) 44 else 64)
-        minHeight = touchTargetDp(context, 36)
-        setPadding(dp(context, if (label.isBlank()) 5 else 10), dp(context, 5), dp(context, if (label.isBlank()) 5 else 10), dp(context, 5))
-        fun paint() {
-            text = if (label.isBlank()) "" else label
-            contentDescription = if (label.isBlank()) (if (checked) "On" else "Off") else "$label, ${if (checked) "on" else "off"}"
-            setTextColor(if (checked) palette.accent else palette.muted)
-            background = if (checked) selectedBackground(context, palette, 18f)
-                else shape(palette.field, 18f, null, context = context)
-            if (label.isBlank()) {
-                val track = GradientDrawable().apply {
-                    shape = GradientDrawable.RECTANGLE
-                    cornerRadius = dp(context, 16).toFloat()
-                    setColor(if (checked) blend(palette.accentSoft, palette.accent, 0.15f) else palette.field)
-                }
-                val thumb = GradientDrawable().apply {
-                    shape = GradientDrawable.OVAL
-                    setColor(if (checked) palette.accent else palette.muted)
-                }
-                val layers = android.graphics.drawable.LayerDrawable(arrayOf(track, thumb))
-                val thumbInset = dp(context, 3)
-                val thumbSize = dp(context, 14)
-                val leftInset = if (checked) dp(context, 24) else thumbInset
-                val rightInset = if (checked) thumbInset else dp(context, 24)
-                layers.setLayerInset(1, leftInset, thumbInset, rightInset, thumbInset)
-                layers.setLayerSize(1, thumbSize, thumbSize)
-                layers.setLayerGravity(1, Gravity.TOP or Gravity.START)
-                background = layers
-                text = ""
-                minWidth = touchTargetDp(context, 44)
-                minHeight = touchTargetDp(context, 36)
-                setPadding(0, 0, 0, 0)
-                gravity = Gravity.CENTER
-            }
-        }
-        paint()
-        quiet(this)
-        setOnClickListener { checked = !checked; paint(); onChange(checked) }
-    }
+    fun togglePill(context: Context, palette: Palette, initial: Boolean, label: String = "", onChange: (Boolean) -> Unit): MilaSwitch =
+        MilaComponents.switchControl(context, palette, label.ifBlank { "Setting" }, initial, onChange)
 
     fun quiet(view: View) {
         view.stateListAnimator = null

@@ -4,7 +4,9 @@
   const $ = id => document.getElementById(id);
   const safeUrl = value => /^https?:\/\//i.test(value || '');
   const rendered = { bookmarks: false, recent: false };
-  const expanded = { quick: true, bookmarks: false, recent: false };
+  const expanded = { quick: true, bookmarks: true, recent: true };
+  const fullList = { bookmarks: false, recent: false };
+  const panelData = { bookmarks: [], recent: [] };
   let state = {};
 
   function host(value) {
@@ -16,15 +18,15 @@
     const parsed = new URL(rawUrl);
     const origin = parsed.origin;
     const hostname = parsed.hostname.toLowerCase();
-    const key = 'mila-favicon-v5:' + hostname;
+    const key = 'mila-favicon-v7:' + hostname;
     const candidates = [];
     try {
       const cached = localStorage.getItem(key);
       if (cached) candidates.push(cached);
     } catch (_) { /* Storage can be disabled by the WebView provider. */ }
     candidates.push(
-      origin + '/favicon.ico',
       'https://www.google.com/s2/favicons?domain_url=' + encodeURIComponent(origin) + '&sz=128',
+      origin + '/favicon.ico',
       'https://icons.duckduckgo.com/ip3/' + hostname + '.ico'
     );
     return { key, candidates: [...new Set(candidates)] };
@@ -49,8 +51,8 @@
     image.decoding = 'async';
     image.referrerPolicy = 'no-referrer';
     image.fetchPriority = small ? 'low' : 'auto';
-    image.width = small ? 38 : 46;
-    image.height = small ? 38 : 46;
+    image.width = small ? 36 : 43;
+    image.height = small ? 36 : 43;
 
     let index = 0;
     const tryNext = () => {
@@ -160,7 +162,7 @@
     }
   }
 
-  function drawList(id, items) {
+  function drawList(id, items, limit = 3) {
     const root = $(id);
     root.replaceChildren();
     const valid = (items || []).map(item => typeof item === 'string'
@@ -175,7 +177,7 @@
       return;
     }
 
-    valid.slice(0, 60).forEach(item => {
+    valid.slice(0, limit).forEach(item => {
       const title = item.title || host(item.url);
       const button = document.createElement('button');
       button.className = 'link-item';
@@ -207,7 +209,10 @@
       try { items = JSON.parse(Mila.getPanelData(id) || '[]'); }
       catch (_) { items = []; }
     }
-    drawList(id, items);
+    panelData[id] = items;
+    drawList(id, items, fullList[id] ? 60 : 3);
+    const viewAll = $(id + '-card')?.querySelector('.section-view');
+    if (viewAll) viewAll.hidden = items.length <= 3;
     rendered[id] = true;
   }
 
@@ -222,7 +227,21 @@
     if (id === 'quick' && expanded[id]) drawShortcuts(state.quickLinks || []);
     if (panel) panel.hidden = !expanded[id];
     if (button) button.setAttribute('aria-expanded', String(expanded[id]));
+    const viewAll = card?.querySelector('.section-view');
+    if (viewAll) viewAll.setAttribute('aria-expanded', String(fullList[id] || false));
   }
+
+  window.showAll = function (id) {
+    if (id !== 'bookmarks' && id !== 'recent') return;
+    if (!rendered[id]) fetchPanel(id);
+    fullList[id] = !fullList[id];
+    drawList(id, panelData[id], fullList[id] ? 60 : 3);
+    const button = $(id + '-card')?.querySelector('.section-view');
+    if (button) {
+      button.textContent = fullList[id] ? 'Show less' : 'View all';
+      button.setAttribute('aria-expanded', String(fullList[id]));
+    }
+  };
 
   window.doSearch = function (event) {
     event.preventDefault();
@@ -236,12 +255,9 @@
   window.reloadShortcutFavicon = function (url) {
     try {
       const hostname = new URL(url).hostname.toLowerCase();
-      localStorage.removeItem('mila-favicon-v5:' + hostname);
+      localStorage.removeItem('mila-favicon-v7:' + hostname);
     } catch (_) { /* Invalid old shortcuts are ignored. */ }
-    rendered.bookmarks = false;
-    rendered.recent = false;
-    if (expanded.bookmarks) fetchPanel('bookmarks');
-    if (expanded.recent) fetchPanel('recent');
+    drawShortcuts(state.quickLinks || []);
   };
 
   window.refreshMilaHome = function () {
@@ -251,13 +267,19 @@
     drawShortcuts(state.private ? [] : (state.quickLinks || []));
     rendered.bookmarks = false;
     rendered.recent = false;
+    panelData.bookmarks = [];
+    panelData.recent = [];
+    fullList.bookmarks = false;
+    fullList.recent = false;
     if (state.private) {
       ['quick-card', 'bookmarks-card', 'recent-card'].forEach(id => { const node = $(id); if (node) node.hidden = true; });
     } else {
       ['quick-card', 'bookmarks-card', 'recent-card'].forEach(id => { const node = $(id); if (node) node.hidden = false; });
       setExpanded('quick', true);
-      setExpanded('bookmarks', false);
-      setExpanded('recent', false);
+      setExpanded('bookmarks', true);
+      setExpanded('recent', true);
+      fetchPanel('bookmarks');
+      fetchPanel('recent');
     }
   };
 
