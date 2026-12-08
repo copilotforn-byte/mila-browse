@@ -1030,12 +1030,13 @@ open class BrowserActivity : Activity(), ProfileSessionOwner {
     }
 
     /** Expanded Android windows with a keyboard/mouse get a compact horizontal tab bar. */
+    @Suppress("UseKtx")
     private fun renderDesktopTabs() {
         val host = desktopTabsHost ?: return
         val signature = tabs.joinToString("|") { tab ->
             "${tab.sessionId}:${tab.title}:${tab.url}:${tab === activeTab}:${tab.favicon?.hashCode() ?: 0}"
         }
-        if (signature == desktopTabsSignature && host.isNotEmpty()) return
+        if (signature == desktopTabsSignature && host.childCount > 0) return
         desktopTabsSignature = signature
         host.removeAllViews()
         tabs.forEach { tab ->
