@@ -13,37 +13,38 @@ internal class BrowserTab(
     var popup: Boolean = false,
     var parent: BrowserTab? = null,
     var lastUsedAt: Long = 0L
-) : BrowserTabIdentity {
+) : BrowserTabIdentity, BrowserNavigationRecord {
     private var liveView: WebView? = null
     val view: WebView get() = liveView ?: viewFactory(this).also { liveView = it }
     val existingView: WebView? get() = liveView
     fun releaseView(expected: WebView) {
         if (liveView === expected) liveView = null
     }
-    var url: String = ""
+    override var url: String = ""
     var title: String = ""
     var canGoBack: Boolean = false
     var canGoForward: Boolean = false
-    var pendingUrl: String? = null
+    override var pendingUrl: String? = null
     val scriptHandlers: MutableList<androidx.webkit.ScriptHandler> = mutableListOf()
     var scriptRevision: Long = -1L
     var clearHistoryOnLoad: Boolean = false
     var clearBackStackAfterLoad: Boolean = false
-    var isLoading: Boolean = false
-    var progressPercent: Int = 0
+    var readerModeEnabled: Boolean = false
+    override var isLoading: Boolean = false
+    override var progressPercent: Int = 0
     var favicon: android.graphics.Bitmap? = null
-    var stopRequested: Boolean = false
-    var navigationEpoch: Long = 0L
-    var lastSnapshotUrl: String? = null
-    var lastSnapshotEpoch: Long = -1L
-    var cacheFallbackTried: Boolean = false
-    var cacheFallbackLoad: Boolean = false
-    var offlineFailedUrl: String? = null
-    var offlineFailedDescription: String? = null
+    override var stopRequested: Boolean = false
+    override var navigationEpoch: Long = 0L
+    override var lastSnapshotUrl: String? = null
+    override var lastSnapshotEpoch: Long = -1L
+    override var cacheFallbackTried: Boolean = false
+    override var cacheFallbackLoad: Boolean = false
+    override var offlineFailedUrl: String? = null
+    override var offlineFailedDescription: String? = null
     var rendererPriorityApplied: Int = WebView.RENDERER_PRIORITY_WAIVED
     var rendererWaivedWhenNotVisibleApplied: Boolean = true
     var rendererPausedApplied: Boolean = true
-    var rendererUnresponsive: Boolean = false
+    override var rendererUnresponsive: Boolean = false
     var lastTouchX: Float = 0f
     var lastTouchY: Float = 0f
     val executedScripts: MutableSet<String> = mutableSetOf()

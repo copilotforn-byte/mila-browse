@@ -106,6 +106,9 @@ open class BrowserActivity : Activity(), ProfileSessionOwner {
     private var desktopTabsHost: LinearLayout? = null
     private var desktopTabsSignature = ""
     private var adaptiveLayoutSpec = BrowserLayoutPolicy.resolve(400, 800, false, false)
+    private val navigationState = BrowserNavigationStateMachine(
+        HOME_ALIAS, HOME_ASSET_URL, "https://appassets.androidplatform.net/assets/home/"
+    )
     private val tabSession = BrowserTabSession<BrowserTab>()
     private val tabs: List<BrowserTab> get() = tabSession.tabs
     private var activeTab: BrowserTab?
@@ -127,6 +130,7 @@ open class BrowserActivity : Activity(), ProfileSessionOwner {
     private var bookmarkFolderFilter: String? = null
     private var tabGroupFilter: String? = null
     private val rendererRecoveryHandler = Handler(Looper.getMainLooper())
+    private val rendererRecoveryGate = BrowserRendererRecoveryGate()
     private val rendererRecoveryTasks = mutableMapOf<String, Runnable>()
     private var rendererRecoveryOverlay: View? = null
     private var rendererRecoveryTabId: String? = null
@@ -614,20 +618,12 @@ open class BrowserActivity : Activity(), ProfileSessionOwner {
     }
 
     private fun navigateTo(tab: BrowserTab, target: String) {
-        val value = target.trim().ifBlank { HOME_ALIAS }
-        tab.offlineFailedUrl = null
-        tab.offlineFailedDescription = null
+        cancelRendererRecovery(tab)
+        val destination = navigationState.begin(tab, target)
+        val value = tab.pendingUrl ?: HOME_ALIAS
         if (activeTab === tab) hideOfflineOverlay()
-        tab.pendingUrl = value
-        tab.navigationEpoch += 1
-        tab.lastSnapshotUrl = null
-        tab.lastSnapshotEpoch = -1L
-        tab.stopRequested = false
-        tab.isLoading = false
-        tab.cacheFallbackTried = false
-        tab.cacheFallbackLoad = false
         tab.executedScripts.clear()
-        if (value == HOME_ALIAS || value == HOME_ASSET_URL || value.startsWith("https://appassets.androidplatform.net/assets/home/")) {
+        if (destination == BrowserNavigationDestination.HOME) {
             setBrowserJavaScriptEnabled(tab.view.settings, true)
             tab.view.settings.loadsImagesAutomatically = true
             tab.view.settings.blockNetworkImage = false
@@ -662,11 +658,8 @@ open class BrowserActivity : Activity(), ProfileSessionOwner {
         .joinToString("|") { key -> "$key:${AppPrefs.bool(this, "toolbar_button_$key", true)}" }
 
     private fun stopTabLoading(tab: BrowserTab) {
-        if (!tab.isLoading || tab.stopRequested) return
-        tab.stopRequested = true
-        tab.isLoading = false
-        tab.rendererUnresponsive = false
-        tab.cacheFallbackLoad = false
+        if (!navigationState.requestStop(tab)) return
+        cancelRendererRecovery(tab)
         tab.view.stopLoading()
         if (activeTab === tab) {
             progress.visibility = View.GONE
@@ -683,13 +676,8 @@ open class BrowserActivity : Activity(), ProfileSessionOwner {
 
     private fun reloadWithSmartCache(tab: BrowserTab) {
         runCatching {
-            tab.navigationEpoch += 1
-            tab.stopRequested = false
-            tab.isLoading = true
-            tab.rendererUnresponsive = false
-            tab.progressPercent = 0
-            tab.cacheFallbackTried = false
-            tab.cacheFallbackLoad = false
+            cancelRendererRecovery(tab)
+            navigationState.beginReload(tab)
             if (activeTab === tab) updateReloadButton(tab)
             applyWebsiteCache(tab.view.settings)
             tab.view.reload()
@@ -709,13 +697,9 @@ open class BrowserActivity : Activity(), ProfileSessionOwner {
             return
         }
         runCatching {
-            tab.navigationEpoch += 1
+            cancelRendererRecovery(tab)
+            navigationState.beginReload(tab)
             tab.pendingUrl = url
-            tab.stopRequested = false
-            tab.isLoading = true
-            tab.progressPercent = 0
-            tab.cacheFallbackTried = false
-            tab.cacheFallbackLoad = false
             tab.offlineFailedUrl = null
             tab.offlineFailedDescription = null
             if (activeTab === tab) {
@@ -1620,17 +1604,13 @@ open class BrowserActivity : Activity(), ProfileSessionOwner {
         installUserScripts(tab, view)
         view.webViewClient = object : WebViewClient() {
             override fun onPageStarted(view: WebView, url: String, pageIcon: android.graphics.Bitmap?) {
-                if (tab.url != url) {
-                    tab.cacheFallbackTried = false
+                val documentChanged = navigationState.pageStarted(tab, url)
+                cancelRendererRecovery(tab)
+                if (documentChanged) {
                     tab.favicon = null
+                    tab.readerModeEnabled = false
                 }
                 tab.executedScripts.clear()
-                tab.stopRequested = false
-                tab.isLoading = true
-                tab.rendererUnresponsive = false
-                tab.progressPercent = 0
-                tab.offlineFailedUrl = null
-                tab.offlineFailedDescription = null
                 if (activeTab === tab) { hideOfflineOverlay(); updateReloadButton(tab) }
                 val isHome = isHomeAsset(url)
                 if (!isHome && tab.url != url && tab.title.isBlank()) {
@@ -1638,7 +1618,6 @@ open class BrowserActivity : Activity(), ProfileSessionOwner {
                 }
                 if (!isHome) view.removeJavascriptInterface("Mila")
                 tab.url = if (isHome) HOME_ALIAS else url
-                tab.pendingUrl = null
                 tab.title = if (isHome) "New tab" else tab.title
                 tab.canGoBack = view.canGoBack()
                 tab.canGoForward = view.canGoForward()
@@ -1679,18 +1658,15 @@ open class BrowserActivity : Activity(), ProfileSessionOwner {
                 // Ignore late finish callbacks from a document that has already been replaced.
                 if (view.url != url) return
                 val completedEpoch = tab.navigationEpoch
-                val stoppedByUser = tab.stopRequested
-                tab.isLoading = false
-                tab.rendererUnresponsive = false
-                if (!stoppedByUser) tab.stopRequested = false
-                tab.cacheFallbackLoad = false
-                tab.offlineFailedUrl = null
-                tab.offlineFailedDescription = null
+                val stoppedByUser = navigationState.pageFinished(tab)
                 if (activeTab === tab) hideOfflineOverlay()
                 applyWebsiteCache(view.settings)
                 if (activeTab === tab) updateReloadButton(tab)
                 val isHome = isHomeAsset(url)
                 val authFlow = isAuthenticationOrVerificationPage(url)
+                if (!isHome && !authFlow && tab.readerModeEnabled) {
+                    view.evaluateJavascript(readerModeScript(true), null)
+                }
                 if (!isHome && !authFlow && options.javaScript) {
                     injectUserScripts(tab, view, url, "document-end")
                     view.post {
@@ -1709,7 +1685,6 @@ open class BrowserActivity : Activity(), ProfileSessionOwner {
                 }
                 tab.url = if (isHome) HOME_ALIAS else url
                 tab.title = if (isHome) "New tab" else view.title.orEmpty()
-                tab.progressPercent = 100
                 if (tab.clearBackStackAfterLoad || (isHome && tab.clearHistoryOnLoad)) {
                     runCatching { view.clearHistory() }
                     tab.clearBackStackAfterLoad = false
@@ -2199,9 +2174,12 @@ open class BrowserActivity : Activity(), ProfileSessionOwner {
     }
 
     private fun scheduleRendererRecovery(tab: BrowserTab) {
-        cancelRendererRecovery(tab)
+        // WebView may report unresponsive repeatedly for the same hung renderer.
+        // Keep the first deadline; resetting it on every callback can starve the UI forever.
+        if (!rendererRecoveryGate.trySchedule(tab.sessionId)) return
         val task = Runnable {
             rendererRecoveryTasks.remove(tab.sessionId)
+            rendererRecoveryGate.complete(tab.sessionId)
             if (!isFinishing && !isDestroyed && activeTab === tab && tab.rendererUnresponsive) {
                 showRendererRecoveryOverlay(tab)
             }
@@ -2211,6 +2189,7 @@ open class BrowserActivity : Activity(), ProfileSessionOwner {
     }
 
     private fun cancelRendererRecovery(tab: BrowserTab) {
+        rendererRecoveryGate.complete(tab.sessionId)
         rendererRecoveryTasks.remove(tab.sessionId)?.let(rendererRecoveryHandler::removeCallbacks)
         if (rendererRecoveryTabId == tab.sessionId) {
             rendererRecoveryOverlay?.let { overlay -> (overlay.parent as? android.view.ViewGroup)?.removeView(overlay) }
@@ -2297,7 +2276,15 @@ open class BrowserActivity : Activity(), ProfileSessionOwner {
         tab.releaseView(view)
     }
 
-    private var readerModeEnabled = false
+    private fun readerModeScript(enabled: Boolean): String {
+        if (!enabled) return "(function(){var s=document.getElementById('mila-reader-style');if(s)s.remove();document.documentElement.style.background='';})()"
+        val readerBackground = String.format(java.util.Locale.ROOT, "#%06X", 0xFFFFFF and palette.background)
+        val readerText = String.format(java.util.Locale.ROOT, "#%06X", 0xFFFFFF and palette.text)
+        val readerCss = "body{max-width:760px!important;margin:0 auto!important;padding:24px!important;font-size:1.08em!important;line-height:1.78!important;background:$readerBackground!important;color:$readerText!important}body *{max-width:100%!important}img,video,iframe{max-height:45vh!important}header,nav,aside,footer,[role=navigation],[aria-label*=advert],[class*=advert],[id*=advert]{display:none!important}"
+        val quotedCss = org.json.JSONObject.quote(readerCss)
+        val quotedBackground = org.json.JSONObject.quote(readerBackground)
+        return "(function(){var s=document.getElementById('mila-reader-style');if(!s){s=document.createElement('style');s.id='mila-reader-style';document.head.appendChild(s);}s.textContent=$quotedCss;document.documentElement.style.background=$quotedBackground;})()"
+    }
 
     private fun toggleReaderMode() {
         val tab = activeTab ?: return
@@ -2305,10 +2292,9 @@ open class BrowserActivity : Activity(), ProfileSessionOwner {
             Toast.makeText(this, "Enable JavaScript to use Reader mode", Toast.LENGTH_SHORT).show()
             return
         }
-        readerModeEnabled = !readerModeEnabled
-        val script = if (readerModeEnabled) """(function(){var s=document.getElementById('mila-reader-style');if(!s){s=document.createElement('style');s.id='mila-reader-style';document.head.appendChild(s);}s.textContent='body{max-width:760px!important;margin:0 auto!important;padding:24px!important;font-size:1.18em!important;line-height:1.8!important;background:#f7f5ee!important;color:#202522!important}body *{max-width:100%!important}img,video,iframe{max-height:45vh!important}header,nav,aside,footer,[role=navigation],[aria-label*=advert],[class*=advert],[id*=advert]{display:none!important}';document.documentElement.style.background='#f7f5ee';})()""" else """(function(){var s=document.getElementById('mila-reader-style');if(s)s.remove();document.documentElement.style.background='';})()"""
-        tab.view.evaluateJavascript(script, null)
-        Toast.makeText(this, if (readerModeEnabled) "Reader mode on" else "Reader mode off", Toast.LENGTH_SHORT).show()
+        tab.readerModeEnabled = !tab.readerModeEnabled
+        tab.view.evaluateJavascript(readerModeScript(tab.readerModeEnabled), null)
+        Toast.makeText(this, if (tab.readerModeEnabled) "Reader mode on" else "Reader mode off", Toast.LENGTH_SHORT).show()
     }
 
     private fun translateCurrentPage() {
@@ -3553,7 +3539,8 @@ open class BrowserActivity : Activity(), ProfileSessionOwner {
     }
 
     private fun showAddressSuggestions(rawQuery: String) {
-        if (!::address.isInitialized || !address.hasFocus() || isPrivateSession) {
+        if (!::address.isInitialized ||
+            !BrowserSuggestionPolicy.shouldShow(options.searchSuggestions, isPrivateSession, address.hasFocus())) {
             hideAddressSuggestions()
             return
         }
@@ -4243,6 +4230,9 @@ open class BrowserActivity : Activity(), ProfileSessionOwner {
             }
         }
         releaseSessionsForDataClear()
+        rendererRecoveryTasks.values.forEach(rendererRecoveryHandler::removeCallbacks)
+        rendererRecoveryTasks.clear()
+        rendererRecoveryGate.clear()
         if (isPrivateSession) {
             runCatching { if (::offlineDirectory.isInitialized) offlineDirectory.deleteRecursively() }
             app.endPrivateSession(this) { Profiles.removeMetadata(this, profileId) }

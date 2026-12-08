@@ -76,6 +76,16 @@ fun main() {
     check(BrowserMemoryPolicy.warmBackgroundTabsForTrim(10, 5, 5) == 1) // Running low.
     check(BrowserMemoryPolicy.warmBackgroundTabsForTrim(40, 5, 5) == 0) // Background pressure.
     check(BrowserMemoryPolicy.warmBackgroundTabsForTrim(5, 3, 5) == 3)  // Moderate/no change above configured cap.
+    check(BrowserAddressPolicy.resolve("192.168.1.1:8080/admin", { it }) == "https://192.168.1.1:8080/admin")
+    check(BrowserAddressPolicy.resolve("localhost:3000", { it }) == "https://localhost:3000")
+    check(BrowserAddressPolicy.resolve("[::1]:8443", { it }) == "https://[::1]:8443")
+    check(BrowserAddressPolicy.resolve("999.999.999.999", { "search:$it" }) == "search:999.999.999.999")
+    check(!BrowserAddressPolicy.isWebDestination("file:///etc/passwd"))
+    check(!BrowserAddressPolicy.isWebDestination("javascript:alert(1)"))
+    check(BrowserSuggestionPolicy.shouldShow(true, privateSession = false, addressFocused = true))
+    check(!BrowserSuggestionPolicy.shouldShow(false, privateSession = false, addressFocused = true))
+    check(!BrowserSuggestionPolicy.shouldShow(true, privateSession = true, addressFocused = true))
+    check(!BrowserSuggestionPolicy.shouldShow(true, privateSession = false, addressFocused = false))
     check(BrowserAddressPolicy.resolve("https://example.com/path?q=a", { it }) == "https://example.com/path?q=a")
     check(BrowserAddressPolicy.resolve("example.com/path", { it }) == "https://example.com/path")
     check(BrowserAddressPolicy.resolve("www.example.org", { it }) == "https://www.example.org")
@@ -134,6 +144,58 @@ fun main() {
         check(session.tabs == listOf(second))
     }
     run {
+        val gate = BrowserRendererRecoveryGate()
+        check(gate.trySchedule("tab-a"))
+        check(!gate.trySchedule("tab-a")) // Repeated unresponsive callbacks keep the original deadline.
+        check(gate.trySchedule("tab-b"))
+        check(gate.complete("tab-a"))
+        check(!gate.complete("tab-a"))
+        check(gate.trySchedule("tab-a"))
+        gate.clear()
+        check(gate.trySchedule("tab-a"))
+    }
+    run {
+        class Record : BrowserNavigationRecord {
+            override var url = "https://old.example/"
+            override var pendingUrl: String? = null
+            override var navigationEpoch = 4L
+            override var lastSnapshotUrl: String? = url
+            override var lastSnapshotEpoch = 4L
+            override var stopRequested = false
+            override var isLoading = true
+            override var progressPercent = 45
+            override var rendererUnresponsive = true
+            override var cacheFallbackTried = true
+            override var cacheFallbackLoad = true
+            override var offlineFailedUrl: String? = url
+            override var offlineFailedDescription: String? = "offline"
+        }
+        val machine = BrowserNavigationStateMachine("mila://home", "https://appassets.androidplatform.net/assets/home/index.html", "https://appassets.androidplatform.net/assets/home/")
+        val record = Record()
+        check(machine.begin(record, "  https://new.example/path  ") == BrowserNavigationDestination.WEBSITE)
+        check(record.pendingUrl == "https://new.example/path")
+        check(record.navigationEpoch == 5L && record.lastSnapshotUrl == null && record.lastSnapshotEpoch == -1L)
+        check(!record.isLoading && !record.stopRequested && !record.rendererUnresponsive)
+        check(!record.cacheFallbackTried && !record.cacheFallbackLoad)
+        check(record.offlineFailedUrl == null && record.offlineFailedDescription == null)
+        check(machine.pageStarted(record, "https://new.example/path"))
+        check(record.isLoading && record.progressPercent == 0 && record.pendingUrl == null)
+        check(machine.requestStop(record))
+        check(!machine.requestStop(record))
+        check(machine.pageFinished(record))
+        check(!record.isLoading && record.stopRequested && record.progressPercent == 100)
+        machine.beginReload(record)
+        check(record.navigationEpoch == 6L && record.isLoading && !record.stopRequested)
+        check(!record.rendererUnresponsive && record.progressPercent == 0)
+        check(!record.cacheFallbackTried && !record.cacheFallbackLoad)
+        check(!machine.pageFinished(record))
+        check(!record.isLoading && !record.stopRequested && record.progressPercent == 100)
+        check(machine.begin(record, "") == BrowserNavigationDestination.HOME)
+        check(record.pendingUrl == "mila://home")
+        check(machine.isHome("https://appassets.androidplatform.net/assets/home/index.html?v=1"))
+        check(!machine.isHome("https://example.com/"))
+    }
+    run {
         val phone = BrowserLayoutPolicy.resolve(393, 852, false, false)
         check(phone.windowClass == BrowserWindowClass.COMPACT)
         check(!phone.showHorizontalTabStrip && !phone.desktopInputMode)
@@ -153,5 +215,5 @@ fun main() {
         val shortPhone = BrowserLayoutPolicy.resolve(412, 690, false, false)
         check(shortPhone.compactControls)
     }
-    println("Browser core checks passed: address policy 13, renderer-pool 5, pop-up policy 5, memory policy 6, search catalog 6, profile routing 14, tab-session 9, adaptive layout 12")
+    println("Browser core checks passed: address policy 19, suggestion policy 4, navigation-state 22, recovery-gate 7, renderer-pool 5, pop-up policy 5, memory policy 6, search catalog 6, profile routing 14, tab-session 9, adaptive layout 12")
 }

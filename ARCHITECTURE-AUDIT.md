@@ -50,7 +50,7 @@
 
 ### P1 — Browser behavior and data systems
 
-- Extract navigation/address handling, WebView setup/client callbacks, site permission handling, download orchestration, and tab actions from `BrowserActivity` into independently testable components.
+- Navigation-state transitions and address-bar resolution have now been extracted into Android-free policies. Still extract WebView setup/client callbacks, site-permission orchestration, download orchestration, tab actions, and tab lifecycle persistence from `BrowserActivity` into independently testable components.
 - Extract preferences/profile settings state from `SettingsActivity` into repositories and typed settings models. Add versioned preference migrations and validate every control against the actual WebView setting it changes.
 - Complete per-site permission coverage only where Android System WebView exposes a real permission surface. Camera, microphone and geolocation are present; notifications/push and full popup controls are not complete.
 - Extend export/import only with explicitly supported, privacy-safe data. WebView cookies/local storage, passwords, and downloaded file contents are not part of the current profile backup.
@@ -59,8 +59,8 @@
 
 ### P2 — Cohesive UI and design system
 
-- Establish one token source for spacing, type scale, icon sizes, shape radii, elevation, surfaces, and accent roles. Remove duplicated ad-hoc dimensions and color blending in screen-specific code.
-- Rebuild browser chrome, tab switcher, profile dashboard, settings cards and floating menus from shared components rather than screen-by-screen overrides.
+- The shared color/surface system and adaptive Android layout have been introduced; finish centralizing spacing, type scale, icon sizes, shape radii, elevation, and component dimensions, then remove remaining duplicated screen-specific values.
+- Continue rebuilding browser chrome, tab switcher, profile dashboard, settings cards and floating menus from shared components. The current source still contains large Activity-owned UI and needs a full screen-by-screen screenshot review.
 - Keep labels short and functional; avoid explanatory subtitles unless they clarify a consequential setting.
 - Capture screenshots at multiple densities, font scales, light/dark/AMOLED modes, and profile accent strengths. Use those screenshots as review artifacts before making more visual changes.
 - Validate the saved Mila infinity mark and launcher/splash/header assets at their actual rendered sizes. The current repair has not changed the brand artwork.
@@ -68,3 +68,25 @@
 ## Release gate
 
 Do not call Mila Browse complete or publish an architecture repair as a polished browser until P0 instrumentation passes on real Android devices, freeze reports are reproducible and addressed, and P2 visual review is done against screenshots. A successful Gradle build and lint run only establishes that the source compiles and passes static lint checks.
+
+
+## Additional core-browser repairs — ongoing working tree
+
+- Extracted `BrowserNavigationStateMachine` from the Activity. It now owns the common navigation-start, page-start, stop, reload, and completion state transitions through an Android-free record interface.
+- Extracted `BrowserRendererRecoveryGate` so repeated `onRenderProcessUnresponsive` callbacks cannot reset and indefinitely postpone the same seven-second recovery timer. A timer is retained until a responsive callback, tab teardown, or its deadline.
+- Hardened address resolution for ordinary domains, localhost ports, IPv4 and bracketed IPv6; malformed or non-HTTP schemes become search input rather than being passed into WebView as a navigation destination. Search suggestions now correctly obey the profile-level off switch and remain disabled in Private browsing.
+- Scoped Reader mode to an individual tab and use the current palette's background/text colours instead of a fixed light-only presentation. The reader presentation is reapplied after an in-tab reload/restore when that mode remains enabled.
+- Expanded the deterministic JVM policy suite to 109 assertions across address handling, navigation-state transitions, renderer recovery gating, renderer budgeting, popup policy, memory trim policy, search engines, profile routing, tab-session invariants, and adaptive layouts.
+
+The renderer recovery timer change addresses a specific callback starvation defect. It does not prove that all website hangs are fixed; long-running JavaScript or WebView-provider defects can still make a page unresponsive. Runtime verification on target devices remains required.
+
+
+## 0.20.54 verification record
+
+- Clean build: `clean verifyBrowserCorePolicies :app:lintRelease :app:assembleRelease` passed.
+- Android lint: `No issues found.`
+- Deterministic JVM policy checks: 109 assertions passed.
+- APK: 747,278 bytes; package `com.milagrobrowser.app`; versionCode 84; versionName 0.20.54; minSdk 28.
+- APK ZIP alignment and v3 signature verification passed.
+- GoFile page `https://gofile.io/d/SUyfh0oz` was opened and its browser download compared byte-for-byte with the signed build. SHA-256: `a7dbbd87109809cb0413e8ef7b2f7b41880a0bd5ad7c4f89e3d29d6bebfd78d1`.
+- This verifies the build artifact and delivery only. There was no real-device install, WebView provider stress test, Google sign-in test, profile cookie test or screenshot certification.
