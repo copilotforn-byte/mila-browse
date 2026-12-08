@@ -33,8 +33,8 @@ class SitePermissionsActivity : Activity() {
     private fun buildScreen() {
         val root = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
-            setPadding(UiKit.dp(this@SitePermissionsActivity, 16), UiKit.dp(this@SitePermissionsActivity, 8),
-                UiKit.dp(this@SitePermissionsActivity, 16), UiKit.dp(this@SitePermissionsActivity, 8))
+            val inset = UiKit.contentInset(this@SitePermissionsActivity, 820)
+            setPadding(inset, UiKit.dp(this@SitePermissionsActivity, 8), inset, UiKit.dp(this@SitePermissionsActivity, 8))
             setBackgroundColor(palette.background)
         }
         val header = LinearLayout(this).apply { gravity = Gravity.CENTER_VERTICAL }
@@ -85,7 +85,7 @@ class SitePermissionsActivity : Activity() {
             })
             val card = LinearLayout(this).apply {
                 orientation = LinearLayout.VERTICAL
-                background = UiKit.gradientShape(palette.surface, palette.elevated, 18f, this@SitePermissionsActivity, palette.outline)
+                background = UiKit.surfaceBackground(this@SitePermissionsActivity, palette, 15f)
                 setPadding(UiKit.dp(this@SitePermissionsActivity, 12), UiKit.dp(this@SitePermissionsActivity, 5),
                     UiKit.dp(this@SitePermissionsActivity, 8), UiKit.dp(this@SitePermissionsActivity, 5))
             }

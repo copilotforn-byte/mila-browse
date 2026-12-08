@@ -86,7 +86,7 @@ data class Palette(
 
         // Three predictable tint levels. Strong is the maximum accent mix used by the design system.
         val INTENSITY_LEVEL_NAMES = arrayOf("Soft", "Medium", "Strong")
-        private val INTENSITY_TINTS = floatArrayOf(0.16f, 0.40f, 0.72f)
+        private val INTENSITY_TINTS = floatArrayOf(0.12f, 0.34f, 0.62f)
 
         fun tintIndex(context: Context): Int {
             val prefs = context.getSharedPreferences("mila_browse_settings", Context.MODE_PRIVATE)
@@ -124,38 +124,47 @@ data class Palette(
             val middle = dynamicColors?.second ?: Color.HSVToColor(middleHsv)
             val end = dynamicColors?.third ?: Color.HSVToColor(endHsv)
             val tint = tintStrength(context)
+            // A warm, muted neutral base keeps the website visually dominant. Accent
+            // intensity changes the tonal surfaces in measurable steps; bright accents
+            // are reserved for selected/active controls rather than every container.
             val highContrast = prefs.getBoolean("accessibility_high_contrast", false)
             val amoled = mode == "amoled"
-            // Keep the browser's large surfaces neutral and readable. Tint strength
-            // is expressed as a restrained surface mix; full-strength accents remain
-            // reserved for focused controls, selected chips and gradient actions.
-            val soft = if (dark) blend(if (amoled) Color.rgb(5, 6, 8) else Color.rgb(27, 28, 33), accent, 0.11f + tint * 0.20f)
-                else blend(Color.WHITE, accent, 0.10f + tint * 0.22f)
-            val baseBackground = if (amoled) Color.BLACK else Color.rgb(17, 18, 22)
-            val baseSurface = if (amoled) Color.rgb(5, 6, 8) else Color.rgb(27, 28, 33)
-            val baseElevated = if (amoled) Color.rgb(10, 12, 15) else Color.rgb(36, 37, 43)
-            val baseField = if (amoled) Color.rgb(14, 16, 19) else Color.rgb(35, 36, 42)
+            val lightBackground = Color.rgb(239, 242, 246)
+            val lightSurface = Color.rgb(247, 248, 250)
+            val lightElevated = Color.rgb(251, 251, 252)
+            val lightField = Color.rgb(230, 235, 241)
+            val darkBackground = if (amoled) Color.rgb(12, 14, 17) else Color.rgb(28, 32, 38)
+            val darkSurface = if (amoled) Color.rgb(20, 23, 28) else Color.rgb(36, 41, 48)
+            val darkElevated = if (amoled) Color.rgb(25, 29, 35) else Color.rgb(45, 51, 60)
+            val darkField = if (amoled) Color.rgb(26, 30, 36) else Color.rgb(43, 49, 58)
+            val surfaceTint = 0.025f + tint * 0.105f
+            val fieldTint = 0.035f + tint * 0.13f
+            val accentSurface = if (dark) {
+                blend(Color.rgb(36, 41, 48), accent, 0.10f + tint * 0.18f)
+            } else {
+                blend(Color.rgb(247, 248, 250), accent, 0.075f + tint * 0.15f)
+            }
             return if (dark) Palette(
-                background = if (amoled) Color.BLACK else blend(baseBackground, accent, 0.02f + tint * 0.09f),
-                surface = blend(baseSurface, accent, 0.045f + tint * 0.10f),
-                elevated = blend(baseElevated, middle, 0.05f + tint * 0.12f),
-                text = Color.rgb(242, 241, 247),
-                muted = if (highContrast) Color.rgb(226, 228, 236) else Color.rgb(184, 187, 198),
-                outline = if (highContrast) Color.rgb(118, 122, 137) else blend(Color.rgb(63, 66, 77), middle, tint * 0.24f),
-                accent = accent, accentSoft = soft,
-                field = blend(baseField, accent, 0.05f + tint * 0.14f),
-                danger = Color.rgb(255, 117, 127), isDark = true,
+                background = if (amoled) Color.BLACK else blend(darkBackground, accent, 0.018f + tint * 0.055f),
+                surface = blend(darkSurface, accent, surfaceTint),
+                elevated = blend(darkElevated, middle, surfaceTint * 0.72f),
+                text = Color.rgb(237, 240, 244),
+                muted = if (highContrast) Color.rgb(221, 226, 234) else Color.rgb(174, 183, 194),
+                outline = if (highContrast) Color.rgb(126, 139, 153) else blend(Color.rgb(65, 75, 87), middle, tint * 0.16f),
+                accent = accent, accentSoft = accentSurface,
+                field = blend(darkField, accent, fieldTint),
+                danger = Color.rgb(255, 133, 139), isDark = true,
                 secondaryAccent = middle, accentEnd = end
             ) else Palette(
-                background = blend(Color.rgb(247, 248, 252), accent, 0.025f + tint * 0.06f),
-                surface = blend(Color.WHITE, accent, 0.03f + tint * 0.095f),
-                elevated = blend(Color.rgb(243, 245, 250), middle, 0.035f + tint * 0.105f),
-                text = Color.rgb(26, 27, 32),
-                muted = if (highContrast) Color.rgb(55, 58, 66) else Color.rgb(95, 99, 104),
-                outline = if (highContrast) Color.rgb(156, 160, 171) else blend(Color.rgb(225, 227, 234), middle, tint * 0.22f),
-                accent = accent, accentSoft = soft,
-                field = blend(Color.rgb(241, 243, 248), accent, 0.04f + tint * 0.12f),
-                danger = Color.rgb(190, 47, 66), isDark = false,
+                background = blend(lightBackground, accent, 0.018f + tint * 0.06f),
+                surface = blend(lightSurface, accent, surfaceTint),
+                elevated = blend(lightElevated, middle, surfaceTint * 0.65f),
+                text = Color.rgb(31, 38, 46),
+                muted = if (highContrast) Color.rgb(66, 75, 86) else Color.rgb(101, 112, 124),
+                outline = if (highContrast) Color.rgb(151, 162, 174) else blend(Color.rgb(216, 222, 229), middle, tint * 0.14f),
+                accent = accent, accentSoft = accentSurface,
+                field = blend(lightField, accent, fieldTint),
+                danger = Color.rgb(184, 55, 68), isDark = false,
                 secondaryAccent = middle, accentEnd = end
             )
         }
@@ -260,7 +269,22 @@ object UiKit {
             includeFontPadding = false
         }
 
-    fun inputBackground(context: Context, palette: Palette, radiusDp: Float = 16f): GradientDrawable =
+    /** Standardized responsive content gutter; wide settings/tools stay readable and centered. */
+    fun contentInset(context: Context, maxContentWidthDp: Int = 920, minInsetDp: Int = 16): Int {
+        val widthDp = context.resources.configuration.screenWidthDp.coerceAtLeast(320)
+        val inset = if (widthDp > maxContentWidthDp) (widthDp - maxContentWidthDp) / 2 else minInsetDp
+        return dp(context, inset.coerceAtLeast(minInsetDp))
+    }
+
+    fun surfaceBackground(context: Context, palette: Palette, radiusDp: Float = 16f): GradientDrawable =
+        shape(palette.surface, radiusDp, null, context = context)
+
+    fun selectedBackground(context: Context, palette: Palette, radiusDp: Float = 14f): GradientDrawable =
+        shape(palette.accentSoft, radiusDp, null, context = context)
+
+    fun dividerColor(palette: Palette): Int = palette.outline
+
+    fun inputBackground(context: Context, palette: Palette, radiusDp: Float = 14f): GradientDrawable =
         shape(palette.field, radiusDp, null, context = context)
 
     fun brandLogo(context: Context, sizeDp: Int, radiusDp: Float = 12f): ImageView =
@@ -290,9 +314,9 @@ object UiKit {
         scaleType = ImageView.ScaleType.FIT_CENTER
         // Android vector assets have a 24dp intrinsic size. Keep that size intact
         // inside the larger touch target instead of scaling to the button bounds.
-        val inset = ((sizeDp - 24).coerceAtLeast(0) / 2).coerceAtLeast(4)
+        val inset = ((sizeDp - 22).coerceAtLeast(0) / 2).coerceAtLeast(4)
         setPadding(dp(context, inset), dp(context, inset), dp(context, inset), dp(context, inset))
-        background = roundedSquareShape(context, backgroundColor, sizeDp, palette.outline)
+        background = roundedSquareShape(context, backgroundColor, sizeDp)
         clipToOutline = true
         layoutParams = android.widget.LinearLayout.LayoutParams(dp(context, sizeDp), dp(context, sizeDp))
         isClickable = true
@@ -587,18 +611,43 @@ object UiKit {
 
     fun togglePill(context: Context, palette: Palette, initial: Boolean, label: String = "", onChange: (Boolean) -> Unit): TextView = TextView(context).apply {
         var checked = initial
-        textSize = 11f
+        textSize = 10f
         typeface = Typeface.DEFAULT_BOLD
-        gravity = android.view.Gravity.CENTER
-        minWidth = dp(context, 48)
-        minHeight = dp(context, 44)
-        setPadding(dp(context, 12), dp(context, 7), dp(context, 12), dp(context, 7))
+        gravity = Gravity.CENTER
+        minWidth = dp(context, if (label.isBlank()) 42 else 64)
+        minHeight = dp(context, 36)
+        setPadding(dp(context, if (label.isBlank()) 5 else 10), dp(context, 5), dp(context, if (label.isBlank()) 5 else 10), dp(context, 5))
         fun paint() {
-            text = if (label.isBlank()) { if (checked) "On" else "Off" } else "$label · ${if (checked) "On" else "Off"}"
-            contentDescription = if (label.isBlank()) "${if (checked) "On" else "Off"}" else "$label, ${if (checked) "on" else "off"}"
-            setTextColor(if (checked) { if (palette.isDark) palette.background else Color.WHITE } else palette.muted)
-            background = if (checked) accentGradient(context, palette, 18f)
-                else shape(palette.field, 18f, palette.outline, context = context)
+            text = if (label.isBlank()) "" else label
+            contentDescription = if (label.isBlank()) (if (checked) "On" else "Off") else "$label, ${if (checked) "on" else "off"}"
+            setTextColor(if (checked) palette.accent else palette.muted)
+            background = if (checked) selectedBackground(context, palette, 18f)
+                else shape(palette.field, 18f, null, context = context)
+            if (label.isBlank()) {
+                val track = GradientDrawable().apply {
+                    shape = GradientDrawable.RECTANGLE
+                    cornerRadius = dp(context, 16).toFloat()
+                    setColor(if (checked) blend(palette.accentSoft, palette.accent, 0.15f) else palette.field)
+                }
+                val thumb = GradientDrawable().apply {
+                    shape = GradientDrawable.OVAL
+                    setColor(if (checked) palette.accent else palette.muted)
+                }
+                val layers = android.graphics.drawable.LayerDrawable(arrayOf(track, thumb))
+                val thumbInset = dp(context, 3)
+                val thumbSize = dp(context, 14)
+                val leftInset = if (checked) dp(context, 24) else thumbInset
+                val rightInset = if (checked) thumbInset else dp(context, 24)
+                layers.setLayerInset(1, leftInset, thumbInset, rightInset, thumbInset)
+                layers.setLayerSize(1, thumbSize, thumbSize)
+                layers.setLayerGravity(1, Gravity.TOP or Gravity.START)
+                background = layers
+                text = ""
+                minWidth = dp(context, 44)
+                minHeight = dp(context, 28)
+                setPadding(0, 0, 0, 0)
+                gravity = Gravity.CENTER
+            }
         }
         paint()
         quiet(this)

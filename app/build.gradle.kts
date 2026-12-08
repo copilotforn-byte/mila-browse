@@ -11,8 +11,8 @@ android {
         applicationId = "com.milagrobrowser.app"
         minSdk = 28
         targetSdk = 37
-        versionCode = 82
-        versionName = "0.20.52"
+        versionCode = 83
+        versionName = "0.20.53"
     }
 
 

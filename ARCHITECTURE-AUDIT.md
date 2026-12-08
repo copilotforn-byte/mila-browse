@@ -31,6 +31,14 @@
 - Kotlin compiler and Gradle deprecation/unused-result warnings remain in existing source files; a clean Android lint result does not mean the Kotlin compiler emits no warnings.
 - No physical-device install, Android System WebView provider matrix, Google sign-in, multi-profile cookie isolation, or website-freeze reproduction was run in this environment.
 
+## Visual foundation and adaptive Android UI — 0.20.53
+
+- `UiKit` now defines muted neutral light/dark/AMOLED palette surfaces, accent roles, shared selected states, responsive content insets, dividers and quieter touch controls.
+- Settings, profile tiles, downloads, site permissions, site data, tab lists, bookmark/history lists, offline pages and the WebView start page use the shared surface language. Tint strength is connected to both native UI and the web start page; decorative gradients have been reduced to only deliberate primary controls.
+- Android windows at 840dp+ gain a horizontal tab strip; expanded windows with a keyboard or mouse switch to top navigation controls and desktop-oriented keyboard shortcuts. Compact Android phones retain touch navigation and the original mobile toolbar positioning options.
+- The implementation remains an Android app. It does not add a native desktop target or a desktop browser engine.
+- Browser screens still need screenshot and interaction review on physical phones/tablets and the browser/settings activities still need deeper component extraction.
+
 ## Priority repair plan
 
 ### P0 — Data isolation and lifecycle correctness

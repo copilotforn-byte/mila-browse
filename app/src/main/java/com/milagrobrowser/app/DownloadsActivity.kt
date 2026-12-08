@@ -95,7 +95,8 @@ class DownloadsActivity : Activity() {
         val root = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             setBackgroundColor(palette.background)
-            setPadding(dp(16), dp(7), dp(16), dp(10))
+            val inset = UiKit.contentInset(this@DownloadsActivity, 920)
+            setPadding(inset, dp(7), inset, dp(10))
         }
         val header = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
@@ -170,7 +171,7 @@ class DownloadsActivity : Activity() {
                 textSize = 12f
                 typeface = Typeface.DEFAULT_BOLD
                 gravity = Gravity.CENTER
-                setPadding(dp(15), dp(9), dp(15), dp(9))
+                setPadding(dp(13), dp(7), dp(13), dp(7))
                 background = UiKit.shape(
                     if (filter == value) palette.accentSoft else palette.surface,
                     22f,
@@ -185,7 +186,7 @@ class DownloadsActivity : Activity() {
                 }
                 tag = value
             }
-            filterRow.addView(chip, LinearLayout.LayoutParams(-2, dp(38)).apply {
+            filterRow.addView(chip, LinearLayout.LayoutParams(-2, dp(34)).apply {
                 rightMargin = dp(7)
             })
         }
@@ -287,14 +288,8 @@ class DownloadsActivity : Activity() {
         val apk = DownloadRepository.mimeType(item) == "application/vnd.android.package-archive" || item.title.endsWith(".apk", true)
         val card = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
-            setPadding(dp(14), dp(13), dp(12), dp(12))
-            background = UiKit.gradientShape(
-                intArrayOf(
-                    blend(palette.surface, palette.accent, 0.10f),
-                    blend(palette.elevated, palette.secondaryAccent, 0.075f),
-                    blend(palette.surface, palette.accentEnd, 0.085f)
-                ), 20f, this@DownloadsActivity, palette.outline
-            )
+            setPadding(dp(12), dp(11), dp(10), dp(10))
+            background = UiKit.surfaceBackground(this@DownloadsActivity, palette, 15f)
         }
         val head = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL }
         val icon = ImageView(this).apply {
@@ -304,7 +299,7 @@ class DownloadsActivity : Activity() {
             scaleType = ImageView.ScaleType.FIT_CENTER
             setPadding(0, 0, 0, 0)
         }
-        head.addView(icon, LinearLayout.LayoutParams(dp(46), dp(46)).apply { rightMargin = dp(12) })
+        head.addView(icon, LinearLayout.LayoutParams(dp(38), dp(38)).apply { rightMargin = dp(10) })
         val titles = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
         titles.addView(UiKit.text(this, item.title, 13.5f, palette.text, true).apply { maxLines = 1; ellipsize = android.text.TextUtils.TruncateAt.END })
         val detail = TextView(this).apply {
@@ -367,7 +362,7 @@ class DownloadsActivity : Activity() {
         val item = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
-            background = UiKit.shape(palette.surface, 18f, strokeColor = palette.outline, context = this@DownloadsActivity)
+            background = UiKit.shape(palette.field, 12f, context = this@DownloadsActivity)
             setPadding(dp(10), dp(7), dp(12), dp(7))
             val icon = ImageView(this@DownloadsActivity).apply {
                 setImageResource(iconRes)
@@ -379,7 +374,7 @@ class DownloadsActivity : Activity() {
             setOnClickListener { onClick() }
             UiKit.quiet(this)
         }
-        row.addView(item, LinearLayout.LayoutParams(-2, dp(34)).apply { rightMargin = dp(7) })
+        row.addView(item, LinearLayout.LayoutParams(-2, dp(32)).apply { rightMargin = dp(6) })
     }
 
     private fun statusText(item: MilaDownload): String = when (item.status) {

@@ -6,6 +6,7 @@ import android.Manifest
 import android.app.Activity
 import android.app.AlertDialog
 import android.content.Context
+import android.content.res.Configuration
 import android.content.ClipData
 import android.content.Intent
 import android.content.pm.PackageManager
@@ -19,6 +20,7 @@ import android.os.Handler
 import android.os.Looper
 import android.provider.MediaStore
 import android.view.Gravity
+import android.view.InputDevice
 import android.view.KeyEvent
 import android.view.View
 import android.view.WindowInsets
@@ -82,7 +84,7 @@ open class BrowserActivity : Activity(), ProfileSessionOwner {
         private const val MAX_OPEN_TABS = 20
         private const val MAX_BACKGROUND_WARM_TABS = 5
         private const val HOME_ALIAS = "mila://home"
-        private const val HOME_ASSET_URL = "https://appassets.androidplatform.net/assets/home/index.html?v=062"
+        private const val HOME_ASSET_URL = "https://appassets.androidplatform.net/assets/home/index.html?v=063"
     }
 
 
@@ -101,6 +103,9 @@ open class BrowserActivity : Activity(), ProfileSessionOwner {
     private lateinit var address: EditText
     private var profileIllustrationView: ImageView? = null
     private lateinit var progress: ProgressBar
+    private var desktopTabsHost: LinearLayout? = null
+    private var desktopTabsSignature = ""
+    private var adaptiveLayoutSpec = BrowserLayoutPolicy.resolve(400, 800, false, false)
     private val tabSession = BrowserTabSession<BrowserTab>()
     private val tabs: List<BrowserTab> get() = tabSession.tabs
     private var activeTab: BrowserTab?
@@ -293,7 +298,22 @@ open class BrowserActivity : Activity(), ProfileSessionOwner {
         }
     }
 
+    private fun currentAdaptiveLayoutSpec(): BrowserLayoutSpec {
+        val devices = InputDevice.getDeviceIds().map { deviceId -> InputDevice.getDevice(deviceId) }.filterNotNull()
+        val hasMouse = devices.any { (it.sources and InputDevice.SOURCE_MOUSE) == InputDevice.SOURCE_MOUSE }
+        val hasKeyboard = resources.configuration.keyboard != Configuration.KEYBOARD_NOKEYS ||
+            devices.any { (it.sources and InputDevice.SOURCE_KEYBOARD) == InputDevice.SOURCE_KEYBOARD }
+        return BrowserLayoutPolicy.resolve(
+            resources.configuration.screenWidthDp,
+            resources.configuration.screenHeightDp,
+            hasHardwareKeyboard = hasKeyboard,
+            hasMouse = hasMouse
+        )
+    }
+
     private fun buildBrowser() {
+        adaptiveLayoutSpec = currentAdaptiveLayoutSpec()
+        desktopTabsSignature = ""
         val root = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             setBackgroundColor(palette.background)
@@ -308,7 +328,8 @@ open class BrowserActivity : Activity(), ProfileSessionOwner {
                 insets
             }
         }
-        val layoutMode = AppPrefs.string(this, "toolbar_layout", "top").ifBlank { "top" }
+        val layoutMode = if (adaptiveLayoutSpec.desktopInputMode) "desktop"
+            else AppPrefs.string(this, "toolbar_layout", "top").ifBlank { "top" }
         toolbarLayoutApplied = layoutMode
         morePositionApplied = AppPrefs.string(this, "more_position", "top")
         toolbarButtonsApplied = toolbarButtonsPreferenceSignature()
@@ -401,7 +422,8 @@ open class BrowserActivity : Activity(), ProfileSessionOwner {
         moreButton.setOnLongClickListener {
             if (moreTrigger() == "long_press" || moreTrigger() == "both") { showBrowserMenu(moreButton); true } else false
         }
-        val moreAtBottom = AppPrefs.string(this, "more_position", "top") == "bottom"
+        val moreAtBottom = !adaptiveLayoutSpec.desktopInputMode &&
+            AppPrefs.string(this, "more_position", "top") == "bottom"
 
         fun barButton(button: ImageView): View {
             // The tab counter keeps its own Chrome outline; global button shape is
@@ -414,14 +436,21 @@ open class BrowserActivity : Activity(), ProfileSessionOwner {
             orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL
             setPadding(dp(8), dp(7), dp(8), dp(7))
             addView(profileMark, LinearLayout.LayoutParams(dp(36), dp(36)).apply { rightMargin = dp(5) })
-            if (layoutMode != "buttons" && AppPrefs.bool(this@BrowserActivity, "toolbar_button_back", true)) {
-                addView(backButton, LinearLayout.LayoutParams(dp(36), dp(38)).apply { rightMargin = dp(4) })
+            if (layoutMode != "buttons" && (adaptiveLayoutSpec.desktopInputMode || AppPrefs.bool(this@BrowserActivity, "toolbar_button_back", true))) {
+                addView(barButton(backButton), LinearLayout.LayoutParams(dp(36), dp(36)).apply { rightMargin = dp(3) })
             }
-            addView(address, LinearLayout.LayoutParams(0, dp(42), 1f).apply { rightMargin = dp(5) })
-            if (layoutMode != "buttons" && AppPrefs.bool(this@BrowserActivity, "toolbar_button_tabs", true)) {
-                addView(tabsButton, LinearLayout.LayoutParams(dp(38), dp(38)).apply { rightMargin = dp(4) })
+            if (adaptiveLayoutSpec.desktopInputMode) {
+                addView(barButton(forward), LinearLayout.LayoutParams(dp(36), dp(36)).apply { rightMargin = dp(3) })
+                addView(barButton(home), LinearLayout.LayoutParams(dp(36), dp(36)).apply { rightMargin = dp(5) })
             }
-            if (!moreAtBottom) addView(moreButton, LinearLayout.LayoutParams(dp(38), dp(38)))
+            addView(address, LinearLayout.LayoutParams(0, dp(40), 1f).apply { rightMargin = dp(5) })
+            if (layoutMode != "buttons" && (adaptiveLayoutSpec.desktopInputMode || AppPrefs.bool(this@BrowserActivity, "toolbar_button_tabs", true))) {
+                addView(tabsButton, LinearLayout.LayoutParams(dp(36), dp(36)).apply { rightMargin = dp(3) })
+            }
+            if (adaptiveLayoutSpec.desktopInputMode) {
+                addView(barButton(newTab), LinearLayout.LayoutParams(dp(36), dp(36)).apply { rightMargin = dp(3) })
+            }
+            if (!moreAtBottom) addView(barButton(moreButton), LinearLayout.LayoutParams(dp(36), dp(36)))
         }
 
         val buttonBar = LinearLayout(this).apply {
@@ -437,7 +466,7 @@ open class BrowserActivity : Activity(), ProfileSessionOwner {
             "new_tab" to newTab
         ).filter { (key, _) -> AppPrefs.bool(this, "toolbar_button_$key", true) }
             .map { it.second }
-        val barItems: List<View> = when (layoutMode) {
+        val barItems: List<View> = if (adaptiveLayoutSpec.desktopInputMode) emptyList() else when (layoutMode) {
             // Button bar mode moves all selected navigation actions below the address field.
             "buttons" -> selectedToolbarButtons + if (moreAtBottom) listOf(moreButton) else emptyList()
             // Split mode keeps Back and Tabs in the top row; other selected actions live below.
@@ -454,6 +483,21 @@ open class BrowserActivity : Activity(), ProfileSessionOwner {
         }
 
         root.addView(topRow)
+        desktopTabsHost = if (adaptiveLayoutSpec.showHorizontalTabStrip) {
+            val host = LinearLayout(this).apply {
+                orientation = LinearLayout.HORIZONTAL
+                gravity = Gravity.CENTER_VERTICAL
+                setPadding(dp(7), dp(3), dp(7), dp(3))
+            }
+            val scroller = android.widget.HorizontalScrollView(this).apply {
+                isHorizontalScrollBarEnabled = false
+                overScrollMode = View.OVER_SCROLL_NEVER
+                clipToPadding = false
+                addView(host, android.view.ViewGroup.LayoutParams(-2, -1))
+            }
+            root.addView(scroller, LinearLayout.LayoutParams(-1, dp(46)))
+            host
+        } else null
 
         progress = ProgressBar(this, null, android.R.attr.progressBarStyleHorizontal).apply {
             max = 100; progress = 0; isIndeterminate = false; visibility = View.GONE
@@ -855,12 +899,7 @@ open class BrowserActivity : Activity(), ProfileSessionOwner {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
             setPadding(dp(13), dp(12), dp(11), dp(12))
-            background = UiKit.gradientShape(
-                intArrayOf(palette.surface, palette.elevated, palette.surface),
-                19f,
-                this@BrowserActivity,
-                palette.outline
-            )
+            background = UiKit.surfaceBackground(this@BrowserActivity, palette, 16f)
             elevation = dp(8).toFloat()
         }
         val mark = ImageView(this).apply {
@@ -905,7 +944,7 @@ open class BrowserActivity : Activity(), ProfileSessionOwner {
             textSize = 11.5f
             typeface = android.graphics.Typeface.create("sans-serif-medium", android.graphics.Typeface.BOLD)
             setTextColor(if (palette.isDark) Color.BLACK else Color.WHITE)
-            background = UiKit.accentGradient(this@BrowserActivity, palette, 12f)
+            background = UiKit.shape(palette.accent, 12f, null, context = this@BrowserActivity)
             setPadding(dp(11), dp(10), dp(11), dp(10))
             isClickable = true
             isFocusable = true
@@ -970,11 +1009,7 @@ open class BrowserActivity : Activity(), ProfileSessionOwner {
     }
 
     private fun activeTabRowBackground(): android.graphics.drawable.Drawable {
-        val intensity = Palette.tintStrength(this)
-        val strength = if (palette.isDark) 0.10f + intensity * 0.34f else 0.07f + intensity * 0.28f
-        val start = blendTabColor(palette.surface, palette.accent, strength)
-        val end = blendTabColor(palette.surface, palette.secondaryAccent, strength * 0.86f)
-        return UiKit.gradientShape(start, end, 15f, this, palette.accent)
+        return UiKit.selectedBackground(this, palette, 14f)
     }
 
     private fun displayTitle(tab: BrowserTab): String = tab.title.ifBlank {
@@ -991,6 +1026,126 @@ open class BrowserActivity : Activity(), ProfileSessionOwner {
     private fun updateTabCounter() {
         tabCountDrawable?.updateCount(tabs.size)
         if (::tabsButton.isInitialized) tabsButton.contentDescription = "${tabs.size} open tabs"
+        renderDesktopTabs()
+    }
+
+    /** Expanded Android windows with a keyboard/mouse get a compact horizontal tab bar. */
+    private fun renderDesktopTabs() {
+        val host = desktopTabsHost ?: return
+        val signature = tabs.joinToString("|") { tab ->
+            "${tab.sessionId}:${tab.title}:${tab.url}:${tab === activeTab}:${tab.favicon?.hashCode() ?: 0}"
+        }
+        if (signature == desktopTabsSignature && host.childCount != 0) return
+        desktopTabsSignature = signature
+        host.removeAllViews()
+        tabs.forEach { tab ->
+            val selected = tab === activeTab
+            val item = LinearLayout(this).apply {
+                orientation = LinearLayout.HORIZONTAL
+                gravity = Gravity.CENTER_VERTICAL
+                setPadding(dp(9), dp(4), dp(5), dp(4))
+                background = if (selected) UiKit.selectedBackground(this@BrowserActivity, palette, 11f)
+                    else UiKit.surfaceBackground(this@BrowserActivity, palette, 11f)
+                isClickable = true
+                isFocusable = true
+                contentDescription = "${displayTitle(tab)}${if (selected) ", selected tab" else ", tab"}"
+                setOnClickListener { selectTab(tab) }
+                setOnLongClickListener { showTabActions(tab, this, { selectTab(tab) }, { updateTabCounter() }); true }
+            }
+            val icon = ImageView(this).apply {
+                scaleType = ImageView.ScaleType.CENTER_CROP
+                if (tab.favicon != null && !tab.favicon!!.isRecycled) setImageBitmap(tab.favicon)
+                else setImageResource(R.drawable.ic_web)
+                imageTintList = if (tab.favicon == null) android.content.res.ColorStateList.valueOf(palette.muted) else null
+            }
+            item.addView(icon, LinearLayout.LayoutParams(dp(18), dp(18)).apply { rightMargin = dp(7) })
+            item.addView(UiKit.text(this, displayTitle(tab), 12f, if (selected) palette.accent else palette.text, selected).apply {
+                maxLines = 1
+                ellipsize = android.text.TextUtils.TruncateAt.END
+            }, LinearLayout.LayoutParams(0, -2, 1f))
+            val close = ImageView(this).apply {
+                setImageResource(R.drawable.ic_close)
+                imageTintList = android.content.res.ColorStateList.valueOf(palette.muted)
+                scaleType = ImageView.ScaleType.FIT_CENTER
+                setPadding(dp(4), dp(4), dp(4), dp(4))
+                contentDescription = "Close tab"
+                isClickable = true
+                isFocusable = true
+                setOnClickListener { closeTab(tab) }
+                setOnLongClickListener { showTabActions(tab, this, { selectTab(tab) }, { updateTabCounter() }); true }
+            }
+            item.addView(close, LinearLayout.LayoutParams(dp(32), dp(32)).apply { leftMargin = dp(3) })
+            host.addView(item, LinearLayout.LayoutParams(dp(180), dp(40)).apply { rightMargin = dp(5) })
+        }
+        val add = UiKit.iconButton(this, R.drawable.ic_add, palette, "New tab", 32, palette.field) { newTab() }
+        host.addView(add, LinearLayout.LayoutParams(dp(40), dp(40)).apply { leftMargin = dp(2) })
+    }
+
+    private fun focusAddressBar() {
+        if (!::address.isInitialized) return
+        address.requestFocus()
+        address.setSelection(address.text?.length ?: 0)
+        val manager = getSystemService(Context.INPUT_METHOD_SERVICE) as? InputMethodManager
+        manager?.showSoftInput(address, InputMethodManager.SHOW_IMPLICIT)
+    }
+
+    private fun cycleTab(forward: Boolean) {
+        if (tabs.size < 2) return
+        val current = tabs.indexOf(activeTab).coerceAtLeast(0)
+        val next = if (forward) (current + 1) % tabs.size else (current - 1 + tabs.size) % tabs.size
+        selectTab(tabs[next])
+    }
+
+    override fun dispatchKeyEvent(event: KeyEvent): Boolean {
+        if (event.action == KeyEvent.ACTION_DOWN) {
+            if (event.isCtrlPressed) {
+                when (event.keyCode) {
+                    KeyEvent.KEYCODE_L -> { focusAddressBar(); return true }
+                    KeyEvent.KEYCODE_T -> {
+                        if (event.isShiftPressed && !isPrivateSession) {
+                            BrowserTabLibrary.recentlyClosed(this, profileId).firstOrNull()?.let(::restoreClosedTab)
+                                ?: showRecentlyClosedTabs()
+                        } else newTab()
+                        return true
+                    }
+                    KeyEvent.KEYCODE_W -> { activeTab?.let(::closeTab); return true }
+                    KeyEvent.KEYCODE_TAB -> { cycleTab(!event.isShiftPressed); return true }
+                    in KeyEvent.KEYCODE_1..KeyEvent.KEYCODE_9 -> {
+                        val index = event.keyCode - KeyEvent.KEYCODE_1
+                        tabs.getOrNull(index)?.let(::selectTab)
+                        return true
+                    }
+                    KeyEvent.KEYCODE_R -> { activeTab?.let(::reloadOrStop); return true }
+                    KeyEvent.KEYCODE_F -> { findInPage(); return true }
+                    KeyEvent.KEYCODE_J -> {
+                        startActivity(Intent(this, DownloadsActivity::class.java))
+                        @Suppress("DEPRECATION")
+                        overridePendingTransition(0, 0)
+                        return true
+                    }
+                    KeyEvent.KEYCODE_H -> { if (!isPrivateSession) showSavedPages(true); return true }
+                    KeyEvent.KEYCODE_D -> {
+                        if (!isPrivateSession) activeTab?.takeIf { it.url.startsWith("http://") || it.url.startsWith("https://") }?.let { tab ->
+                            Profiles.addBookmark(this, profileId, tab.url, tab.title)
+                            Toast.makeText(this, "Bookmarked", Toast.LENGTH_SHORT).show()
+                        }
+                        return true
+                    }
+                    KeyEvent.KEYCODE_B -> { if (!isPrivateSession) showSavedPages(false); return true }
+                    KeyEvent.KEYCODE_0 -> { setTextZoom(100); return true }
+                }
+            }
+            if (event.isAltPressed) {
+                when (event.keyCode) {
+                    KeyEvent.KEYCODE_DPAD_LEFT -> { handleBackGesture(); return true }
+                    KeyEvent.KEYCODE_DPAD_RIGHT -> {
+                        activeTab?.let { tab -> if (tab.view.canGoForward()) tab.view.goForward() }
+                        return true
+                    }
+                }
+            }
+        }
+        return super.dispatchKeyEvent(event)
     }
 
     private fun persistSession() {
@@ -2073,7 +2228,7 @@ open class BrowserActivity : Activity(), ProfileSessionOwner {
         val card = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             setPadding(dp(18), dp(17), dp(18), dp(15))
-            background = UiKit.gradientShape(palette.surface, palette.elevated, 21f, this@BrowserActivity, palette.outline)
+            background = UiKit.surfaceBackground(this@BrowserActivity, palette, 16f)
         }
         card.addView(UiKit.text(this, "This page is not responding", 15f, palette.text, true))
         card.addView(UiKit.text(this, "Wait for the page, reload it, or close this tab.", 12f, palette.muted).apply {
@@ -2084,8 +2239,8 @@ open class BrowserActivity : Activity(), ProfileSessionOwner {
             UiKit.text(this, label, 12f, if (emphasized) Color.WHITE else palette.text, true).apply {
                 gravity = Gravity.CENTER
                 setPadding(dp(12), dp(10), dp(12), dp(10))
-                background = if (emphasized) UiKit.accentGradient(this@BrowserActivity, palette, 13f)
-                    else UiKit.shape(palette.field, 13f, palette.outline, context = this@BrowserActivity)
+                background = if (emphasized) UiKit.shape(palette.accent, 13f, null, context = this@BrowserActivity)
+                    else UiKit.shape(palette.field, 13f, null, context = this@BrowserActivity)
                 isClickable = true
                 isFocusable = true
                 setOnClickListener { perform() }
@@ -2200,7 +2355,7 @@ open class BrowserActivity : Activity(), ProfileSessionOwner {
                 gravity = Gravity.CENTER_VERTICAL
                 minimumHeight = dp(76)
                 setPadding(dp(12), dp(10), dp(8), dp(10))
-                background = UiKit.gradientShape(palette.surface, palette.elevated, 16f, this@BrowserActivity, palette.outline)
+                background = UiKit.surfaceBackground(this@BrowserActivity, palette, 14f)
                 val mark = ImageView(this@BrowserActivity).apply {
                     setImageResource(R.drawable.ic_cloud_download)
                     imageTintList = android.content.res.ColorStateList.valueOf(palette.accent)
@@ -2281,11 +2436,11 @@ open class BrowserActivity : Activity(), ProfileSessionOwner {
         (listOf("All tabs") + tabGroups).forEach { label ->
             val all = label == "All tabs"
             val selected = if (all) tabGroupFilter == null else tabGroupFilter == label
-            val chip = UiKit.text(this, label, 11.5f, if (selected) Color.WHITE else palette.text, true).apply {
+            val chip = UiKit.text(this, label, 11.5f, if (selected) palette.accent else palette.text, selected).apply {
                 gravity = Gravity.CENTER
                 setPadding(dp(12), dp(8), dp(12), dp(8))
-                background = if (selected) UiKit.accentGradient(this@BrowserActivity, palette, 18f)
-                    else UiKit.shape(palette.surface, 18f, palette.outline, context = this@BrowserActivity)
+                background = if (selected) UiKit.selectedBackground(this@BrowserActivity, palette, 16f)
+                    else UiKit.surfaceBackground(this@BrowserActivity, palette, 16f)
                 isClickable = true
                 isFocusable = true
                 setOnClickListener {
@@ -2924,11 +3079,11 @@ open class BrowserActivity : Activity(), ProfileSessionOwner {
             folderLabels.forEach { label ->
                 val all = label == "All"
                 val selected = if (all) bookmarkFolderFilter == null else bookmarkFolderFilter == label
-                val chip = UiKit.text(this, label, 11.5f, if (selected) Color.WHITE else palette.text, true).apply {
+                val chip = UiKit.text(this, label, 11.5f, if (selected) palette.accent else palette.text, selected).apply {
                     gravity = Gravity.CENTER
                     setPadding(dp(13), dp(9), dp(13), dp(9))
-                    background = if (selected) UiKit.accentGradient(this@BrowserActivity, palette, 18f)
-                        else UiKit.shape(palette.surface, 18f, palette.outline, context = this@BrowserActivity)
+                    background = if (selected) UiKit.selectedBackground(this@BrowserActivity, palette, 14f)
+                        else UiKit.surfaceBackground(this@BrowserActivity, palette, 14f)
                     isClickable = true
                     isFocusable = true
                     setOnClickListener {
@@ -2975,7 +3130,7 @@ open class BrowserActivity : Activity(), ProfileSessionOwner {
                 gravity = Gravity.CENTER_VERTICAL
                 minimumHeight = dp(78)
                 setPadding(dp(12), dp(10), dp(8), dp(10))
-                background = UiKit.gradientShape(palette.surface, palette.elevated, 16f, this@BrowserActivity, palette.outline)
+                background = UiKit.surfaceBackground(this@BrowserActivity, palette, 14f)
                 val mark = ImageView(this@BrowserActivity).apply {
                     scaleType = ImageView.ScaleType.FIT_CENTER
                     background = UiKit.faviconShape(this@BrowserActivity, 50)
@@ -3727,6 +3882,17 @@ open class BrowserActivity : Activity(), ProfileSessionOwner {
     @Suppress("DEPRECATION")
     @android.annotation.SuppressLint("GestureBackNavigation")
     override fun onBackPressed() = handleBackGesture()
+
+    override fun onConfigurationChanged(newConfig: Configuration) {
+        super.onConfigurationChanged(newConfig)
+        val next = currentAdaptiveLayoutSpec()
+        if (next != adaptiveLayoutSpec && ::webContainer.isInitialized) {
+            val selected = activeTab
+            buildBrowser()
+            selected?.let(::selectTab)
+            updateTabCounter()
+        }
+    }
 
     override fun onResume() {
         super.onResume()

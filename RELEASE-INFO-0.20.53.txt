@@ -1,0 +1,28 @@
+Mila Browse 0.20.53
+Application ID: com.milagrobrowser.app
+Version code: 83
+Minimum Android: 9 (API 28)
+Target SDK: 37
+APK filename: MilaBrowse-0.20.53.apk
+APK size: 747,278 bytes
+SHA-256: 61e8a87b34b3ed94cdd463809ae3545ab29d451df82febac57bc9888ce02d70c
+MD5: 460a83429a34cff5ca57d8d4fdab845e
+APK signing: APK Signature Scheme v3
+Signing certificate SHA-256: bab5614eb5a6f7cc6f6d39a4fad269f22f280d2f27927d8811c54dd62477f9b0
+GoFile: https://gofile.io/d/FrRAcnDM
+
+Build checks:
+- verifyBrowserCorePolicies: passed (renderer pool 5, popup 5, memory 6, search 6, profile routing 14, tab session 9, adaptive layout 12)
+- :app:lintRelease: passed
+- :app:assembleRelease: passed
+- APK alignment check: passed
+- APK v3 signature verification: passed
+- GoFile public listing opened in Chrome: passed
+- GoFile download byte-for-byte comparison: passed
+
+Not performed:
+- Physical Android installation or on-device UI testing
+- System WebView provider/version compatibility matrix
+- Multi-profile login/cookie-isolation runtime tests
+- Real website-freeze stress test
+- Native Windows/macOS/Linux desktop build; this source tree is Android-only

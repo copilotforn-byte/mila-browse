@@ -80,10 +80,12 @@
     root.style.setProperty('--accent-tertiary', state.accentTertiary || state.accentSecondary || accent);
     const strength = Math.max(0.0, Math.min(1.0, Number(state.accentStrength) || 0.56));
     const tint = (base, range) => (base + strength * range).toFixed(1) + '%';
-    root.style.setProperty('--tint-background', tint(4, 25));
-    root.style.setProperty('--tint-panel', tint(7, 36));
-    root.style.setProperty('--tint-card', tint(8, 42));
-    root.style.setProperty('--tint-border', tint(10, 50));
+    root.style.setProperty('--tint-background', tint(2, 8));
+    root.style.setProperty('--tint-panel', tint(3, 12));
+    root.style.setProperty('--tint-card', tint(4, 15));
+    root.style.setProperty('--tint-border', tint(5, 16));
+    const themeMeta = document.querySelector('meta[name="theme-color"]');
+    if (themeMeta) themeMeta.content = getComputedStyle(root).getPropertyValue('--bg').trim() || '#1c2026';
 
     document.body.classList.toggle('light', state.theme === 'light');
     document.body.classList.toggle('private', !!state.private);

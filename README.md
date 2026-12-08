@@ -1,4 +1,4 @@
-# Mila Browse 0.20.52
+# Mila Browse 0.20.53
 
 Mila Browse is a native Android browser built on the device's Android System WebView. The engine is supplied by Android / the installed WebView provider; Mila Browse does not bundle a second Chromium engine.
 
@@ -45,12 +45,12 @@ Some identity providers reject OAuth requests inside embedded WebViews. In parti
 ```
 
 - Application ID: `com.milagrobrowser.app`
-- Version: `0.20.52` (versionCode 82)
+- Version: `0.20.53` (versionCode 83)
 - Minimum Android: 9 (API 28)
 
 ## Verification
 
-For 0.20.52, `:app:assembleRelease` completed successfully and `:app:lintRelease` reports `No issues found.` The APK is ZIP-aligned and verifies with APK Signature Scheme v3. The public GoFile listing was opened in Chrome, the APK was downloaded, and it was compared byte-for-byte with the signed local file. A physical Android install, profile switching, separate-account cookie isolation, saved-history restoration, permission prompts, per-site data deletion and Google sign-in have not been verified on a handset in this build environment. The project currently has no unit or instrumentation test source files. Kotlin compiler deprecation and unused-result warnings remain distinct from the clean Android lint report.
+For 0.20.53, `:app:assembleRelease` and `:app:lintRelease` completed successfully; Android lint reports no issues. `verifyBrowserCorePolicies` passed deterministic JVM checks for renderer budgeting, popup policy, memory policy, search routing, profile backend routing, tab-session invariants and adaptive Android window classes. The signed APK is ZIP-aligned and verifies with APK Signature Scheme v3. The public GoFile listing at `https://gofile.io/d/FrRAcnDM` was opened in Chrome, the APK was downloaded, and the final download was compared byte-for-byte with the signed local file (SHA-256 `61e8a87b34b3ed94cdd463809ae3545ab29d451df82febac57bc9888ce02d70c`). No physical Android install, System WebView provider matrix, profile cookie-isolation, Google sign-in or page-freeze stress test was run in this build environment. There are JVM policy checks but no Android instrumentation/UI test suite. Kotlin compiler deprecation and unused-result warnings remain distinct from the clean Android lint report.
 
 
 ## Icon assets
@@ -104,6 +104,17 @@ For 0.20.52, `:app:assembleRelease` completed successfully and `:app:lintRelease
 
 ## Known incomplete browser systems
 
-Mila Browse is still not a complete Chrome-equivalent browser. The following remain incomplete: a first-party encrypted password vault (the app currently delegates to Android autofill), full website notification/push controls, complete per-site popup and notification preferences, integrated page translation, broader accessibility options, a complete profile backup including WebView cookies/site storage/downloads/custom assets, and an end-to-end automated regression suite. The exact Chrome-quality visual refinement and branding review also remain unfinished; this release does not claim that a source-level change alone proves the UI is polished on every device.
+Mila Browse is still not a complete Chrome-equivalent browser. The following remain incomplete: a first-party encrypted password vault (the app currently delegates to Android autofill), full website notification/push controls, complete per-site popup and notification preferences, integrated page translation, broader accessibility options, a complete profile backup including WebView cookies/site storage/downloads/custom assets, and an end-to-end automated regression suite. The shared visual foundation has been rebuilt in 0.20.53, but it still needs screenshot and interaction review on real phones, tablets and expanded Android windows before visual polish can be certified.
 
 The reported website freezes still require repeatable device-side testing against the installed Android System WebView provider. The renderer-hang prompt and adaptive warm-tab pool improve recovery and reduce avoidable memory pressure, but they are not proof that every unresponsive site or WebView provider issue is resolved.
+
+
+## Visual foundation and adaptive Android layout (0.20.53)
+
+- Shared palette now uses muted neutral light/dark surfaces with accent-tinted surfaces. Soft, Medium and Strong have distinct controlled tint strengths; the optional AMOLED mode remains explicit.
+- Settings sections and rows use consistent compact dimensions, solid surfaces, short labels and quieter dividers. Profile, downloads, site-permission and site-data screens use the same surface and centered-content helpers.
+- The start page has a separate lightweight CSS skin that consumes the same profile accent colors, theme and tint strength. It uses muted surfaces and reduced gradients rather than a competing visual system.
+- Android windows at 840dp and wider show a horizontal tab strip. Hardware keyboard/mouse on expanded Android windows enables a desktop-style navigation bar and Ctrl/Alt browser shortcuts. The UI recomputes when the Android window size or input-device configuration changes.
+- This repository has only an Android application module. The expanded-window UI is not a native Windows/macOS/Linux desktop browser; a separate desktop app and browser engine are not included.
+
+The 0.20.53 source still delegates page rendering to the installed Android System WebView. It does not ship Chromium, a first-party password vault, web push/notification permission UI, or an integrated translation engine. Android Autofill remains the password integration and page translation remains a web hand-off. The updated UI has not been visually certified on a physical phone, tablet or ChromeOS device in this build environment.

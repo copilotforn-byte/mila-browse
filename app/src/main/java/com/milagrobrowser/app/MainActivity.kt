@@ -131,14 +131,17 @@ class MainActivity : Activity() {
         val root = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             background = dashboardBackground()
-            setPadding(dp(18), dp(12), dp(18), dp(12))
+            val inset = UiKit.contentInset(this@MainActivity, 1120, 18)
+            setPadding(inset, dp(12), inset, dp(12))
             setOnApplyWindowInsetsListener { view, insets ->
                 if (Build.VERSION.SDK_INT >= 30) {
                     val bars = insets.getInsets(WindowInsets.Type.systemBars() or WindowInsets.Type.displayCutout())
-                    view.setPadding(dp(18), bars.top + dp(12), dp(18), bars.bottom + dp(12))
+                    val inset = UiKit.contentInset(this@MainActivity, 1120, 18)
+                    view.setPadding(inset, bars.top + dp(12), inset, bars.bottom + dp(12))
                 } else {
                     @Suppress("DEPRECATION")
-                    view.setPadding(dp(18), insets.systemWindowInsetTop + dp(12), dp(18), insets.systemWindowInsetBottom + dp(12))
+                    val inset = UiKit.contentInset(this@MainActivity, 1120, 18)
+                    view.setPadding(inset, insets.systemWindowInsetTop + dp(12), inset, insets.systemWindowInsetBottom + dp(12))
                 }
                 insets
             }
@@ -232,7 +235,17 @@ class MainActivity : Activity() {
         })
 
         grid = GridView(this).apply {
-            numColumns = when (AppPrefs.string(this@MainActivity, "profile_view_style", "grid")) { "apps" -> 4; "list" -> 1; else -> 3 }
+            val layoutSpec = BrowserLayoutPolicy.resolve(
+                resources.configuration.screenWidthDp,
+                resources.configuration.screenHeightDp,
+                resources.configuration.keyboard != android.content.res.Configuration.KEYBOARD_NOKEYS,
+                false
+            )
+            numColumns = when (AppPrefs.string(this@MainActivity, "profile_view_style", "grid")) {
+                "apps" -> (layoutSpec.profileGridColumns + 1).coerceAtMost(8)
+                "list" -> 1
+                else -> layoutSpec.profileGridColumns
+            }
             horizontalSpacing = dp(8)
             verticalSpacing = dp(8)
             stretchMode = GridView.STRETCH_COLUMN_WIDTH
@@ -289,7 +302,8 @@ class MainActivity : Activity() {
         val frame = ProfileTileFrame(this).apply {
             tag = "profile_tile:$style"
             minimumHeight = dp(if (listStyle) 64 else 90)
-            setBackgroundColor(Color.TRANSPARENT)
+            val itemPalette = Palette.from(this@MainActivity, profile.colorIndex)
+            background = UiKit.shape(itemPalette.surface, 16f, itemPalette.outline, context = this@MainActivity)
             isClickable = true
             isFocusable = true
             isLongClickable = true
@@ -333,6 +347,8 @@ class MainActivity : Activity() {
         val style = AppPrefs.string(this, "profile_view_style", "grid")
         val listStyle = style == "list"
         val iconSize = if (listStyle) 42 else if (style == "apps") 48 else 56
+        val itemPalette = Palette.from(this, profile.colorIndex)
+        tile.background = UiKit.shape(itemPalette.surface, 16f, itemPalette.outline, context = this)
         val row = tile.findViewWithTag<LinearLayout>("profile_content")
         row?.orientation = if (listStyle) LinearLayout.HORIZONTAL else LinearLayout.VERTICAL
         row?.gravity = if (listStyle) Gravity.CENTER_VERTICAL else Gravity.CENTER
@@ -459,7 +475,7 @@ class MainActivity : Activity() {
         val symbol = ImageView(this).apply {
             setImageResource(R.drawable.ic_add)
             imageTintList = android.content.res.ColorStateList.valueOf(Color.WHITE)
-            background = UiKit.accentGradient(this@MainActivity, palette, 14f)
+            background = UiKit.shape(palette.accent, 14f, null, context = this@MainActivity)
             setPadding(dp(9), dp(9), dp(9), dp(9))
         }
         heading.addView(symbol, LinearLayout.LayoutParams(dp(38), dp(38)).apply { rightMargin = dp(11) })

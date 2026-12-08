@@ -175,14 +175,17 @@ class SettingsActivity : Activity() {
                 clearAnimation()
                 orientation = LinearLayout.VERTICAL
                 setBackgroundColor(palette.background)
-                setPadding(dp(16), dp(8), dp(16), dp(8))
+                val inset = UiKit.contentInset(this@SettingsActivity, 780)
+                setPadding(inset, dp(8), inset, dp(8))
                 setOnApplyWindowInsetsListener { view, insets ->
                     if (Build.VERSION.SDK_INT >= 30) {
                         val bars = insets.getInsets(WindowInsets.Type.systemBars() or WindowInsets.Type.displayCutout())
-                        view.setPadding(dp(16), bars.top + dp(8), dp(16), bars.bottom + dp(8))
+                        val inset = UiKit.contentInset(this@SettingsActivity, 780)
+                        view.setPadding(inset, bars.top + dp(8), inset, bars.bottom + dp(8))
                     } else {
                         @Suppress("DEPRECATION")
-                        view.setPadding(dp(16), insets.systemWindowInsetTop + dp(8), dp(16), insets.systemWindowInsetBottom + dp(8))
+                        val inset = UiKit.contentInset(this@SettingsActivity, 780)
+                        view.setPadding(inset, insets.systemWindowInsetTop + dp(8), inset, insets.systemWindowInsetBottom + dp(8))
                     }
                     insets
                 }
@@ -277,12 +280,12 @@ class SettingsActivity : Activity() {
         }
         categoryViews.forEach { (category, chip) ->
             val selected = category == selectedCategory
-            chip.background = if (selected) UiKit.accentGradient(this, palette, 22f)
-                else UiKit.gradientShape(palette.surface, palette.elevated, 22f, this, palette.outline)
+            chip.background = if (selected) UiKit.selectedBackground(this, palette, 16f)
+                else UiKit.surfaceBackground(this, palette, 16f)
             chip.findViewWithTag<ImageView>("category_icon")?.imageTintList = android.content.res.ColorStateList.valueOf(
-                if (selected) Color.WHITE else palette.muted
+                if (selected) palette.accent else palette.muted
             )
-            chip.findViewWithTag<TextView>("category_label")?.setTextColor(if (selected) Color.WHITE else palette.text)
+            chip.findViewWithTag<TextView>("category_label")?.setTextColor(if (selected) palette.accent else palette.text)
             chip.contentDescription = "$category${if (selected) ", selected" else ""}"
         }
         categoryScroller.post {
@@ -706,36 +709,35 @@ class SettingsActivity : Activity() {
     }
 
     private fun section(parent: LinearLayout, title: String) {
-        parent.addView(UiKit.text(this, title.uppercase(), 11f, palette.muted, true).apply {
-            letterSpacing = 0.08f
-            setPadding(dp(3), dp(18), dp(3), dp(8))
+        parent.addView(UiKit.text(this, title, 13f, palette.muted, true).apply {
+            setPadding(dp(2), dp(14), dp(2), dp(6))
         })
     }
 
     private fun card(parent: LinearLayout, build: LinearLayout.() -> Unit) {
         val panel = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
-            background = UiKit.gradientShape(palette.surface, palette.elevated, 19f, this@SettingsActivity, palette.outline)
-            setPadding(dp(14), dp(2), dp(14), dp(2))
+            background = UiKit.surfaceBackground(this@SettingsActivity, palette, 15f)
+            setPadding(dp(12), dp(1), dp(12), dp(1))
             build()
         }
-        parent.addView(panel, LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = dp(5) })
+        parent.addView(panel, LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = dp(8) })
     }
 
     private fun LinearLayout.row(title: String, value: String, subtitle: String, action: () -> Unit) {
         addView(LinearLayout(this@SettingsActivity).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
-            minimumHeight = dp(66)
+            minimumHeight = dp(54)
             setPadding(dp(2), dp(10), dp(2), dp(10))
-            addView(UiKit.text(this@SettingsActivity, title, 14f, palette.text, true), LinearLayout.LayoutParams(0, -2, 1f))
-            addView(UiKit.text(this@SettingsActivity, value, 12f, palette.accent, true).apply { maxWidth = dp(132); maxLines = 1; ellipsize = android.text.TextUtils.TruncateAt.END })
+            addView(UiKit.text(this@SettingsActivity, title, 14f, palette.text, false), LinearLayout.LayoutParams(0, -2, 1f))
+            addView(UiKit.text(this@SettingsActivity, value, 12f, palette.muted, false).apply { maxWidth = dp(132); maxLines = 1; ellipsize = android.text.TextUtils.TruncateAt.END })
             addView(ImageView(this@SettingsActivity).apply {
                 setImageResource(R.drawable.ic_chevron_right)
                 imageTintList = android.content.res.ColorStateList.valueOf(palette.muted)
                 scaleType = ImageView.ScaleType.FIT_CENTER
                 setPadding(dp(5), dp(5), 0, dp(5))
-            }, LinearLayout.LayoutParams(dp(24), dp(24)))
+            }, LinearLayout.LayoutParams(dp(20), dp(20)))
             UiKit.quiet(this)
             setOnClickListener {
                 selectionAnchor = this
@@ -748,10 +750,10 @@ class SettingsActivity : Activity() {
         val item = LinearLayout(this@SettingsActivity).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
-            minimumHeight = dp(66)
+            minimumHeight = dp(54)
             setPadding(dp(2), dp(10), dp(2), dp(10))
-            addView(UiKit.text(this@SettingsActivity, title, 14f, palette.text, true), LinearLayout.LayoutParams(0, -2, 1f))
-            addView(UiKit.text(this@SettingsActivity, value, 12f, palette.accent, true).apply {
+            addView(UiKit.text(this@SettingsActivity, title, 14f, palette.text, false), LinearLayout.LayoutParams(0, -2, 1f))
+            addView(UiKit.text(this@SettingsActivity, value, 12f, palette.muted, false).apply {
                 maxWidth = dp(132); maxLines = 1; ellipsize = android.text.TextUtils.TruncateAt.END
             })
             addView(ImageView(this@SettingsActivity).apply {
@@ -759,7 +761,7 @@ class SettingsActivity : Activity() {
                 imageTintList = android.content.res.ColorStateList.valueOf(palette.muted)
                 scaleType = ImageView.ScaleType.FIT_CENTER
                 setPadding(dp(5), dp(5), 0, dp(5))
-            }, LinearLayout.LayoutParams(dp(24), dp(24)))
+            }, LinearLayout.LayoutParams(dp(20), dp(20)))
             UiKit.quiet(this)
             setOnClickListener { action(this) }
         }
@@ -770,15 +772,16 @@ class SettingsActivity : Activity() {
         addView(LinearLayout(this@SettingsActivity).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
-            minimumHeight = dp(60)
+            minimumHeight = dp(52)
             setPadding(dp(2), dp(7), 0, dp(7))
-            addView(UiKit.text(this@SettingsActivity, title, 14f, palette.text, true), LinearLayout.LayoutParams(0, -2, 1f))
+            addView(UiKit.text(this@SettingsActivity, title, 14f, palette.text, false), LinearLayout.LayoutParams(0, -2, 1f))
             addView(UiKit.togglePill(this@SettingsActivity, palette, checked) { value -> onChange(value) })
         })
     }
 
     private fun divider(parent: LinearLayout) {
-        parent.addView(View(this).apply { setBackgroundColor(palette.outline) }, LinearLayout.LayoutParams(-1, dp(1)))
+        parent.addView(View(this).apply { setBackgroundColor(UiKit.dividerColor(palette)) },
+            LinearLayout.LayoutParams(-1, dp(1)).apply { leftMargin = dp(2); rightMargin = dp(2) })
     }
 
     private fun button(value: String, size: Float, action: () -> Unit) = TextView(this).apply {
@@ -835,7 +838,7 @@ class SettingsActivity : Activity() {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
             setPadding(dp(8), dp(2), dp(2), dp(9))
-            addView(UiKit.text(this@SettingsActivity, title, 14f, palette.text, true),
+            addView(UiKit.text(this@SettingsActivity, title, 14f, palette.text, false),
                 LinearLayout.LayoutParams(0, -2, 1f))
             addView(UiKit.iconButton(this@SettingsActivity, R.drawable.ic_close, palette, "Close", 34) { close() })
         }, LinearLayout.LayoutParams(-1, dp(42)))
@@ -1264,10 +1267,10 @@ class SettingsActivity : Activity() {
                 checked[index] = !checked[index]
                 check.setImageResource(if (checked[index]) R.drawable.ic_check_circle else R.drawable.ic_radio_button_unchecked)
                 check.imageTintList = android.content.res.ColorStateList.valueOf(if (checked[index]) palette.accent else palette.muted)
-                row.background = if (checked[index]) UiKit.accentGradient(this, palette, 13f, soft = true)
+                row.background = if (checked[index]) UiKit.selectedBackground(this, palette, 13f)
                     else UiKit.shape(Color.TRANSPARENT, 13f, null, context = this@SettingsActivity)
             }
-            row.background = if (checked[index]) UiKit.accentGradient(this, palette, 13f, soft = true)
+            row.background = if (checked[index]) UiKit.selectedBackground(this, palette, 13f)
                 else UiKit.shape(Color.TRANSPARENT, 13f, null, context = this@SettingsActivity)
             rows.addView(row, LinearLayout.LayoutParams(-1, dp(44)))
             rowViews += row
@@ -1290,8 +1293,8 @@ class SettingsActivity : Activity() {
         ).apply {
             gravity = Gravity.CENTER
             minHeight = dp(40)
-            background = if (emphasized) UiKit.accentGradient(this@SettingsActivity, palette, 13f)
-                else UiKit.shape(palette.accentSoft, 13f, null, context = this@SettingsActivity)
+            background = if (emphasized) UiKit.shape(palette.accent, 13f, null, context = this@SettingsActivity)
+                else UiKit.selectedBackground(this@SettingsActivity, palette, 13f)
             setPadding(dp(10), dp(6), dp(10), dp(6))
             UiKit.quiet(this)
             setOnClickListener { action() }
@@ -1301,7 +1304,7 @@ class SettingsActivity : Activity() {
             labels.indices.forEach { index ->
                 checkViews[index].setImageResource(R.drawable.ic_check_circle)
                 checkViews[index].imageTintList = android.content.res.ColorStateList.valueOf(palette.accent)
-                rowViews[index].background = UiKit.accentGradient(this, palette, 13f, soft = true)
+                rowViews[index].background = UiKit.selectedBackground(this, palette, 13f)
             }
         }
         val clear = actionButton("None", false) {

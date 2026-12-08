@@ -120,5 +120,25 @@ fun main() {
         check(session.activeTab == null)
         check(session.tabs == listOf(second))
     }
-    println("Browser core checks passed: renderer-pool 5, pop-up policy 5, memory policy 6, search catalog 6, profile routing 14, tab-session 9")
+    run {
+        val phone = BrowserLayoutPolicy.resolve(393, 852, false, false)
+        check(phone.windowClass == BrowserWindowClass.COMPACT)
+        check(!phone.showHorizontalTabStrip && !phone.desktopInputMode)
+        check(phone.profileGridColumns == 3)
+        val tablet = BrowserLayoutPolicy.resolve(720, 1000, false, false)
+        check(tablet.windowClass == BrowserWindowClass.MEDIUM)
+        check(!tablet.showHorizontalTabStrip && tablet.profileGridColumns == 4)
+        val wideTouch = BrowserLayoutPolicy.resolve(1024, 768, false, false)
+        check(wideTouch.windowClass == BrowserWindowClass.EXPANDED)
+        check(wideTouch.showHorizontalTabStrip && !wideTouch.desktopInputMode)
+        val desktopAndroid = BrowserLayoutPolicy.resolve(1366, 900, true, true)
+        check(desktopAndroid.desktopInputMode)
+        check(desktopAndroid.profileGridColumns == 7)
+        check(desktopAndroid.maximumContentWidthDp == 1120)
+        val externalDisplay = BrowserLayoutPolicy.resolve(1920, 1080, false, true)
+        check(externalDisplay.showHorizontalTabStrip && externalDisplay.desktopInputMode)
+        val shortPhone = BrowserLayoutPolicy.resolve(412, 690, false, false)
+        check(shortPhone.compactControls)
+    }
+    println("Browser core checks passed: renderer-pool 5, pop-up policy 5, memory policy 6, search catalog 6, profile routing 14, tab-session 9, adaptive layout 12")
 }

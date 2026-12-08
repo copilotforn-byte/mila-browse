@@ -360,8 +360,8 @@ class UserScriptsActivity : Activity() {
     private fun actionButton(label: String, primary: Boolean, action: () -> Unit) = TextView(this).apply {
         text = label; gravity = Gravity.CENTER; textSize = 13f; setTypeface(typeface, Typeface.BOLD)
         setTextColor(if (primary) Color.WHITE else palette.text)
-        background = if (primary) UiKit.accentGradient(this@UserScriptsActivity, palette, 14f)
-            else UiKit.shape(palette.surface, 14f, palette.outline, context = this@UserScriptsActivity)
+        background = if (primary) UiKit.shape(palette.accent, 14f, null, context = this@UserScriptsActivity)
+            else UiKit.surfaceBackground(this@UserScriptsActivity, palette, 14f)
         UiKit.quiet(this); setOnClickListener { action() }
     }
 

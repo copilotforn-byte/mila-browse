@@ -85,8 +85,8 @@ open class SiteDataActivity : Activity() {
     private fun buildScreen() {
         val root = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
-            setPadding(UiKit.dp(this@SiteDataActivity, 16), UiKit.dp(this@SiteDataActivity, 8),
-                UiKit.dp(this@SiteDataActivity, 16), UiKit.dp(this@SiteDataActivity, 8))
+            val inset = UiKit.contentInset(this@SiteDataActivity, 820)
+            setPadding(inset, UiKit.dp(this@SiteDataActivity, 8), inset, UiKit.dp(this@SiteDataActivity, 8))
             setBackgroundColor(palette.background)
         }
         val header = LinearLayout(this).apply { gravity = Gravity.CENTER_VERTICAL }
@@ -187,7 +187,7 @@ open class SiteDataActivity : Activity() {
                 gravity = Gravity.CENTER_VERTICAL
                 setPadding(UiKit.dp(this@SiteDataActivity, 13), UiKit.dp(this@SiteDataActivity, 11),
                     UiKit.dp(this@SiteDataActivity, 8), UiKit.dp(this@SiteDataActivity, 11))
-                background = UiKit.gradientShape(palette.surface, palette.elevated, 17f, this@SiteDataActivity, palette.outline)
+                background = UiKit.surfaceBackground(this@SiteDataActivity, palette, 15f)
             }
             val labels = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
             labels.addView(UiKit.text(this, host.ifBlank { entry.origin }, 13.5f, palette.text, true).apply {
