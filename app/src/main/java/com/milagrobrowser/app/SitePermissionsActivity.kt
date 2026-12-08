@@ -37,14 +37,11 @@ class SitePermissionsActivity : Activity() {
             setPadding(inset, UiKit.dp(this@SitePermissionsActivity, 8), inset, UiKit.dp(this@SitePermissionsActivity, 8))
             setBackgroundColor(palette.background)
         }
-        val header = LinearLayout(this).apply { gravity = Gravity.CENTER_VERTICAL }
-        header.addView(UiKit.iconButton(this, R.drawable.ic_back, palette, "Back", 40) { finish() })
-        header.addView(UiKit.text(this, "Site permissions", 20f, palette.text, true),
-            LinearLayout.LayoutParams(0, -2, 1f).apply { leftMargin = UiKit.dp(this@SitePermissionsActivity, 8) })
-        header.addView(UiKit.iconButton(this, R.drawable.ic_delete_sweep, palette, "Reset saved site decisions", 40) {
-            confirmReset()
-        })
-        root.addView(header)
+        root.addView(MilaComponents.screenHeader(
+            this, palette, "Site permissions", onBack = { finish() },
+            actions = listOf(MilaComponents.HeaderAction(R.drawable.ic_delete_sweep,
+                "Reset saved site decisions", ::confirmReset))
+        ))
         val scroll = ScrollView(this).apply {
             overScrollMode = View.OVER_SCROLL_NEVER
             isFillViewport = true
@@ -67,14 +64,10 @@ class SitePermissionsActivity : Activity() {
             SitePermissionStore.entries(this, profile.id).map { profile to it }
         }.groupBy { it.second.origin }
         if (grouped.isEmpty()) {
-            content.addView(UiKit.text(this, "No saved site permissions", 16f, palette.text, true).apply {
-                gravity = Gravity.CENTER
-                setPadding(0, UiKit.dp(this@SitePermissionsActivity, 50), 0, UiKit.dp(this@SitePermissionsActivity, 10))
-            })
-            content.addView(UiKit.text(this, "Sites appear here when a permission or pop-up is allowed or blocked.", 13f, palette.muted).apply {
-                gravity = Gravity.CENTER
-                setPadding(UiKit.dp(this@SitePermissionsActivity, 24), 0, UiKit.dp(this@SitePermissionsActivity, 24), 0)
-            })
+            content.addView(MilaComponents.emptyState(
+                this, palette, R.drawable.ic_shield, "No saved permissions",
+                "Site decisions will appear here."
+            ))
             return
         }
 
@@ -83,9 +76,7 @@ class SitePermissionsActivity : Activity() {
                 setPadding(UiKit.dp(this@SitePermissionsActivity, 4), UiKit.dp(this@SitePermissionsActivity, 15),
                     UiKit.dp(this@SitePermissionsActivity, 4), UiKit.dp(this@SitePermissionsActivity, 7))
             })
-            val card = LinearLayout(this).apply {
-                orientation = LinearLayout.VERTICAL
-                background = UiKit.surfaceBackground(this@SitePermissionsActivity, palette, 15f)
+            val card = MilaComponents.card(this, palette, radiusDp = 16f, horizontalPaddingDp = 12) {
                 setPadding(UiKit.dp(this@SitePermissionsActivity, 12), UiKit.dp(this@SitePermissionsActivity, 5),
                     UiKit.dp(this@SitePermissionsActivity, 8), UiKit.dp(this@SitePermissionsActivity, 5))
             }
@@ -104,7 +95,7 @@ class SitePermissionsActivity : Activity() {
                 labels.addView(UiKit.text(this@SitePermissionsActivity,
                     capabilityLabel(entry.capability), 14f, palette.text, true))
                 labels.addView(UiKit.text(this@SitePermissionsActivity,
-                    if (entry.allowed) "Allowed" else "Blocked", 10.5f,
+                    if (entry.allowed) "Allowed" else "Blocked", 11f,
                     if (entry.allowed) palette.accent else palette.danger).apply {
                     setPadding(0, UiKit.dp(this@SitePermissionsActivity, 3), 0, 0)
                 })

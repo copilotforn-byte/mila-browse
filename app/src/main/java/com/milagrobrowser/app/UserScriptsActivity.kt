@@ -7,8 +7,6 @@ import android.content.Intent
 import android.net.Uri
 import android.provider.OpenableColumns
 import java.io.ByteArrayOutputStream
-import android.graphics.Typeface
-import android.graphics.Color
 import android.os.Build
 import android.os.Bundle
 import android.view.Gravity
@@ -20,7 +18,6 @@ import android.widget.Spinner
 import android.widget.ImageView
 import android.widget.LinearLayout
 import android.widget.ScrollView
-import android.widget.TextView
 import android.widget.Toast
 
 /** Profile-scoped userscript manager. */
@@ -80,27 +77,27 @@ class UserScriptsActivity : Activity() {
                 insets
             }
         }
-        val header = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL }
-        header.addView(UiKit.iconButton(this, R.drawable.ic_back, palette, "Back", 42, palette.surface) { finish() })
-        val title = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; gravity = Gravity.CENTER_VERTICAL; setPadding(dp(9), 0, 0, 0) }
-        title.addView(UiKit.text(this, "Scripts", 19f, palette.text, true))
-        title.addView(UiKit.text(this, profileName(), 11f, palette.muted).apply { setPadding(0, dp(3), 0, 0) })
-        header.addView(title, LinearLayout.LayoutParams(0, -2, 1f))
-        header.addView(UiKit.iconButton(this, R.drawable.ic_add, palette, "New script", 42, palette.accentSoft) { showEditor(null) })
-        root.addView(header)
+        val scripts = UserScriptStore.all(this, profileId)
+        val enabledCount = scripts.count { it.enabled }
+        root.addView(MilaComponents.screenHeader(
+            this, palette, "Scripts", profileName(), onBack = { finish() },
+            actions = listOf(MilaComponents.HeaderAction(R.drawable.ic_add, "New script") { showEditor(null) })
+        ))
 
         val scroll = ScrollView(this).apply { overScrollMode = View.OVER_SCROLL_NEVER; isFillViewport = true }
         val content = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(0, dp(14), 0, dp(18)) }
-        content.addView(sectionTitle("Your scripts"))
-        val allScripts = UserScriptStore.all(this, profileId)
-        content.addView(UiKit.text(this, "${allScripts.count { it.enabled }} on · ${allScripts.size} total", 11f, palette.muted).apply { setPadding(dp(2), 0, dp(2), dp(12)) })
+        content.addView(MilaComponents.sectionTitle(this, palette, "Your scripts"))
+        content.addView(UiKit.text(this, "$enabledCount enabled · ${scripts.size} total", 11f, palette.muted).apply {
+            setPadding(dp(2), 0, dp(2), dp(12))
+        })
         list = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
         content.addView(list)
 
-        val tools = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL; setPadding(0, dp(12), 0, 0) }
-        tools.addView(actionButton("Import JS / TXT", true) { importScript() }, LinearLayout.LayoutParams(0, dp(46), 1f).apply { rightMargin = dp(6) })
-        tools.addView(actionButton("New script", false) { showEditor(null) }, LinearLayout.LayoutParams(0, dp(46), 1f).apply { leftMargin = dp(6) })
-        content.addView(tools)
+        content.addView(MilaComponents.actionButton(
+            this, palette, "Import JS / TXT", primary = true, icon = R.drawable.ic_download
+        ) { importScript() }, LinearLayout.LayoutParams(-1, UiKit.touchTargetDp(this, 44)).apply {
+            topMargin = dp(12)
+        })
 
         scroll.addView(content)
         root.addView(scroll, LinearLayout.LayoutParams(-1, 0, 1f))
@@ -114,15 +111,9 @@ class UserScriptsActivity : Activity() {
         list.removeAllViews()
         val scripts = UserScriptStore.all(this, profileId)
         if (scripts.isEmpty()) {
-            val empty = LinearLayout(this).apply {
-                orientation = LinearLayout.VERTICAL
-                gravity = Gravity.CENTER
-                setPadding(dp(18), dp(28), dp(18), dp(28))
-                background = UiKit.shape(palette.surface, 18f, palette.outline, context = this@UserScriptsActivity)
-                addView(UiKit.text(this@UserScriptsActivity, "No scripts yet", 16f, palette.text, true))
-                addView(UiKit.text(this@UserScriptsActivity, "Import a JS or TXT file, or create a script.", 12f, palette.muted).apply { setPadding(0, dp(6), 0, 0) })
-            }
-            list.addView(empty)
+            list.addView(MilaComponents.emptyState(
+                this, palette, R.drawable.ic_code, "No scripts yet", "Import a script to get started."
+            ))
             UiKit.quietTree(list)
             return
         }
@@ -130,8 +121,9 @@ class UserScriptsActivity : Activity() {
             val row = LinearLayout(this).apply {
                 orientation = LinearLayout.HORIZONTAL
                 gravity = Gravity.CENTER_VERTICAL
-                setPadding(dp(14), dp(12), dp(12), dp(12))
-                background = UiKit.shape(palette.surface, 16f, null, context = this@UserScriptsActivity)
+                minimumHeight = UiKit.dp(this@UserScriptsActivity, 60)
+                setPadding(dp(14), dp(10), dp(12), dp(10))
+                background = UiKit.rippleBackground(this@UserScriptsActivity, palette, palette.surface, 16f, palette.outline)
             }
             val text = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
             text.addView(UiKit.text(this, script.name, 14f, palette.text, true).apply { maxLines = 1; ellipsize = android.text.TextUtils.TruncateAt.END })
@@ -159,14 +151,13 @@ class UserScriptsActivity : Activity() {
             runAt = "document-end"
         )
         val panel = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(dp(18), dp(8), dp(18), dp(4)) }
-        fun field(hintText: String, value: String, multiline: Boolean = false): EditText = EditText(this).apply {
-            hint = hintText; setText(value); setTextColor(palette.text); setHintTextColor(palette.muted)
-            textSize = 13f; setPadding(dp(12), dp(10), dp(12), dp(10))
-            background = UiKit.inputBackground(this@UserScriptsActivity, palette, 13f)
-            backgroundTintList = android.content.res.ColorStateList.valueOf(Color.TRANSPARENT)
-            if (multiline) { minLines = 3; maxLines = 5; gravity = Gravity.TOP; inputType = android.text.InputType.TYPE_CLASS_TEXT or android.text.InputType.TYPE_TEXT_FLAG_MULTI_LINE or android.text.InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS }
-            else setSingleLine(true)
-        }
+        fun field(hintText: String, value: String, multiline: Boolean = false): EditText =
+            MilaComponents.editorField(
+                this, palette, hintText, value,
+                multiline = multiline,
+                minLines = if (multiline) 3 else 1,
+                maxLines = if (multiline) 5 else 1
+            )
         val name = field("Name", current.name)
         val matches = field("Run on — URL pattern or /regular expression/", current.matches.joinToString("\n"), true)
         val excludes = field("Do not run on — optional", current.excludes.joinToString("\n"), true)
@@ -179,7 +170,7 @@ class UserScriptsActivity : Activity() {
         val code = field("JavaScript", current.code, true).apply {
             minLines = 8
             maxLines = 12
-            typeface = Typeface.MONOSPACE
+            typeface = android.graphics.Typeface.MONOSPACE
             textSize = 12f
             isVerticalScrollBarEnabled = true
             setHorizontallyScrolling(false)
@@ -354,16 +345,6 @@ class UserScriptsActivity : Activity() {
     }
 
     private fun profileName() = Profiles.all(this).firstOrNull { it.id == profileId }?.title ?: "Profile"
-
-    private fun sectionTitle(value: String) = UiKit.text(this, value, 14f, palette.text, true).apply { setPadding(dp(2), dp(4), 0, dp(8)) }
-
-    private fun actionButton(label: String, primary: Boolean, action: () -> Unit) = TextView(this).apply {
-        text = label; gravity = Gravity.CENTER; textSize = 13f; setTypeface(typeface, Typeface.BOLD)
-        setTextColor(if (primary) Color.WHITE else palette.text)
-        background = if (primary) UiKit.shape(palette.accent, 14f, null, context = this@UserScriptsActivity)
-            else UiKit.surfaceBackground(this@UserScriptsActivity, palette, 14f)
-        UiKit.quiet(this); setOnClickListener { action() }
-    }
 
     private fun dp(value: Int) = UiKit.dp(this, value)
 }

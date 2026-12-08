@@ -84,7 +84,7 @@ open class BrowserActivity : Activity(), ProfileSessionOwner {
         private const val MAX_OPEN_TABS = 20
         private const val MAX_BACKGROUND_WARM_TABS = 5
         private const val HOME_ALIAS = "mila://home"
-        private const val HOME_ASSET_URL = "https://appassets.androidplatform.net/assets/home/index.html?v=063"
+        private const val HOME_ASSET_URL = "https://appassets.androidplatform.net/assets/home/index.html?v=065"
     }
 
 
@@ -360,15 +360,8 @@ open class BrowserActivity : Activity(), ProfileSessionOwner {
             setOnClickListener { if (isPrivateSession) loadHome() else showDashboard() }
         }
         profileIllustrationView = profileMark
-        address = EditText(this).apply {
-            isSingleLine = true
-            textSize = 14f
-            hint = "Search or enter address"
-            setTextColor(palette.text)
-            setHintTextColor(palette.muted)
+        address = MilaComponents.searchField(this, palette, "Search or enter address").apply {
             setPadding(dp(13), 0, dp(10), 0)
-            background = UiKit.inputBackground(this@BrowserActivity, palette, 14f)
-            backgroundTintList = android.content.res.ColorStateList.valueOf(Color.TRANSPARENT)
             imeOptions = EditorInfo.IME_ACTION_GO
             inputType = android.text.InputType.TYPE_CLASS_TEXT or android.text.InputType.TYPE_TEXT_VARIATION_URI
             setSelectAllOnFocus(true)
@@ -401,7 +394,7 @@ open class BrowserActivity : Activity(), ProfileSessionOwner {
         tabsButton = UiKit.iconButton(this, R.drawable.ic_tab_counter, palette, "Open tabs", 38) {
             showTabs()
         }
-        tabsButton.background = Color.TRANSPARENT.toDrawable()
+        tabsButton.background = UiKit.rippleBackground(this, palette, Color.TRANSPARENT, 12f)
         tabsButton.setPadding(dp(4), dp(4), dp(4), dp(4))
         tabCountDrawable = ChromeTabCountDrawable(this, palette.text).also { drawable ->
             tabsButton.setImageDrawable(drawable)
@@ -426,6 +419,7 @@ open class BrowserActivity : Activity(), ProfileSessionOwner {
         moreButton.setOnLongClickListener {
             if (moreTrigger() == "long_press" || moreTrigger() == "both") { showBrowserMenu(moreButton); true } else false
         }
+        val toolbarButtonSize = UiKit.touchTargetDp(this, 36)
         val moreAtBottom = !adaptiveLayoutSpec.desktopInputMode &&
             AppPrefs.string(this, "more_position", "top") == "bottom"
 
@@ -439,22 +433,22 @@ open class BrowserActivity : Activity(), ProfileSessionOwner {
         val topRow = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL
             setPadding(dp(8), dp(7), dp(8), dp(7))
-            addView(profileMark, LinearLayout.LayoutParams(dp(36), dp(36)).apply { rightMargin = dp(5) })
+            addView(profileMark, LinearLayout.LayoutParams(toolbarButtonSize, toolbarButtonSize).apply { rightMargin = dp(5) })
             if (layoutMode != "buttons" && (adaptiveLayoutSpec.desktopInputMode || AppPrefs.bool(this@BrowserActivity, "toolbar_button_back", true))) {
-                addView(barButton(backButton), LinearLayout.LayoutParams(dp(36), dp(36)).apply { rightMargin = dp(3) })
+                addView(barButton(backButton), LinearLayout.LayoutParams(toolbarButtonSize, toolbarButtonSize).apply { rightMargin = dp(3) })
             }
             if (adaptiveLayoutSpec.desktopInputMode) {
-                addView(barButton(forward), LinearLayout.LayoutParams(dp(36), dp(36)).apply { rightMargin = dp(3) })
-                addView(barButton(home), LinearLayout.LayoutParams(dp(36), dp(36)).apply { rightMargin = dp(5) })
+                addView(barButton(forward), LinearLayout.LayoutParams(toolbarButtonSize, toolbarButtonSize).apply { rightMargin = dp(3) })
+                addView(barButton(home), LinearLayout.LayoutParams(toolbarButtonSize, toolbarButtonSize).apply { rightMargin = dp(5) })
             }
             addView(address, LinearLayout.LayoutParams(0, dp(40), 1f).apply { rightMargin = dp(5) })
             if (layoutMode != "buttons" && (adaptiveLayoutSpec.desktopInputMode || AppPrefs.bool(this@BrowserActivity, "toolbar_button_tabs", true))) {
-                addView(tabsButton, LinearLayout.LayoutParams(dp(36), dp(36)).apply { rightMargin = dp(3) })
+                addView(tabsButton, LinearLayout.LayoutParams(toolbarButtonSize, toolbarButtonSize).apply { rightMargin = dp(3) })
             }
             if (adaptiveLayoutSpec.desktopInputMode) {
-                addView(barButton(newTab), LinearLayout.LayoutParams(dp(36), dp(36)).apply { rightMargin = dp(3) })
+                addView(barButton(newTab), LinearLayout.LayoutParams(toolbarButtonSize, toolbarButtonSize).apply { rightMargin = dp(3) })
             }
-            if (!moreAtBottom) addView(barButton(moreButton), LinearLayout.LayoutParams(dp(36), dp(36)))
+            if (!moreAtBottom) addView(barButton(moreButton), LinearLayout.LayoutParams(toolbarButtonSize, toolbarButtonSize))
         }
 
         val buttonBar = LinearLayout(this).apply {
@@ -480,8 +474,8 @@ open class BrowserActivity : Activity(), ProfileSessionOwner {
         }
         barItems.forEach { item ->
             if (item is ImageView) barButton(item)
-            else item.background = UiKit.shape(palette.field, 12f, null, context = this)
-            buttonBar.addView(item, LinearLayout.LayoutParams(0, dp(42), 1f).apply {
+            else item.background = UiKit.rippleBackground(this, palette, palette.field, 12f)
+            buttonBar.addView(item, LinearLayout.LayoutParams(0, UiKit.touchTargetDp(this, 42), 1f).apply {
                 leftMargin = dp(2); rightMargin = dp(2)
             })
         }
@@ -510,7 +504,7 @@ open class BrowserActivity : Activity(), ProfileSessionOwner {
         root.addView(progress, LinearLayout.LayoutParams(-1, dp(2)))
         webContainer = FrameLayout(this).apply { setBackgroundColor(palette.background) }
         root.addView(webContainer, LinearLayout.LayoutParams(-1, 0, 1f))
-        if (barItems.isNotEmpty()) root.addView(buttonBar, LinearLayout.LayoutParams(-1, dp(52)).apply {
+        if (barItems.isNotEmpty()) root.addView(buttonBar, LinearLayout.LayoutParams(-1, UiKit.touchTargetDp(this, 52)).apply {
             leftMargin = dp(8); rightMargin = dp(8); topMargin = dp(4); bottomMargin = dp(5)
         })
         val shell = FrameLayout(this).apply { setBackgroundColor(palette.background) }
@@ -927,7 +921,7 @@ open class BrowserActivity : Activity(), ProfileSessionOwner {
             gravity = Gravity.CENTER
             textSize = 11.5f
             typeface = android.graphics.Typeface.create("sans-serif-medium", android.graphics.Typeface.BOLD)
-            setTextColor(if (palette.isDark) Color.BLACK else Color.WHITE)
+            setTextColor(UiKit.onAccent(palette))
             background = UiKit.shape(palette.accent, 12f, null, context = this@BrowserActivity)
             setPadding(dp(11), dp(10), dp(11), dp(10))
             isClickable = true
@@ -1029,8 +1023,11 @@ open class BrowserActivity : Activity(), ProfileSessionOwner {
                 orientation = LinearLayout.HORIZONTAL
                 gravity = Gravity.CENTER_VERTICAL
                 setPadding(dp(9), dp(4), dp(5), dp(4))
-                background = if (selected) UiKit.selectedBackground(this@BrowserActivity, palette, 11f)
-                    else UiKit.surfaceBackground(this@BrowserActivity, palette, 11f)
+                background = UiKit.rippleBackground(
+                    this@BrowserActivity, palette,
+                    if (selected) palette.accentSoft else palette.surface, 11f,
+                    if (selected) palette.accent else palette.outline
+                )
                 isClickable = true
                 isFocusable = true
                 contentDescription = "${displayTitle(tab)}${if (selected) ", selected tab" else ", tab"}"
@@ -1053,6 +1050,7 @@ open class BrowserActivity : Activity(), ProfileSessionOwner {
                 imageTintList = android.content.res.ColorStateList.valueOf(palette.muted)
                 scaleType = ImageView.ScaleType.FIT_CENTER
                 setPadding(dp(4), dp(4), dp(4), dp(4))
+                background = UiKit.rippleBackground(this@BrowserActivity, palette, Color.TRANSPARENT, 10f)
                 contentDescription = "Close tab"
                 isClickable = true
                 isFocusable = true
@@ -1168,6 +1166,7 @@ open class BrowserActivity : Activity(), ProfileSessionOwner {
             json.put("profileName", if (isPrivateSession) "Private browsing" else profileName)
             json.put("theme", if (palette.isDark) "dark" else "light")
             json.put("accent", accent)
+            json.put("accentForeground", String.format("#%06X", 0xFFFFFF and UiKit.onAccent(palette)))
             json.put("accentSecondary", String.format("#%06X", 0xFFFFFF and palette.secondaryAccent))
             json.put("accentTertiary", String.format("#%06X", 0xFFFFFF and palette.accentEnd))
             // The HTML profile home must use the same live tint strength as native
@@ -2214,11 +2213,13 @@ open class BrowserActivity : Activity(), ProfileSessionOwner {
         })
         val buttons = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.END }
         fun action(label: String, emphasized: Boolean = false, perform: () -> Unit): TextView =
-            UiKit.text(this, label, 12f, if (emphasized) Color.WHITE else palette.text, true).apply {
+            UiKit.text(this, label, 12f, if (emphasized) UiKit.onAccent(palette) else palette.text, true).apply {
                 gravity = Gravity.CENTER
                 setPadding(dp(12), dp(10), dp(12), dp(10))
-                background = if (emphasized) UiKit.shape(palette.accent, 13f, null, context = this@BrowserActivity)
-                    else UiKit.shape(palette.field, 13f, null, context = this@BrowserActivity)
+                background = UiKit.rippleBackground(
+                    this@BrowserActivity, palette,
+                    if (emphasized) palette.accent else palette.field, 13f
+                )
                 isClickable = true
                 isFocusable = true
                 setOnClickListener { perform() }
@@ -2340,7 +2341,7 @@ open class BrowserActivity : Activity(), ProfileSessionOwner {
                 gravity = Gravity.CENTER_VERTICAL
                 minimumHeight = dp(76)
                 setPadding(dp(12), dp(10), dp(8), dp(10))
-                background = UiKit.surfaceBackground(this@BrowserActivity, palette, 14f)
+                background = UiKit.rippleBackground(this@BrowserActivity, palette, palette.surface, 15f, palette.outline)
                 val mark = ImageView(this@BrowserActivity).apply {
                     setImageResource(R.drawable.ic_cloud_download)
                     imageTintList = android.content.res.ColorStateList.valueOf(palette.accent)
@@ -2404,7 +2405,7 @@ open class BrowserActivity : Activity(), ProfileSessionOwner {
             if (closedCount > 0) palette.accent else palette.muted, true).apply {
             gravity = Gravity.CENTER_VERTICAL
             setPadding(dp(10), dp(9), dp(10), dp(9))
-            background = UiKit.shape(palette.field, 13f, palette.outline, context = this@BrowserActivity)
+            background = UiKit.rippleBackground(this@BrowserActivity, palette, palette.field, 13f, palette.outline)
             isClickable = true
             isFocusable = true
             setOnClickListener { if (!isPrivateSession) showRecentlyClosedTabs() }
@@ -2421,24 +2422,15 @@ open class BrowserActivity : Activity(), ProfileSessionOwner {
         (listOf("All tabs") + tabGroups).forEach { label ->
             val all = label == "All tabs"
             val selected = if (all) tabGroupFilter == null else tabGroupFilter == label
-            val chip = UiKit.text(this, label, 11.5f, if (selected) palette.accent else palette.text, selected).apply {
-                gravity = Gravity.CENTER
-                setPadding(dp(12), dp(8), dp(12), dp(8))
-                background = if (selected) UiKit.selectedBackground(this@BrowserActivity, palette, 16f)
-                    else UiKit.surfaceBackground(this@BrowserActivity, palette, 16f)
-                isClickable = true
-                isFocusable = true
-                setOnClickListener {
-                    tabGroupFilter = if (all) null else label
-                    dialog.dismiss()
-                    window.decorView.post { if (!isFinishing && !isDestroyed) showTabs() }
-                }
-                UiKit.quiet(this)
+            val chip = MilaComponents.choiceChip(this, palette, label, selected) {
+                tabGroupFilter = if (all) null else label
+                dialog.dismiss()
+                window.decorView.post { if (!isFinishing && !isDestroyed) showTabs() }
             }
-            groupStrip.addView(chip, LinearLayout.LayoutParams(-2, dp(34)).apply { rightMargin = dp(6) })
+            groupStrip.addView(chip, LinearLayout.LayoutParams(-2, UiKit.touchTargetDp(this, 36)).apply { rightMargin = dp(6) })
         }
         groupScroller.addView(groupStrip)
-        panel.addView(groupScroller, LinearLayout.LayoutParams(-1, dp(38)).apply { bottomMargin = dp(8) })
+        panel.addView(groupScroller, LinearLayout.LayoutParams(-1, UiKit.touchTargetDp(this, 38)).apply { bottomMargin = dp(8) })
         val compact = AppPrefs.string(this, "tab_style", "comfortable") == "compact"
         fun tabRow(tab: BrowserTab): View {
             val selected = activeTab === tab
@@ -2447,8 +2439,11 @@ open class BrowserActivity : Activity(), ProfileSessionOwner {
                 gravity = Gravity.CENTER_VERTICAL
                 minimumHeight = dp(if (compact) 54 else 62)
                 setPadding(dp(10), dp(7), dp(8), dp(7))
-                background = if (selected) activeTabRowBackground()
-                    else UiKit.shape(palette.surface, 15f, palette.outline, context = this@BrowserActivity)
+                background = UiKit.rippleBackground(
+                    this@BrowserActivity, palette,
+                    if (selected) palette.accentSoft else palette.surface, 15f,
+                    if (selected) palette.accent else palette.outline
+                )
                 val icon = ImageView(this@BrowserActivity).apply {
                     imageTintList = null
                     scaleType = ImageView.ScaleType.FIT_CENTER
@@ -3064,24 +3059,15 @@ open class BrowserActivity : Activity(), ProfileSessionOwner {
             folderLabels.forEach { label ->
                 val all = label == "All"
                 val selected = if (all) bookmarkFolderFilter == null else bookmarkFolderFilter == label
-                val chip = UiKit.text(this, label, 11.5f, if (selected) palette.accent else palette.text, selected).apply {
-                    gravity = Gravity.CENTER
-                    setPadding(dp(13), dp(9), dp(13), dp(9))
-                    background = if (selected) UiKit.selectedBackground(this@BrowserActivity, palette, 14f)
-                        else UiKit.surfaceBackground(this@BrowserActivity, palette, 14f)
-                    isClickable = true
-                    isFocusable = true
-                    setOnClickListener {
-                        bookmarkFolderFilter = if (all) null else label
-                        dialog.dismiss()
-                        window.decorView.post { if (!isFinishing && !isDestroyed) showSavedPages(false) }
-                    }
-                    UiKit.quiet(this)
+                val chip = MilaComponents.choiceChip(this, palette, label, selected) {
+                    bookmarkFolderFilter = if (all) null else label
+                    dialog.dismiss()
+                    window.decorView.post { if (!isFinishing && !isDestroyed) showSavedPages(false) }
                 }
-                folderStrip.addView(chip, LinearLayout.LayoutParams(-2, dp(36)).apply { rightMargin = dp(6) })
+                folderStrip.addView(chip, LinearLayout.LayoutParams(-2, UiKit.touchTargetDp(this, 36)).apply { rightMargin = dp(6) })
             }
             folderScroller.addView(folderStrip)
-            panel.addView(folderScroller, LinearLayout.LayoutParams(-1, dp(40)).apply { bottomMargin = dp(7) })
+            panel.addView(folderScroller, LinearLayout.LayoutParams(-1, UiKit.touchTargetDp(this, 40)).apply { bottomMargin = dp(7) })
             val manageFolders = UiKit.text(this, "Manage folders", 11.5f, palette.accent, true).apply {
                 gravity = Gravity.CENTER_VERTICAL
                 setPadding(dp(3), dp(5), dp(3), dp(8))
@@ -3113,9 +3099,9 @@ open class BrowserActivity : Activity(), ProfileSessionOwner {
             val row = LinearLayout(this).apply {
                 orientation = LinearLayout.HORIZONTAL
                 gravity = Gravity.CENTER_VERTICAL
-                minimumHeight = dp(78)
+                minimumHeight = dp(72)
                 setPadding(dp(12), dp(10), dp(8), dp(10))
-                background = UiKit.surfaceBackground(this@BrowserActivity, palette, 14f)
+                background = UiKit.rippleBackground(this@BrowserActivity, palette, palette.surface, 15f, palette.outline)
                 val mark = ImageView(this@BrowserActivity).apply {
                     scaleType = ImageView.ScaleType.FIT_CENTER
                     background = UiKit.faviconShape(this@BrowserActivity, 50)

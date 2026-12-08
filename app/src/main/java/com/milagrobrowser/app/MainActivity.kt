@@ -163,9 +163,10 @@ class MainActivity : Activity() {
             UiKit.quiet(this)
             setOnClickListener { showContactDetails() }
         }, LinearLayout.LayoutParams(0, -2, 1f))
+        val headerButtonSize = UiKit.touchTargetDp(this, 42)
         top.addView(UiKit.iconButton(this, R.drawable.ic_incognito, palette, "Private browsing") {
             openPrivateSession()
-        }.apply { layoutParams = LinearLayout.LayoutParams(dp(42), dp(42)).apply { rightMargin = dp(6) } })
+        }.apply { layoutParams = LinearLayout.LayoutParams(headerButtonSize, headerButtonSize).apply { rightMargin = dp(6) } })
         val activeProfileStyle = AppPrefs.string(this, "profile_view_style", "grid")
         val profileStyleIcon = when (activeProfileStyle) {
             "apps" -> R.drawable.ic_apps
@@ -176,7 +177,7 @@ class MainActivity : Activity() {
             this, profileStyleIcon, palette,
             "Profile layout: ${activeProfileStyle.replaceFirstChar { it.uppercase() }}. Change layout"
         ) { }
-        profileStyleButton.layoutParams = LinearLayout.LayoutParams(dp(42), dp(42)).apply {
+        profileStyleButton.layoutParams = LinearLayout.LayoutParams(headerButtonSize, headerButtonSize).apply {
             rightMargin = dp(6)
         }
         profileStyleButton.setOnClickListener { showProfileStyleMenu(profileStyleButton) }
@@ -188,32 +189,11 @@ class MainActivity : Activity() {
         })
         root.addView(top)
 
-        val addProfile = LinearLayout(this).apply {
-            orientation = LinearLayout.HORIZONTAL
-            gravity = Gravity.CENTER
-            setPadding(dp(12), 0, dp(13), 0)
-            background = UiKit.shape(palette.accent, 14f, null, context = this@MainActivity)
-            val mark = ImageView(this@MainActivity).apply {
-                setImageResource(R.drawable.ic_add)
-                imageTintList = android.content.res.ColorStateList.valueOf(Color.WHITE)
-                setPadding(0, 0, 0, 0)
-            }
-            addView(mark, LinearLayout.LayoutParams(dp(17), dp(17)).apply { rightMargin = dp(5) })
-            addView(UiKit.text(this@MainActivity, "New", 12f, Color.WHITE, true))
-            UiKit.quiet(this)
-            contentDescription = "Create new profile"
-            setOnClickListener { createProfile() }
-        }
-        profileSearch = EditText(this).apply {
-            isSingleLine = true
-            textSize = 14f
-            hint = "Find a profile"
+        val addProfile = MilaComponents.primaryAction(
+            this, palette, "New", R.drawable.ic_add, ::createProfile
+        )
+        profileSearch = MilaComponents.searchField(this, palette, "Find a profile").apply {
             setText(profileQuery)
-            setTextColor(palette.text)
-            setHintTextColor(palette.muted)
-            setPadding(dp(14), 0, dp(14), 0)
-            background = UiKit.inputBackground(this@MainActivity, palette, 15f)
-            backgroundTintList = android.content.res.ColorStateList.valueOf(Color.TRANSPARENT)
             addTextChangedListener(object : android.text.TextWatcher {
                 override fun beforeTextChanged(s: CharSequence?, start: Int, count: Int, after: Int) = Unit
                 override fun onTextChanged(s: CharSequence?, start: Int, before: Int, count: Int) {
@@ -299,11 +279,11 @@ class MainActivity : Activity() {
         val style = AppPrefs.string(this, "profile_view_style", "grid")
         val listStyle = style == "list"
         val iconSize = if (listStyle) 42 else if (style == "apps") 48 else 56
+        val itemPalette = Palette.from(this, profile.colorIndex)
         val frame = ProfileTileFrame(this).apply {
             tag = "profile_tile:$style"
             minimumHeight = dp(if (listStyle) 64 else 90)
-            val itemPalette = Palette.from(this@MainActivity, profile.colorIndex)
-            background = UiKit.shape(itemPalette.surface, 16f, itemPalette.outline, context = this@MainActivity)
+            background = UiKit.rippleBackground(this@MainActivity, itemPalette, itemPalette.surface, 16f, itemPalette.outline)
             isClickable = true
             isFocusable = true
             isLongClickable = true
@@ -330,7 +310,7 @@ class MainActivity : Activity() {
             isLongClickable = false
         }
         row.addView(icon, LinearLayout.LayoutParams(dp(iconSize), dp(iconSize)).apply { if (listStyle) rightMargin = dp(13) else bottomMargin = dp(6) })
-        row.addView(UiKit.text(this, profile.title, if (style == "apps") 11f else 13f, palette.text, true).apply {
+        row.addView(UiKit.text(this, profile.title, if (style == "apps") 11f else 13f, itemPalette.text, true).apply {
             tag = "profile_title"; gravity = if (listStyle) Gravity.CENTER_VERTICAL else Gravity.CENTER
             textAlignment = if (listStyle) View.TEXT_ALIGNMENT_VIEW_START else View.TEXT_ALIGNMENT_CENTER
             includeFontPadding = false; maxLines = 1; ellipsize = android.text.TextUtils.TruncateAt.END
@@ -348,7 +328,7 @@ class MainActivity : Activity() {
         val listStyle = style == "list"
         val iconSize = if (listStyle) 42 else if (style == "apps") 48 else 56
         val itemPalette = Palette.from(this, profile.colorIndex)
-        tile.background = UiKit.shape(itemPalette.surface, 16f, itemPalette.outline, context = this)
+        tile.background = UiKit.rippleBackground(this, itemPalette, itemPalette.surface, 16f, itemPalette.outline)
         val row = tile.findViewWithTag<LinearLayout>("profile_content")
         row?.orientation = if (listStyle) LinearLayout.HORIZONTAL else LinearLayout.VERTICAL
         row?.gravity = if (listStyle) Gravity.CENTER_VERTICAL else Gravity.CENTER
@@ -363,6 +343,7 @@ class MainActivity : Activity() {
         ProfileImageLoader.load(this, source, icon)
         val title = tile.findViewWithTag<TextView>("profile_title")?.apply {
             text = profile.title
+            setTextColor(itemPalette.text)
             textSize = if (style == "apps") 11f else 13f
             gravity = if (listStyle) Gravity.CENTER_VERTICAL else Gravity.CENTER
             textAlignment = if (listStyle) View.TEXT_ALIGNMENT_VIEW_START else View.TEXT_ALIGNMENT_CENTER
@@ -434,7 +415,7 @@ class MainActivity : Activity() {
                 orientation = LinearLayout.HORIZONTAL
                 gravity = Gravity.CENTER_VERTICAL
                 setPadding(dp(12), dp(10), dp(12), dp(10))
-                background = UiKit.shape(palette.field, 15f, palette.outline, context = this@MainActivity)
+                background = UiKit.rippleBackground(this@MainActivity, palette, palette.field, 15f, palette.outline)
                 isClickable = true
                 isFocusable = true
                 setOnClickListener { action() }
@@ -474,21 +455,16 @@ class MainActivity : Activity() {
         val heading = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL }
         val symbol = ImageView(this).apply {
             setImageResource(R.drawable.ic_add)
-            imageTintList = android.content.res.ColorStateList.valueOf(Color.WHITE)
+            imageTintList = android.content.res.ColorStateList.valueOf(UiKit.onAccent(palette))
             background = UiKit.shape(palette.accent, 14f, null, context = this@MainActivity)
             setPadding(dp(9), dp(9), dp(9), dp(9))
         }
         heading.addView(symbol, LinearLayout.LayoutParams(dp(38), dp(38)).apply { rightMargin = dp(11) })
         heading.addView(UiKit.text(this, "New profile", 17f, palette.text, true))
         panel.addView(heading, LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = dp(14) })
-        val input = EditText(this).apply {
-            hint = "Profile name"
-            setSingleLine(true)
+        val input = MilaComponents.searchField(this, palette, "Profile name").apply {
             textSize = 15f
-            setTextColor(palette.text)
-            setHintTextColor(palette.muted)
             setPadding(dp(14), dp(11), dp(14), dp(11))
-            background = UiKit.inputBackground(this@MainActivity, palette, 15f)
         }
         panel.addView(input, LinearLayout.LayoutParams(-1, dp(48)))
         val dialog = AlertDialog.Builder(this).setView(panel)
@@ -596,15 +572,10 @@ class MainActivity : Activity() {
         panel.addView(UiKit.text(this, "Profile name", 11f, palette.muted, true).apply {
             setPadding(dp(2), 0, dp(2), dp(6))
         })
-        val field = EditText(this).apply {
-            setSingleLine(true)
+        val field = MilaComponents.searchField(this, palette, "Profile name").apply {
             setText(profile.title)
             textSize = 15f
-            setTextColor(palette.text)
-            setHintTextColor(palette.muted)
             setPadding(dp(14), dp(11), dp(14), dp(11))
-            background = UiKit.inputBackground(this@MainActivity, palette, 14f)
-            backgroundTintList = android.content.res.ColorStateList.valueOf(Color.TRANSPARENT)
             selectAll()
         }
         panel.addView(field, LinearLayout.LayoutParams(-1, dp(48)))
@@ -795,7 +766,8 @@ class MainActivity : Activity() {
             assets.open("wallpapers/$id.webp").use { BitmapFactory.decodeStream(it, null, decode) }
         }.getOrNull() ?: return palette.background.toDrawable()
         val base = bitmap.toDrawable(resources).apply { gravity = Gravity.FILL }
-        val veil = (if (palette.isDark) Color.BLACK else Color.WHITE).toDrawable().apply { alpha = if (palette.isDark) 108 else 158 }
+        val veilColor = if (palette.isDark) Color.rgb(20, 28, 35) else Color.rgb(224, 230, 237)
+        val veil = veilColor.toDrawable().apply { alpha = if (palette.isDark) 96 else 112 }
         return LayerDrawable(arrayOf(base, veil))
     }
 

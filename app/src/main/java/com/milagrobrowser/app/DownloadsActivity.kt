@@ -98,52 +98,31 @@ class DownloadsActivity : Activity() {
             val inset = UiKit.contentInset(this@DownloadsActivity, 920)
             setPadding(inset, dp(7), inset, dp(10))
         }
-        val header = LinearLayout(this).apply {
-            orientation = LinearLayout.HORIZONTAL
-            gravity = Gravity.CENTER_VERTICAL
-        }
-        header.addView(UiKit.iconButton(this, R.drawable.ic_back, palette, "Back", 44) { finish() },
-            LinearLayout.LayoutParams(dp(44), dp(44)))
-        val heading = LinearLayout(this).apply {
-            orientation = LinearLayout.VERTICAL
-            gravity = Gravity.CENTER_VERTICAL
-        }
-        heading.addView(UiKit.text(this, "Downloads", 20f, palette.text, true))
-        countLabel = UiKit.text(this, "", 11f, palette.muted)
-        heading.addView(countLabel)
-        header.addView(heading, LinearLayout.LayoutParams(0, -2, 1f).apply { leftMargin = dp(8) })
-        header.addView(UiKit.iconButton(this, R.drawable.ic_search, palette, "Search downloads", 42) {
-            searchVisible = !searchVisible
-            searchRow.visibility = if (searchVisible) View.VISIBLE else View.GONE
-            if (searchVisible) {
-                searchField.requestFocus()
-            } else {
-                query = ""
-                searchField.setText("")
-            }
-        }, LinearLayout.LayoutParams(dp(42), dp(42)))
-        header.addView(UiKit.iconButton(this, R.drawable.ic_refresh, palette, "Refresh downloads", 42) {
-            refresh()
-        }, LinearLayout.LayoutParams(dp(42), dp(42)))
-        header.addView(UiKit.iconButton(this, R.drawable.ic_more, palette, "More downloads actions", 42) {
-            showMoreActions()
-        }, LinearLayout.LayoutParams(dp(42), dp(42)))
-        root.addView(header, LinearLayout.LayoutParams(-1, dp(54)))
+        val header = MilaComponents.screenHeader(
+            this, palette, "Downloads", "", onBack = { finish() },
+            actions = listOf(
+                MilaComponents.HeaderAction(R.drawable.ic_search, "Search downloads", {
+                    searchVisible = !searchVisible
+                    searchRow.visibility = if (searchVisible) View.VISIBLE else View.GONE
+                    if (searchVisible) searchField.requestFocus() else {
+                        query = ""
+                        searchField.setText("")
+                    }
+                }),
+                MilaComponents.HeaderAction(R.drawable.ic_refresh, "Refresh downloads", ::refresh),
+                MilaComponents.HeaderAction(R.drawable.ic_more, "More downloads actions", ::showMoreActions)
+            )
+        )
+        countLabel = header.findViewWithTag("screen_header_subtitle")
+        root.addView(header, LinearLayout.LayoutParams(-1, UiKit.touchTargetDp(this, 54)))
 
         searchRow = LinearLayout(this).apply {
             visibility = View.GONE
             gravity = Gravity.CENTER_VERTICAL
             setPadding(0, dp(7), 0, dp(7))
         }
-        searchField = EditText(this).apply {
-            hint = "Search downloads"
-            textSize = 14f
-            isSingleLine = true
-            setTextColor(palette.text)
-            setHintTextColor(palette.muted)
+        searchField = MilaComponents.searchField(this, palette, "Search downloads").apply {
             setPadding(dp(15), 0, dp(15), 0)
-            background = UiKit.inputBackground(this@DownloadsActivity, palette, 18f)
-            backgroundTintList = android.content.res.ColorStateList.valueOf(Color.TRANSPARENT)
             addTextChangedListener(object : TextWatcher {
                 override fun beforeTextChanged(s: CharSequence?, start: Int, count: Int, after: Int) = Unit
                 override fun onTextChanged(s: CharSequence?, start: Int, before: Int, count: Int) {
@@ -166,27 +145,12 @@ class DownloadsActivity : Activity() {
             setPadding(0, dp(8), 0, dp(10))
         }
         listOf("All", "Active", "Completed", "Failed").forEach { value ->
-            val chip = TextView(this).apply {
-                text = value
-                textSize = 12f
-                typeface = Typeface.DEFAULT_BOLD
-                gravity = Gravity.CENTER
-                setPadding(dp(13), dp(7), dp(13), dp(7))
-                background = UiKit.shape(
-                    if (filter == value) palette.accentSoft else palette.surface,
-                    22f,
-                    strokeColor = if (filter == value) palette.accent else palette.outline,
-                    context = this@DownloadsActivity
-                )
-                setTextColor(if (filter == value) palette.accent else palette.muted)
-                setOnClickListener {
-                    filter = value
-                    updateFilterAppearance(filterRow)
-                    render(currentEntries)
-                }
-                tag = value
-            }
-            filterRow.addView(chip, LinearLayout.LayoutParams(-2, dp(34)).apply {
+            val chip = MilaComponents.choiceChip(this, palette, value, filter == value) {
+                filter = value
+                updateFilterAppearance(filterRow)
+                render(currentEntries)
+            }.apply { tag = value }
+            filterRow.addView(chip, LinearLayout.LayoutParams(-2, dp(36)).apply {
                 rightMargin = dp(7)
             })
         }
@@ -212,13 +176,7 @@ class DownloadsActivity : Activity() {
         for (index in 0 until row.childCount) {
             val chip = row.getChildAt(index) as? TextView ?: continue
             val selected = chip.tag == filter
-            chip.background = UiKit.shape(
-                if (selected) palette.accentSoft else palette.surface,
-                22f,
-                strokeColor = if (selected) palette.accent else palette.outline,
-                context = this
-            )
-            chip.setTextColor(if (selected) palette.accent else palette.muted)
+            MilaComponents.applyChoiceChipStyle(chip, this, palette, selected)
         }
     }
 
@@ -286,10 +244,8 @@ class DownloadsActivity : Activity() {
         val complete = item.status == DownloadManager.STATUS_SUCCESSFUL
         val failed = item.status == DownloadManager.STATUS_FAILED
         val apk = DownloadRepository.mimeType(item) == "application/vnd.android.package-archive" || item.title.endsWith(".apk", true)
-        val card = LinearLayout(this).apply {
-            orientation = LinearLayout.VERTICAL
+        val card = MilaComponents.card(this, palette, radiusDp = 16f, horizontalPaddingDp = 12) {
             setPadding(dp(12), dp(11), dp(10), dp(10))
-            background = UiKit.surfaceBackground(this@DownloadsActivity, palette, 15f)
         }
         val head = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL }
         val icon = ImageView(this).apply {
@@ -348,7 +304,7 @@ class DownloadsActivity : Activity() {
         val remove = ImageView(this).apply {
             setImageResource(R.drawable.ic_delete)
             imageTintList = android.content.res.ColorStateList.valueOf(palette.muted)
-            background = UiKit.roundedSquareShape(this@DownloadsActivity, Color.TRANSPARENT, 40)
+            background = UiKit.rippleBackground(this@DownloadsActivity, palette, Color.TRANSPARENT, 11f)
             scaleType = ImageView.ScaleType.CENTER
             contentDescription = if (active) "Cancel download" else "Remove download"
             setOnClickListener { confirmRemove(item, if (active) "Cancel download?" else "Remove download?") }
@@ -362,8 +318,9 @@ class DownloadsActivity : Activity() {
         val item = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
-            background = UiKit.shape(palette.field, 12f, context = this@DownloadsActivity)
-            setPadding(dp(10), dp(7), dp(12), dp(7))
+            background = UiKit.rippleBackground(this@DownloadsActivity, palette, palette.field, 12f)
+            minimumHeight = dp(36)
+            setPadding(dp(10), dp(8), dp(12), dp(8))
             val icon = ImageView(this@DownloadsActivity).apply {
                 setImageResource(iconRes)
                 imageTintList = android.content.res.ColorStateList.valueOf(color)
@@ -374,7 +331,7 @@ class DownloadsActivity : Activity() {
             setOnClickListener { onClick() }
             UiKit.quiet(this)
         }
-        row.addView(item, LinearLayout.LayoutParams(-2, dp(32)).apply { rightMargin = dp(6) })
+        row.addView(item, LinearLayout.LayoutParams(-2, dp(36)).apply { rightMargin = dp(6) })
     }
 
     private fun statusText(item: MilaDownload): String = when (item.status) {
@@ -511,21 +468,8 @@ class DownloadsActivity : Activity() {
     }
 
     private fun showEmpty(title: String, subtitle: String) {
-        val wrap = LinearLayout(this).apply {
-            orientation = LinearLayout.VERTICAL
-            gravity = Gravity.CENTER
-            setPadding(dp(24), dp(76), dp(24), dp(70))
-        }
-        val mark = ImageView(this).apply {
-            setImageResource(R.drawable.ic_download)
-            imageTintList = android.content.res.ColorStateList.valueOf(palette.accent)
-            background = UiKit.shape(palette.accentSoft, 25f, null, context = this@DownloadsActivity)
-            setPadding(dp(18), dp(18), dp(18), dp(18))
-        }
-        wrap.addView(mark, LinearLayout.LayoutParams(dp(68), dp(68)).apply { bottomMargin = dp(18) })
-        wrap.addView(UiKit.text(this, title, 16f, palette.text, true).apply { gravity = Gravity.CENTER })
-        wrap.addView(UiKit.text(this, subtitle, 12f, palette.muted).apply { gravity = Gravity.CENTER; setPadding(0, dp(7), 0, 0) })
-        list.addView(wrap, LinearLayout.LayoutParams(-1, -2))
+        list.addView(MilaComponents.emptyState(this, palette, R.drawable.ic_download, title, subtitle),
+            LinearLayout.LayoutParams(-1, -2))
     }
 
     private fun installApk(uri: Uri, fileName: String) {

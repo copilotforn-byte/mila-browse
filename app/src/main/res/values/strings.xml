@@ -10,6 +10,5 @@
         <item quantity="other">%1$d items</item>
     </plurals>
     <string name="download_status_and_size">%1$s · %2$s</string>
-    <string name="add_page_title_and_fetch_favicon">+  Add page title and fetch favicon</string>
     <string name="fetch_favicon">Fetch favicon</string>
 </resources>

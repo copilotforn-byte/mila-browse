@@ -90,3 +90,18 @@ The renderer recovery timer change addresses a specific callback starvation defe
 - APK ZIP alignment and v3 signature verification passed.
 - GoFile page `https://gofile.io/d/SUyfh0oz` was opened and its browser download compared byte-for-byte with the signed build. SHA-256: `a7dbbd87109809cb0413e8ef7b2f7b41880a0bd5ad7c4f89e3d29d6bebfd78d1`.
 - This verifies the build artifact and delivery only. There was no real-device install, WebView provider stress test, Google sign-in test, profile cookie test or screenshot certification.
+
+
+## 0.20.56 shared UI repair record
+
+- Added a shared `MilaComponents` layer for headers, section titles, cards, settings rows/toggles, chips, primary actions, search/editor fields and empty states; migrated Settings, Downloads, Site Data, Site Permissions, Userscripts, profile controls and browser filter chips.
+- Applied the same input/action styling and profile-specific palette to the script editor, favicon picker and custom-favicon dialog; consolidated duplicate create-script actions.
+- Unified selected-chip/ripple feedback and card/row surfaces across tab switcher, bookmarks/history, downloads and profile tiles. Profile tile label foregrounds now use the profile's own palette.
+- Rebuilt the new-tab page glyphs as small inline SVGs. The page sends an accent-aware foreground token to its search/add controls. Website `/favicon.ico` is attempted before remote fallbacks; cache namespace changed to invalidate older remote-first results.
+- Fixed the accessibility large-target dimension policy: gutters/cards remain at normal density; only interactive targets are enlarged. Explicit parent dimensions for toolbar/chips now honor that setting.
+- Extracted the contrast and touch-target policies into `MilaUiPolicy`, with deterministic checks for light/dark accents and enlarged target sizing.
+- Desktop-browser previews of the start page were inspected in light (amber) and dark (blue) palettes. No Android emulator or attached physical device was available for visual interaction tests.
+- Removed the unused favicon-picker string resource found by release lint.
+- 0.20.57 validation: 116 core policy assertions passed, Android release lint reports no issues, and the release build compiled/packaged.
+- APK: 747,278 bytes; versionCode 87; package `com.milagrobrowser.app`; minSdk 28; v3 signature and ZIP alignment verified.
+- GoFile download `https://gofile.io/d/g3C5GH8u` was retrieved and byte-compared with the signed APK. SHA-256: `878e5ebb46a4de59c24c21d6c4392dfa3843a26f786a249fad6562f0a126aae4`; MD5: `101993a5315f901c7ea437bcbad2fd30`.

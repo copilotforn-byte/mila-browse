@@ -6,21 +6,21 @@
 <meta name="color-scheme" content="dark light">
 <meta name="theme-color" content="#101719">
 <title>New tab</title>
-<link rel="stylesheet" href="/assets/home/style.css?v=063">
+<link rel="stylesheet" href="/assets/home/style.css?v=065">
 </head>
 <body>
 <main class="page">
   <form class="search" onsubmit="doSearch(event)" role="search">
-    <span class="search-symbol" aria-hidden="true"></span>
+    <svg class="search-symbol" viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.8" cy="10.8" r="6.8"/><path d="m16 16 4.5 4.5"/></svg>
     <input id="query" type="search" autocomplete="off" autocapitalize="none" spellcheck="false" placeholder="Search or enter address">
-    <button type="submit" aria-label="Search" class="search-submit"><span class="search-submit-icon" aria-hidden="true"></span></button>
+    <button type="submit" aria-label="Search" class="search-submit"><svg class="search-submit-icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.8" cy="10.8" r="6.8"/><path d="m16 16 4.5 4.5"/></svg></button>
   </form>
 
   <div class="content-pills" id="content-pills">
     <section class="pill-card" id="quick-card">
       <div class="pill-heading">
         <button class="pill-toggle" type="button" aria-expanded="true" aria-controls="quick-panel" onclick="togglePanel('quick')">
-          <span class="pill-icon quick-icon" aria-hidden="true"></span><span class="pill-title">Quick Access</span>
+          <svg class="pill-icon" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="3" width="6" height="6" rx="1.4"/><rect x="15" y="3" width="6" height="6" rx="1.4"/><rect x="3" y="15" width="6" height="6" rx="1.4"/><rect x="15" y="15" width="6" height="6" rx="1.4"/></svg><span class="pill-title">Quick Access</span>
         </button>
         <button id="add-shortcut-button" class="pill-add" type="button" aria-label="Add quick access" onclick="addShortcut()">+</button>
       </div>
@@ -29,19 +29,19 @@
 
     <section class="pill-card" id="bookmarks-card">
       <button class="pill-toggle" type="button" aria-expanded="false" aria-controls="bookmarks-panel" onclick="togglePanel('bookmarks')">
-        <span class="pill-icon bookmark-icon" aria-hidden="true"></span><span class="pill-title">Bookmarks</span>
+        <svg class="pill-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 4.5A1.5 1.5 0 0 1 7.5 3h9A1.5 1.5 0 0 1 18 4.5V21l-6-4-6 4z"/></svg><span class="pill-title">Bookmarks</span>
       </button>
       <div class="pill-details" id="bookmarks-panel" hidden><div class="details-inner"><div id="bookmarks" class="link-list"></div></div></div>
     </section>
 
     <section class="pill-card" id="recent-card">
       <button class="pill-toggle" type="button" aria-expanded="false" aria-controls="recent-panel" onclick="togglePanel('recent')">
-        <span class="pill-icon recent-icon" aria-hidden="true"><i></i></span><span class="pill-title">Recent Visits</span>
+        <svg class="pill-icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8.5"/><path d="M12 7v5l3.5 2"/></svg><span class="pill-title">Recent Visits</span>
       </button>
       <div class="pill-details" id="recent-panel" hidden><div class="details-inner"><div id="recent" class="link-list"></div></div></div>
     </section>
   </div>
 </main>
-<script src="/assets/home/home.js?v=063"></script>
+<script src="/assets/home/home.js?v=065"></script>
 </body>
 </html>

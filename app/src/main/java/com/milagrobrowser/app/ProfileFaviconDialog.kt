@@ -3,33 +3,24 @@ package com.milagrobrowser.app
 import androidx.core.net.toUri
 import android.app.Activity
 import android.app.AlertDialog
-import android.graphics.Color
 import android.net.Uri
 import android.view.Gravity
 import android.view.View
 import android.widget.EditText
 import android.widget.ImageView
 import android.widget.LinearLayout
-import android.widget.TextView
 
 /** Lets a profile use a page title and a fetched, cached favicon. */
 object ProfileFaviconDialog {
     fun show(activity: Activity, profile: BrowserProfile, onSaved: () -> Unit) {
-        val palette = Palette.from(activity)
+        val palette = Palette.from(activity, profile.colorIndex)
         val panel = LinearLayout(activity).apply {
             orientation = LinearLayout.VERTICAL
             setPadding(UiKit.dp(activity, 18), UiKit.dp(activity, 12), UiKit.dp(activity, 18), UiKit.dp(activity, 4))
         }
-        fun field(hintText: String): EditText = EditText(activity).apply {
-            hint = hintText
-            textSize = 14f
-            setTextColor(palette.text)
-            setHintTextColor(palette.muted)
-            setPadding(UiKit.dp(activity, 14), UiKit.dp(activity, 11), UiKit.dp(activity, 14), UiKit.dp(activity, 11))
-            background = UiKit.inputBackground(activity, palette, 14f)
-            backgroundTintList = android.content.res.ColorStateList.valueOf(Color.TRANSPARENT)
-            isSingleLine = true
-        }
+        fun field(hintText: String): EditText = MilaComponents.editorField(
+            activity, palette, hintText
+        ).apply { setPadding(UiKit.dp(activity, 14), UiKit.dp(activity, 11), UiKit.dp(activity, 14), UiKit.dp(activity, 11)) }
         val title = field("Page title")
         val url = field("https://example.com")
         panel.addView(title, LinearLayout.LayoutParams(-1, UiKit.dp(activity, 48)).apply { bottomMargin = UiKit.dp(activity, 9) })
@@ -45,18 +36,6 @@ object ProfileFaviconDialog {
             setImageDrawable(null)
         }
         previewRow.addView(preview, LinearLayout.LayoutParams(UiKit.dp(activity, 48), UiKit.dp(activity, 48)).apply { rightMargin = UiKit.dp(activity, 12) })
-        val fetch = TextView(activity).apply {
-            text = activity.getString(R.string.fetch_favicon)
-            textSize = 13f
-            setTypeface(typeface, android.graphics.Typeface.BOLD)
-            gravity = Gravity.CENTER
-            setTextColor(palette.accent)
-            background = UiKit.shape(palette.accentSoft, 16f, null, context = activity)
-            setPadding(UiKit.dp(activity, 16), UiKit.dp(activity, 11), UiKit.dp(activity, 16), UiKit.dp(activity, 11))
-            UiKit.quiet(this)
-        }
-        previewRow.addView(fetch, LinearLayout.LayoutParams(0, UiKit.dp(activity, 42), 1f))
-        panel.addView(previewRow, LinearLayout.LayoutParams(-1, UiKit.dp(activity, 58)).apply { topMargin = UiKit.dp(activity, 10) })
         fun faviconUrl(): String? {
             var raw = url.text.toString().trim()
             if (raw.isNotBlank() && !raw.contains("://")) raw = "https://$raw"
@@ -65,7 +44,10 @@ object ProfileFaviconDialog {
             if (host.isNullOrBlank() || !host.contains('.') || parsed.scheme !in listOf("http", "https")) return null
             return ProfileIconCatalog.faviconUrlForHost(host)
         }
-        fetch.setOnClickListener {
+        val fetch = MilaComponents.actionButton(
+            activity, palette, activity.getString(R.string.fetch_favicon), primary = false,
+            icon = R.drawable.ic_refresh
+        ) {
             val iconUrl = faviconUrl()
             if (iconUrl == null) url.error = "Enter a valid website address"
             else {
@@ -73,6 +55,8 @@ object ProfileFaviconDialog {
                 ProfileImageLoader.load(activity, iconUrl, preview)
             }
         }
+        previewRow.addView(fetch, LinearLayout.LayoutParams(0, UiKit.touchTargetDp(activity, 42), 1f))
+        panel.addView(previewRow, LinearLayout.LayoutParams(-1, UiKit.dp(activity, 58)).apply { topMargin = UiKit.dp(activity, 10) })
         val dialog = AlertDialog.Builder(activity).setTitle("Add page favicon").setView(panel)
             .setNegativeButton("Cancel", null).setPositiveButton("Save", null).create()
         dialog.setOnShowListener {

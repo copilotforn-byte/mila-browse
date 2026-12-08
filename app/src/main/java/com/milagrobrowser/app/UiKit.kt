@@ -86,7 +86,7 @@ data class Palette(
 
         // Three predictable tint levels. Strong is the maximum accent mix used by the design system.
         val INTENSITY_LEVEL_NAMES = arrayOf("Soft", "Medium", "Strong")
-        private val INTENSITY_TINTS = floatArrayOf(0.12f, 0.34f, 0.62f)
+        private val INTENSITY_TINTS = floatArrayOf(0.10f, 0.38f, 0.68f)
 
         fun tintIndex(context: Context): Int {
             val prefs = context.getSharedPreferences("mila_browse_settings", Context.MODE_PRIVATE)
@@ -137,12 +137,12 @@ data class Palette(
             val darkSurface = if (amoled) Color.rgb(20, 23, 28) else Color.rgb(36, 41, 48)
             val darkElevated = if (amoled) Color.rgb(25, 29, 35) else Color.rgb(45, 51, 60)
             val darkField = if (amoled) Color.rgb(26, 30, 36) else Color.rgb(43, 49, 58)
-            val surfaceTint = 0.025f + tint * 0.105f
-            val fieldTint = 0.035f + tint * 0.13f
+            val surfaceTint = 0.02f + tint * 0.16f
+            val fieldTint = 0.03f + tint * 0.18f
             val accentSurface = if (dark) {
-                blend(Color.rgb(36, 41, 48), accent, 0.10f + tint * 0.18f)
+                blend(Color.rgb(36, 41, 48), accent, 0.10f + tint * 0.20f)
             } else {
-                blend(Color.rgb(247, 248, 250), accent, 0.075f + tint * 0.15f)
+                blend(Color.rgb(247, 248, 250), accent, 0.06f + tint * 0.20f)
             }
             return if (dark) Palette(
                 background = if (amoled) Color.BLACK else blend(darkBackground, accent, 0.018f + tint * 0.055f),
@@ -204,11 +204,17 @@ object UiKit {
     }
 
     fun dp(context: Context, value: Int): Int {
-        val densityMode = context.getSharedPreferences("mila_browse_settings", Context.MODE_PRIVATE).getInt("density", 1).coerceIn(0, 2)
+        val densityMode = context.getSharedPreferences("mila_browse_settings", Context.MODE_PRIVATE)
+            .getInt("density", 1).coerceIn(0, 2)
         val densityFactor = when (densityMode) { 0 -> 0.90f; 2 -> 1.08f; else -> 1f }
-        val touchFactor = if (context.getSharedPreferences("mila_browse_settings", Context.MODE_PRIVATE)
-                .getBoolean("accessibility_large_targets", false)) 1.12f else 1f
-        return (value * densityFactor * touchFactor * context.resources.displayMetrics.density).toInt()
+        return (value * densityFactor * context.resources.displayMetrics.density).toInt()
+    }
+
+    /** Accessibility enlarges interactive hit targets only; it must not scale gutters or cards. */
+    fun touchTargetDp(context: Context, value: Int, minimumDp: Int = 48): Int {
+        val enlarged = context.getSharedPreferences("mila_browse_settings", Context.MODE_PRIVATE)
+            .getBoolean("accessibility_large_targets", false)
+        return dp(context, MilaUiPolicy.touchTargetSize(value, enlarged, minimumDp))
     }
 
     fun shape(color: Int, radiusDp: Float, strokeColor: Int? = null, strokeDp: Int = 1, context: Context): GradientDrawable =
@@ -284,8 +290,25 @@ object UiKit {
 
     fun dividerColor(palette: Palette): Int = palette.outline
 
+    /** Select readable foreground for a saturated accent surface, independent of theme mode. */
+    fun onAccent(palette: Palette): Int = contrastingForeground(palette.accent)
+
+    fun contrastingForeground(color: Int): Int = MilaUiPolicy.accentForeground(color)
+
     fun inputBackground(context: Context, palette: Palette, radiusDp: Float = 14f): GradientDrawable =
         shape(palette.field, radiusDp, null, context = context)
+
+    fun rippleBackground(
+        context: Context,
+        palette: Palette,
+        fillColor: Int,
+        radiusDp: Float,
+        strokeColor: Int? = null
+    ): RippleDrawable = RippleDrawable(
+        ColorStateList.valueOf(palette.accentSoft),
+        shape(fillColor, radiusDp, strokeColor, context = context),
+        shape(Color.WHITE, radiusDp, null, context = context)
+    )
 
     fun brandLogo(context: Context, sizeDp: Int, radiusDp: Float = 12f): ImageView =
         ImageView(context).apply {
@@ -314,11 +337,14 @@ object UiKit {
         scaleType = ImageView.ScaleType.FIT_CENTER
         // Android vector assets have a 24dp intrinsic size. Keep that size intact
         // inside the larger touch target instead of scaling to the button bounds.
-        val inset = ((sizeDp - 22).coerceAtLeast(0) / 2).coerceAtLeast(4)
+        val largeTargets = context.getSharedPreferences("mila_browse_settings", Context.MODE_PRIVATE)
+            .getBoolean("accessibility_large_targets", false)
+        val targetLogicalSize = MilaUiPolicy.touchTargetSize(sizeDp, largeTargets)
+        val inset = ((targetLogicalSize - 22).coerceAtLeast(0) / 2).coerceAtLeast(4)
         setPadding(dp(context, inset), dp(context, inset), dp(context, inset), dp(context, inset))
-        background = roundedSquareShape(context, backgroundColor, sizeDp)
+        background = rippleBackground(context, palette, backgroundColor, targetLogicalSize * 0.22f)
         clipToOutline = true
-        layoutParams = android.widget.LinearLayout.LayoutParams(dp(context, sizeDp), dp(context, sizeDp))
+        layoutParams = android.widget.LinearLayout.LayoutParams(dp(context, targetLogicalSize), dp(context, targetLogicalSize))
         isClickable = true
         isFocusable = true
         quiet(this)
@@ -381,28 +407,14 @@ object UiKit {
                     intArrayOf(swatchPalette.accent, swatchPalette.secondaryAccent, swatchPalette.accentEnd),
                     10f,
                     context,
-                    if (index == selectedIndex) Color.WHITE else null
+                    if (index == selectedIndex) contrastingForeground(swatchPalette.accent) else null
                 )
                 clipToOutline = true
             }
-            val accentIcons = intArrayOf(
-                R.drawable.ic_web, R.drawable.ic_globe, R.drawable.ic_public, R.drawable.ic_search,
-                R.drawable.ic_smartphone, R.drawable.ic_desktop_windows, R.drawable.ic_palette,
-                R.drawable.ic_bolt, R.drawable.ic_water, R.drawable.ic_flower,
-                R.drawable.ic_landscape, R.drawable.ic_apps, R.drawable.ic_tabs,
-                R.drawable.ic_bookmarks, R.drawable.ic_history, R.drawable.ic_code,
-                R.drawable.ic_extensions, R.drawable.ic_shield, R.drawable.ic_work,
-                R.drawable.ic_settings
-            )
-            swatch.addView(ImageView(context).apply {
-                setImageResource(accentIcons.getOrElse(index) { R.drawable.ic_palette })
-                imageTintList = ColorStateList.valueOf(Color.WHITE)
-                scaleType = ImageView.ScaleType.FIT_CENTER
-            }, FrameLayout.LayoutParams(dp(context, 14), dp(context, 14), Gravity.CENTER))
             if (index == selectedIndex) {
                 swatch.addView(ImageView(context).apply {
                     setImageResource(R.drawable.ic_check)
-                    imageTintList = ColorStateList.valueOf(Color.WHITE)
+                    imageTintList = ColorStateList.valueOf(contrastingForeground(swatchPalette.accent))
                     scaleType = ImageView.ScaleType.FIT_CENTER
                 }, FrameLayout.LayoutParams(dp(context, 10), dp(context, 10), Gravity.TOP or Gravity.END))
             }
@@ -614,8 +626,8 @@ object UiKit {
         textSize = 10f
         typeface = Typeface.DEFAULT_BOLD
         gravity = Gravity.CENTER
-        minWidth = dp(context, if (label.isBlank()) 42 else 64)
-        minHeight = dp(context, 36)
+        minWidth = touchTargetDp(context, if (label.isBlank()) 44 else 64)
+        minHeight = touchTargetDp(context, 36)
         setPadding(dp(context, if (label.isBlank()) 5 else 10), dp(context, 5), dp(context, if (label.isBlank()) 5 else 10), dp(context, 5))
         fun paint() {
             text = if (label.isBlank()) "" else label
@@ -643,8 +655,8 @@ object UiKit {
                 layers.setLayerGravity(1, Gravity.TOP or Gravity.START)
                 background = layers
                 text = ""
-                minWidth = dp(context, 44)
-                minHeight = dp(context, 28)
+                minWidth = touchTargetDp(context, 44)
+                minHeight = touchTargetDp(context, 36)
                 setPadding(0, 0, 0, 0)
                 gravity = Gravity.CENTER
             }

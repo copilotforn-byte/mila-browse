@@ -2,11 +2,9 @@ package com.milagrobrowser.app
 
 import android.app.Activity
 import android.app.AlertDialog
-import android.graphics.Color
 import android.view.Gravity
 import android.view.View
 import android.widget.BaseAdapter
-import android.widget.EditText
 import android.widget.GridView
 import android.widget.ImageView
 import android.widget.LinearLayout
@@ -20,27 +18,21 @@ object ProfileIconPicker {
             orientation = LinearLayout.VERTICAL
             setPadding(UiKit.dp(activity, 12), UiKit.dp(activity, 10), UiKit.dp(activity, 12), UiKit.dp(activity, 8))
         }
-        val custom = TextView(activity).apply {
-            text = activity.getString(R.string.add_page_title_and_fetch_favicon)
-            textSize = 13f
-            gravity = Gravity.CENTER
-            setTextColor(palette.accent)
-            background = UiKit.shape(palette.accentSoft, 16f, null, context = activity)
-            setPadding(UiKit.dp(activity, 14), UiKit.dp(activity, 10), UiKit.dp(activity, 14), UiKit.dp(activity, 10))
-            UiKit.quiet(this)
+        lateinit var dialog: AlertDialog
+        val custom = MilaComponents.primaryAction(
+            activity, palette, "Add page favicon", R.drawable.ic_add
+        ) {
+            ProfileFaviconDialog.show(activity, profile) {
+                dialog.dismiss()
+                onChanged()
+            }
         }
-        panel.addView(custom, LinearLayout.LayoutParams(-1, UiKit.dp(activity, 42)).apply {
+        panel.addView(custom, LinearLayout.LayoutParams(-1, UiKit.touchTargetDp(activity, 42)).apply {
             bottomMargin = UiKit.dp(activity, 8)
         })
-        val search = EditText(activity).apply {
-            hint = "Search websites"
-            isSingleLine = true
+        val search = MilaComponents.searchField(activity, palette, "Search websites").apply {
             textSize = 13f
-            setTextColor(palette.text)
-            setHintTextColor(palette.muted)
             setPadding(UiKit.dp(activity, 13), 0, UiKit.dp(activity, 13), 0)
-            background = UiKit.inputBackground(activity, palette, 13f)
-            backgroundTintList = android.content.res.ColorStateList.valueOf(Color.TRANSPARENT)
         }
         panel.addView(search, LinearLayout.LayoutParams(-1, UiKit.dp(activity, 42)).apply {
             bottomMargin = UiKit.dp(activity, 8)
@@ -57,7 +49,7 @@ object ProfileIconPicker {
             isFocusable = true
             isFocusableInTouchMode = true
         }
-        val dialog = AlertDialog.Builder(activity).setTitle("Choose profile favicon").setView(panel)
+        dialog = AlertDialog.Builder(activity).setTitle("Choose profile favicon").setView(panel)
             .setNegativeButton("Close", null).create()
         val adapter = object : BaseAdapter() {
             override fun getCount(): Int = filtered.size
@@ -88,6 +80,12 @@ object ProfileIconPicker {
                         topMargin = UiKit.dp(activity, 3)
                     })
                 }
+                val selected = site.key == profile.icon && profile.iconUri.isNullOrBlank()
+                cell.background = UiKit.rippleBackground(
+                    activity, palette,
+                    if (selected) palette.accentSoft else palette.surface,
+                    13f, if (selected) palette.accent else palette.outline
+                )
                 val image = cell.findViewWithTag<ImageView>("profile_favicon")
                 image.setImageDrawable(null)
                 image.imageTintList = null
@@ -98,7 +96,7 @@ object ProfileIconPicker {
                 image.contentDescription = site.label
                 cell.findViewWithTag<TextView>("profile_favicon_label")?.apply {
                     text = site.label
-                    setTextColor(if (site.key == profile.icon && profile.iconUri.isNullOrBlank()) palette.accent else palette.text)
+                    setTextColor(if (selected) palette.accent else palette.text)
                 }
                 cell.contentDescription = site.label
                 cell.layoutParams = android.widget.AbsListView.LayoutParams(-1, UiKit.dp(activity, 78))
@@ -108,12 +106,6 @@ object ProfileIconPicker {
         }
         grid.adapter = adapter
         panel.addView(grid, LinearLayout.LayoutParams(-1, UiKit.dp(activity, 350)))
-        custom.setOnClickListener {
-            ProfileFaviconDialog.show(activity, profile) {
-                dialog.dismiss()
-                onChanged()
-            }
-        }
         grid.setOnItemClickListener { _, _, index, _ ->
             Profiles.setIcon(activity, profile.id, filtered[index].key)
             dialog.dismiss()

@@ -82,6 +82,13 @@ fun main() {
     check(BrowserAddressPolicy.resolve("999.999.999.999", { "search:$it" }) == "search:999.999.999.999")
     check(!BrowserAddressPolicy.isWebDestination("file:///etc/passwd"))
     check(!BrowserAddressPolicy.isWebDestination("javascript:alert(1)"))
+    check(MilaUiPolicy.accentForeground(0xff000000.toInt()) == 0xffffffff.toInt())
+    check(MilaUiPolicy.accentForeground(0xffffffff.toInt()) == 0xff000000.toInt())
+    check(MilaUiPolicy.accentForeground(0xffffd54f.toInt()) == 0xff000000.toInt())
+    check(MilaUiPolicy.accentForeground(0xff1a237e.toInt()) == 0xffffffff.toInt())
+    check(MilaUiPolicy.touchTargetSize(40, largeTargets = false) == 40)
+    check(MilaUiPolicy.touchTargetSize(40, largeTargets = true) == 48)
+    check(MilaUiPolicy.touchTargetSize(56, largeTargets = true) == 56)
     check(BrowserSuggestionPolicy.shouldShow(true, privateSession = false, addressFocused = true))
     check(!BrowserSuggestionPolicy.shouldShow(false, privateSession = false, addressFocused = true))
     check(!BrowserSuggestionPolicy.shouldShow(true, privateSession = true, addressFocused = true))
@@ -215,5 +222,5 @@ fun main() {
         val shortPhone = BrowserLayoutPolicy.resolve(412, 690, false, false)
         check(shortPhone.compactControls)
     }
-    println("Browser core checks passed: address policy 19, suggestion policy 4, navigation-state 22, recovery-gate 7, renderer-pool 5, pop-up policy 5, memory policy 6, search catalog 6, profile routing 14, tab-session 9, adaptive layout 12")
+    println("Browser core checks passed: address policy 19, suggestion policy 4, UI policy 7, navigation-state 22, recovery-gate 7, renderer-pool 5, pop-up policy 5, memory policy 6, search catalog 6, profile routing 14, tab-session 9, adaptive layout 12")
 }

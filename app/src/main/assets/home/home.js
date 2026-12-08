@@ -16,15 +16,15 @@
     const parsed = new URL(rawUrl);
     const origin = parsed.origin;
     const hostname = parsed.hostname.toLowerCase();
-    const key = 'mila-favicon-v4:' + hostname;
+    const key = 'mila-favicon-v5:' + hostname;
     const candidates = [];
     try {
       const cached = localStorage.getItem(key);
       if (cached) candidates.push(cached);
     } catch (_) { /* Storage can be disabled by the WebView provider. */ }
     candidates.push(
-      'https://www.google.com/s2/favicons?domain_url=' + encodeURIComponent(origin) + '&sz=128',
       origin + '/favicon.ico',
+      'https://www.google.com/s2/favicons?domain_url=' + encodeURIComponent(origin) + '&sz=128',
       'https://icons.duckduckgo.com/ip3/' + hostname + '.ico'
     );
     return { key, candidates: [...new Set(candidates)] };
@@ -76,6 +76,7 @@
     const root = document.documentElement;
     const accent = state.accent || '#087f6f';
     root.style.setProperty('--accent', accent);
+    root.style.setProperty('--accent-ink', state.accentForeground || '#ffffff');
     root.style.setProperty('--accent-secondary', state.accentSecondary || accent);
     root.style.setProperty('--accent-tertiary', state.accentTertiary || state.accentSecondary || accent);
     const strength = Math.max(0.0, Math.min(1.0, Number(state.accentStrength) || 0.56));
@@ -235,7 +236,7 @@
   window.reloadShortcutFavicon = function (url) {
     try {
       const hostname = new URL(url).hostname.toLowerCase();
-      localStorage.removeItem('mila-favicon-v4:' + hostname);
+      localStorage.removeItem('mila-favicon-v5:' + hostname);
     } catch (_) { /* Invalid old shortcuts are ignored. */ }
     rendered.bookmarks = false;
     rendered.recent = false;

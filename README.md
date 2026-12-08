@@ -1,4 +1,4 @@
-# Mila Browse 0.20.55
+# Mila Browse 0.20.57
 
 Mila Browse is a native Android browser built on the device's Android System WebView. The engine is supplied by Android / the installed WebView provider; Mila Browse does not bundle a second Chromium engine.
 
@@ -45,16 +45,16 @@ Some identity providers reject OAuth requests inside embedded WebViews. In parti
 ```
 
 - Application ID: `com.milagrobrowser.app`
-- Version: `0.20.55` (versionCode 85)
+- Version: `0.20.57` (versionCode 87)
 - Minimum Android: 9 (API 28)
 
 ## Verification
 
-For **0.20.55**, a clean `:app:assembleRelease` and `:app:lintRelease` completed successfully; Android lint reports no issues. `verifyBrowserCorePolicies` passed **109 deterministic JVM assertions** covering URL entry, suggestion preferences, navigation-state transitions, renderer recovery gating, renderer budgeting, popup policy, memory trim behavior, search engines, profile routing, tab-session invariants and adaptive Android window classes.
+For **0.20.57**, a clean `clean verifyBrowserCorePolicies :app:lintRelease :app:assembleRelease` run completed successfully. Android lint reports no issues. `verifyBrowserCorePolicies` passed **116 deterministic JVM assertions** covering URL entry, suggestion preferences, navigation state, renderer recovery, renderer budgeting, popup policy, memory trim behavior, UI contrast/touch targets, search engines, profile routing, tab-session invariants and adaptive Android window classes.
 
-The signed APK is **747,278 bytes**, ZIP-aligned and verified with APK Signature Scheme v3. The public GoFile page [`MilaBrowse-0.20.55.apk`](https://gofile.io/d/IhmUJ0Ue) was opened in Chrome and its download compared byte-for-byte with the local signed build. SHA-256: `592bfb70b976d8085a59985bbcf805cc939cb95cb95965380888384a64006693`. MD5: `6db78401036176132350f190b16dc909`.
+The signed APK is **747,278 bytes**, ZIP-aligned and verified with APK Signature Scheme v3. The public GoFile page [`MilaBrowse-0.20.57.apk`](https://gofile.io/d/g3C5GH8u) was opened in Chrome, downloaded and compared byte-for-byte with the local signed build. SHA-256: `878e5ebb46a4de59c24c21d6c4392dfa3843a26f786a249fad6562f0a126aae4`. MD5: `101993a5315f901c7ea437bcbad2fd30`.
 
-The APK is signed with the same Android Debug keystore certificate used by the preceding development builds, preserving update-signature continuity. This is not a production-managed signing certificate. No physical Android installation, Android System WebView provider matrix, real multi-profile cookie-isolation test, Google sign-in test or website-freeze stress test was run. JVM policy tests do not replace Android instrumentation or real-device regression testing. Kotlin deprecation and unused-result compiler warnings remain separate from the clean Android lint report.
+The APK uses the same Android Debug keystore certificate as prior development releases, preserving update-signature continuity. This is not a production-managed signing certificate. No physical Android installation, Android System WebView provider matrix, multi-profile cookie-isolation, Google sign-in or website-freeze stress test was run. JVM policy tests do not replace Android instrumentation or real-device regression testing. Kotlin deprecation warnings remain separate from the clean Android lint report.
 
 
 ## Icon assets
@@ -121,7 +121,7 @@ The reported website freezes still require repeatable device-side testing agains
 - Android windows at 840dp and wider show a horizontal tab strip. Hardware keyboard/mouse on expanded Android windows enables a desktop-style navigation bar and Ctrl/Alt browser shortcuts. The UI recomputes when the Android window size or input-device configuration changes.
 - This repository has only an Android application module. The expanded-window UI is not a native Windows/macOS/Linux desktop browser; a separate desktop app and browser engine are not included.
 
-The 0.20.55 source still delegates page rendering to the installed Android System WebView. It does not ship Chromium, a first-party password vault, web push/notification permission UI, or an integrated translation engine. Android Autofill remains the password integration and page translation remains a Google Translate hand-off. The updated UI has not been visually certified on a physical phone, tablet or ChromeOS device in this build environment.
+The 0.20.57 source still delegates page rendering to the installed Android System WebView. It does not ship Chromium, a first-party password vault, web push/notification permission UI, or an integrated translation engine. Android Autofill remains the password integration and page translation remains a Google Translate hand-off. The updated UI has not been visually certified on a physical phone, tablet or ChromeOS device in this build environment.
 
 
 
@@ -135,3 +135,21 @@ The 0.20.55 source still delegates page rendering to the installed Android Syste
 - Expanded deterministic core checks to 109 assertions.
 
 Build validation does not replace Android device testing. This release candidate has not been installed on a physical device and does not resolve the limitations listed above: there is no first-party password vault, integrated translator, web-push notification stack, or native Windows/macOS/Linux target.
+
+
+## Unified UI repair (0.20.57)
+
+- Introduced `MilaComponents` for compact screen headers, section titles, cards, settings rows/toggles, selected chips, primary actions, search inputs and empty states. Settings, downloads, profiles, browser filters, site data and site permissions now share these primitives.
+- Standardized headers across Settings, Downloads, Site Data and Site Permissions; removed the redundant Site Data subtitle and reduced empty-state text.
+- Unified ripple feedback, corner radii, row spacing and chip states across the tab switcher, bookmark/history lists, downloads and profile tiles.
+- Fixed profile tile titles to use the profile's own palette, rather than the app-global text color.
+- Replaced the start-page CSS-drawn pseudo icons with small inline SVG icons. Accent foregrounds now use a luminance contrast policy, including start-page search/add controls and native primary actions.
+- Quick Access fallback initials no longer imitate bordered favicon tiles. Favicon loading prefers the website's own `/favicon.ico` before remote fallback services, and the cache namespace was advanced so stale remote icons are not retained.
+- Corrected accessibility sizing: large touch targets enlarge controls only, not gutters, cards, and general layout dimensions. Toolbar controls and horizontally scrolling chips honor the preference.
+- Soft, Medium and Strong tint values now have more clearly separated levels while retaining muted surfaces.
+- Unified the Userscripts manager, script editor, profile favicon picker and custom favicon dialog with the same components and profile-specific palette.
+- Script editor inputs, action buttons and empty states now use the same shared surfaces and contrast-aware action colors; duplicate “New script” actions were removed from the manager header/content stack.
+- Removed the old unused “add page title and fetch favicon” resource label.
+- Expanded deterministic core coverage to 116 assertions, including accent foreground selection and touch-target sizing.
+
+The homepage was checked in a local desktop-browser preview in light and dark palettes. All native screen source compiles and passes static lint; it was not run on a handset or emulator. Full visual QA at phone density, font scaling and Android device configurations remains outstanding.

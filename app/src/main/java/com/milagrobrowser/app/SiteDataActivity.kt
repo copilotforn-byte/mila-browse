@@ -89,17 +89,13 @@ open class SiteDataActivity : Activity() {
             setPadding(inset, UiKit.dp(this@SiteDataActivity, 8), inset, UiKit.dp(this@SiteDataActivity, 8))
             setBackgroundColor(palette.background)
         }
-        val header = LinearLayout(this).apply { gravity = Gravity.CENTER_VERTICAL }
-        header.addView(UiKit.iconButton(this, R.drawable.ic_back, palette, "Back", 40) { finish() })
-        header.addView(UiKit.text(this, "Site data", 20f, palette.text, true),
-            LinearLayout.LayoutParams(0, -2, 1f).apply { leftMargin = UiKit.dp(this@SiteDataActivity, 8) })
-        header.addView(UiKit.iconButton(this, R.drawable.ic_add, palette, "Clear data for a website", 40) { promptSite() })
-        header.addView(UiKit.iconButton(this, R.drawable.ic_refresh, palette, "Refresh site list", 40) { loadOrigins() })
-        root.addView(header)
-        root.addView(UiKit.text(this, "Stored by websites in this profile", 12f, palette.muted).apply {
-            setPadding(UiKit.dp(this@SiteDataActivity, 8), UiKit.dp(this@SiteDataActivity, 5),
-                UiKit.dp(this@SiteDataActivity, 8), UiKit.dp(this@SiteDataActivity, 10))
-        })
+        root.addView(MilaComponents.screenHeader(
+            this, palette, "Site data", onBack = { finish() },
+            actions = listOf(
+                MilaComponents.HeaderAction(R.drawable.ic_add, "Clear data for a website", ::promptSite),
+                MilaComponents.HeaderAction(R.drawable.ic_refresh, "Refresh site list", ::loadOrigins)
+            )
+        ))
         val scroll = ScrollView(this).apply {
             overScrollMode = View.OVER_SCROLL_NEVER
             isFillViewport = true
@@ -164,14 +160,10 @@ open class SiteDataActivity : Activity() {
     private fun renderOrigins(origins: List<OriginEntry>) {
         content.removeAllViews()
         if (origins.isEmpty()) {
-            content.addView(UiKit.text(this, "No stored site data", 15f, palette.text, true).apply {
-                gravity = Gravity.CENTER
-                setPadding(0, UiKit.dp(this@SiteDataActivity, 45), 0, UiKit.dp(this@SiteDataActivity, 8))
-            })
-            content.addView(UiKit.text(this, "Websites appear here after they store cookies or other site data.", 12f, palette.muted).apply {
-                gravity = Gravity.CENTER
-                setPadding(UiKit.dp(this@SiteDataActivity, 22), 0, UiKit.dp(this@SiteDataActivity, 22), 0)
-            })
+            content.addView(MilaComponents.emptyState(
+                this, palette, R.drawable.ic_web, "No stored site data",
+                "Sites appear here when they store data."
+            ))
             return
         }
 
@@ -187,7 +179,7 @@ open class SiteDataActivity : Activity() {
                 gravity = Gravity.CENTER_VERTICAL
                 setPadding(UiKit.dp(this@SiteDataActivity, 13), UiKit.dp(this@SiteDataActivity, 11),
                     UiKit.dp(this@SiteDataActivity, 8), UiKit.dp(this@SiteDataActivity, 11))
-                background = UiKit.surfaceBackground(this@SiteDataActivity, palette, 15f)
+                background = UiKit.rippleBackground(this@SiteDataActivity, palette, palette.surface, 16f, palette.outline)
             }
             val labels = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
             labels.addView(UiKit.text(this, host.ifBlank { entry.origin }, 13.5f, palette.text, true).apply {

@@ -190,20 +190,19 @@ class SettingsActivity : Activity() {
                     insets
                 }
             }
-            val header = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL }
-            header.addView(UiKit.iconButton(this, R.drawable.ic_back, palette, "Back", 40) { navigateBack() }.apply {
-                layoutParams = LinearLayout.LayoutParams(dp(40), dp(40)).apply { rightMargin = dp(8) }
-            })
-            settingsHeaderTitle = UiKit.text(this, if (isProfileMode) "Customize profile" else "Settings", 20f, palette.text, true)
-            header.addView(settingsHeaderTitle, LinearLayout.LayoutParams(0, -2, 1f))
-            header.addView(UiKit.iconButton(this, R.drawable.ic_profile_layout, palette, "Profiles", 38) {
-                startActivity(Intent(this, MainActivity::class.java).addFlags(
-                    Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP
-                ))
-                @Suppress("DEPRECATION")
-                overridePendingTransition(0, 0)
-            }.apply { layoutParams = LinearLayout.LayoutParams(dp(40), dp(44)) })
-            root.addView(header)
+            val header = MilaComponents.screenHeader(
+                this, palette, if (isProfileMode) "Customize profile" else "Settings",
+                onBack = { navigateBack() },
+                actions = listOf(MilaComponents.HeaderAction(R.drawable.ic_profile_layout, "Profiles") {
+                    startActivity(Intent(this, MainActivity::class.java).addFlags(
+                        Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP
+                    ))
+                    @Suppress("DEPRECATION")
+                    overridePendingTransition(0, 0)
+                })
+            )
+            settingsHeaderTitle = header.findViewWithTag("screen_header_title")
+            root.addView(header, LinearLayout.LayoutParams(-1, UiKit.touchTargetDp(this, 48)))
             categoryStrip = LinearLayout(this).apply { layoutTransition = null; orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL }
             categoryScroller = android.widget.HorizontalScrollView(this).apply {
                 isHorizontalScrollBarEnabled = false
@@ -275,13 +274,16 @@ class SettingsActivity : Activity() {
                     setOnClickListener { selectCategory(category) }
                 }
                 categoryViews[category] = chip
-                categoryStrip.addView(chip, LinearLayout.LayoutParams(-2, dp(44)).apply { rightMargin = dp(7) })
+                categoryStrip.addView(chip, LinearLayout.LayoutParams(-2, UiKit.touchTargetDp(this, 44)).apply { rightMargin = dp(7) })
             }
         }
         categoryViews.forEach { (category, chip) ->
             val selected = category == selectedCategory
-            chip.background = if (selected) UiKit.selectedBackground(this, palette, 16f)
-                else UiKit.surfaceBackground(this, palette, 16f)
+            chip.background = UiKit.rippleBackground(
+                this, palette,
+                if (selected) palette.accentSoft else palette.surface, 16f,
+                if (selected) palette.accent else palette.outline
+            )
             chip.findViewWithTag<ImageView>("category_icon")?.imageTintList = android.content.res.ColorStateList.valueOf(
                 if (selected) palette.accent else palette.muted
             )
@@ -700,7 +702,7 @@ class SettingsActivity : Activity() {
         gravity = Gravity.CENTER
         setTextColor(palette.text)
         contentDescription = description
-        background = UiKit.shape(palette.surface, 13f, palette.outline, context = this@SettingsActivity)
+        background = UiKit.rippleBackground(this@SettingsActivity, palette, palette.surface, 13f, palette.outline)
         isClickable = true
         isFocusable = true
         UiKit.quiet(this)
@@ -709,84 +711,36 @@ class SettingsActivity : Activity() {
     }
 
     private fun section(parent: LinearLayout, title: String) {
-        parent.addView(UiKit.text(this, title, 13f, palette.muted, true).apply {
-            setPadding(dp(2), dp(14), dp(2), dp(6))
-        })
+        parent.addView(MilaComponents.sectionTitle(this, palette, title))
     }
 
     private fun card(parent: LinearLayout, build: LinearLayout.() -> Unit) {
-        val panel = LinearLayout(this).apply {
-            orientation = LinearLayout.VERTICAL
-            background = UiKit.surfaceBackground(this@SettingsActivity, palette, 15f)
-            setPadding(dp(12), dp(1), dp(12), dp(1))
-            build()
-        }
-        parent.addView(panel, LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = dp(8) })
+        parent.addView(MilaComponents.card(this, palette, content = build),
+            LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = dp(8) })
     }
 
     private fun LinearLayout.row(title: String, value: String, subtitle: String, action: () -> Unit) {
-        addView(LinearLayout(this@SettingsActivity).apply {
-            orientation = LinearLayout.HORIZONTAL
-            gravity = Gravity.CENTER_VERTICAL
-            minimumHeight = dp(54)
-            setPadding(dp(2), dp(10), dp(2), dp(10))
-            addView(UiKit.text(this@SettingsActivity, title, 14f, palette.text, false), LinearLayout.LayoutParams(0, -2, 1f))
-            addView(UiKit.text(this@SettingsActivity, value, 12f, palette.muted, false).apply { maxWidth = dp(132); maxLines = 1; ellipsize = android.text.TextUtils.TruncateAt.END })
-            addView(ImageView(this@SettingsActivity).apply {
-                setImageResource(R.drawable.ic_chevron_right)
-                imageTintList = android.content.res.ColorStateList.valueOf(palette.muted)
-                scaleType = ImageView.ScaleType.FIT_CENTER
-                setPadding(dp(5), dp(5), 0, dp(5))
-            }, LinearLayout.LayoutParams(dp(20), dp(20)))
-            UiKit.quiet(this)
-            setOnClickListener {
-                selectionAnchor = this
-                try { action() } finally { selectionAnchor = null }
-            }
+        addView(MilaComponents.settingsRow(this@SettingsActivity, palette, title, value) { item ->
+            selectionAnchor = item
+            try { action() } finally { selectionAnchor = null }
         })
     }
 
     private fun LinearLayout.rowWithAnchor(title: String, value: String, subtitle: String, action: (View) -> Unit) {
-        val item = LinearLayout(this@SettingsActivity).apply {
-            orientation = LinearLayout.HORIZONTAL
-            gravity = Gravity.CENTER_VERTICAL
-            minimumHeight = dp(54)
-            setPadding(dp(2), dp(10), dp(2), dp(10))
-            addView(UiKit.text(this@SettingsActivity, title, 14f, palette.text, false), LinearLayout.LayoutParams(0, -2, 1f))
-            addView(UiKit.text(this@SettingsActivity, value, 12f, palette.muted, false).apply {
-                maxWidth = dp(132); maxLines = 1; ellipsize = android.text.TextUtils.TruncateAt.END
-            })
-            addView(ImageView(this@SettingsActivity).apply {
-                setImageResource(R.drawable.ic_chevron_right)
-                imageTintList = android.content.res.ColorStateList.valueOf(palette.muted)
-                scaleType = ImageView.ScaleType.FIT_CENTER
-                setPadding(dp(5), dp(5), 0, dp(5))
-            }, LinearLayout.LayoutParams(dp(20), dp(20)))
-            UiKit.quiet(this)
-            setOnClickListener { action(this) }
-        }
-        addView(item)
+        addView(MilaComponents.settingsRow(this@SettingsActivity, palette, title, value, action))
     }
 
     private fun LinearLayout.toggleRow(title: String, subtitle: String, checked: Boolean, onChange: (Boolean) -> Unit) {
-        addView(LinearLayout(this@SettingsActivity).apply {
-            orientation = LinearLayout.HORIZONTAL
-            gravity = Gravity.CENTER_VERTICAL
-            minimumHeight = dp(52)
-            setPadding(dp(2), dp(7), 0, dp(7))
-            addView(UiKit.text(this@SettingsActivity, title, 14f, palette.text, false), LinearLayout.LayoutParams(0, -2, 1f))
-            addView(UiKit.togglePill(this@SettingsActivity, palette, checked) { value -> onChange(value) })
-        })
+        addView(MilaComponents.settingsToggleRow(this@SettingsActivity, palette, title, checked, onChange))
     }
 
     private fun divider(parent: LinearLayout) {
-        parent.addView(View(this).apply { setBackgroundColor(UiKit.dividerColor(palette)) },
-            LinearLayout.LayoutParams(-1, dp(1)).apply { leftMargin = dp(2); rightMargin = dp(2) })
+        parent.addView(MilaComponents.divider(this, palette))
     }
 
     private fun button(value: String, size: Float, action: () -> Unit) = TextView(this).apply {
         text = value; textSize = size; gravity = Gravity.CENTER; setTextColor(palette.text)
-        background = UiKit.shape(palette.field, 14f, context = this@SettingsActivity)
+        background = UiKit.rippleBackground(this@SettingsActivity, palette, palette.field, 14f)
         UiKit.quiet(this); setOnClickListener { action() }
     }
 
@@ -1289,12 +1243,14 @@ class SettingsActivity : Activity() {
             setPadding(dp(2), dp(9), dp(2), 0)
         }
         fun actionButton(label: String, emphasized: Boolean, action: () -> Unit): TextView = UiKit.text(
-            this, label, 12f, if (emphasized) Color.WHITE else palette.accent, true
+            this, label, 12f, if (emphasized) UiKit.onAccent(palette) else palette.accent, true
         ).apply {
             gravity = Gravity.CENTER
             minHeight = dp(40)
-            background = if (emphasized) UiKit.shape(palette.accent, 13f, null, context = this@SettingsActivity)
-                else UiKit.selectedBackground(this@SettingsActivity, palette, 13f)
+            background = UiKit.rippleBackground(
+                this@SettingsActivity, palette,
+                if (emphasized) palette.accent else palette.accentSoft, 13f
+            )
             setPadding(dp(10), dp(6), dp(10), dp(6))
             UiKit.quiet(this)
             setOnClickListener { action() }
