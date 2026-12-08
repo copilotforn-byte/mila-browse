@@ -1035,7 +1035,7 @@ open class BrowserActivity : Activity(), ProfileSessionOwner {
         val signature = tabs.joinToString("|") { tab ->
             "${tab.sessionId}:${tab.title}:${tab.url}:${tab === activeTab}:${tab.favicon?.hashCode() ?: 0}"
         }
-        if (signature == desktopTabsSignature && host.childCount != 0) return
+        if (signature == desktopTabsSignature && host.isNotEmpty()) return
         desktopTabsSignature = signature
         host.removeAllViews()
         tabs.forEach { tab ->
