@@ -1,0 +1,47 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,viewport-fit=cover">
+<meta name="color-scheme" content="dark light">
+<meta name="theme-color" content="#101719">
+<title>New tab</title>
+<link rel="stylesheet" href="/assets/home/style.css?v=052">
+</head>
+<body>
+<main class="page">
+  <form class="search" onsubmit="doSearch(event)" role="search">
+    <span class="search-symbol" aria-hidden="true"></span>
+    <input id="query" type="search" autocomplete="off" autocapitalize="none" spellcheck="false" placeholder="Search or enter address">
+    <button type="submit" aria-label="Search" class="search-submit"><span class="search-submit-icon" aria-hidden="true"></span></button>
+  </form>
+
+  <div class="content-pills" id="content-pills">
+    <section class="pill-card" id="quick-card">
+      <div class="pill-heading">
+        <button class="pill-toggle" type="button" aria-expanded="false" aria-controls="quick-panel" onclick="togglePanel('quick')">
+          <span class="pill-icon quick-icon" aria-hidden="true"></span><span class="pill-title">Quick access</span><span class="pill-chevron" aria-hidden="true"></span>
+        </button>
+        <button id="add-shortcut-button" class="pill-add" type="button" aria-label="Add quick access" onclick="addShortcut()">+</button>
+      </div>
+      <div class="pill-details" id="quick-panel"><div class="details-inner"><div class="shortcuts" id="shortcuts"></div><div id="quick-empty" class="quick-empty" hidden></div></div></div>
+    </section>
+
+    <section class="pill-card">
+      <button class="pill-toggle" type="button" aria-expanded="false" aria-controls="bookmarks-panel" onclick="togglePanel('bookmarks')">
+        <span class="pill-icon bookmark-icon" aria-hidden="true"></span><span class="pill-title">Bookmarks</span><span class="pill-chevron" aria-hidden="true"></span>
+      </button>
+      <div class="pill-details" id="bookmarks-panel"><div class="details-inner"><div id="bookmarks" class="link-list"></div></div></div>
+    </section>
+
+    <section class="pill-card">
+      <button class="pill-toggle" type="button" aria-expanded="false" aria-controls="recent-panel" onclick="togglePanel('recent')">
+        <span class="pill-icon recent-icon" aria-hidden="true"></span><span class="pill-title">Recent visits</span><span class="pill-chevron" aria-hidden="true"></span>
+      </button>
+      <div class="pill-details" id="recent-panel"><div class="details-inner"><div id="recent" class="link-list"></div></div></div>
+    </section>
+  </div>
+</main>
+<script src="/assets/home/home.js?v=052"></script>
+</body>
+</html>

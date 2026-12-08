@@ -1,0 +1,1262 @@
+1<?xml version="1.0" encoding="utf-8"?>
+2<manifest xmlns:android="http://schemas.android.com/apk/res/android"
+3    package="com.milagrobrowser.app"
+4    android:versionCode="82"
+5    android:versionName="0.20.52" >
+6
+7    <uses-sdk
+7-->INJECTED
+8        android:minSdkVersion="28"
+8-->INJECTED
+9        android:targetSdkVersion="37" />
+9-->INJECTED
+10
+11    <uses-permission android:name="android.permission.INTERNET" />
+11-->/workspace/mila/app/src/main/AndroidManifest.xml:2:5-67
+11-->/workspace/mila/app/src/main/AndroidManifest.xml:2:22-64
+12    <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
+12-->/workspace/mila/app/src/main/AndroidManifest.xml:3:5-79
+12-->/workspace/mila/app/src/main/AndroidManifest.xml:3:22-76
+13    <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
+13-->/workspace/mila/app/src/main/AndroidManifest.xml:4:5-83
+13-->/workspace/mila/app/src/main/AndroidManifest.xml:4:22-80
+14    <uses-permission
+14-->/workspace/mila/app/src/main/AndroidManifest.xml:5:5-108
+15        android:name="android.permission.WRITE_EXTERNAL_STORAGE"
+15-->/workspace/mila/app/src/main/AndroidManifest.xml:5:22-78
+16        android:maxSdkVersion="28" />
+16-->/workspace/mila/app/src/main/AndroidManifest.xml:5:79-105
+17    <uses-permission android:name="android.permission.CAMERA" />
+17-->/workspace/mila/app/src/main/AndroidManifest.xml:6:5-65
+17-->/workspace/mila/app/src/main/AndroidManifest.xml:6:22-62
+18    <uses-permission android:name="android.permission.RECORD_AUDIO" />
+18-->/workspace/mila/app/src/main/AndroidManifest.xml:7:5-71
+18-->/workspace/mila/app/src/main/AndroidManifest.xml:7:22-68
+19    <uses-permission android:name="android.permission.ACCESS_FINE_LOCATION" />
+19-->/workspace/mila/app/src/main/AndroidManifest.xml:8:5-79
+19-->/workspace/mila/app/src/main/AndroidManifest.xml:8:22-76
+20    <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION" />
+20-->/workspace/mila/app/src/main/AndroidManifest.xml:9:5-81
+20-->/workspace/mila/app/src/main/AndroidManifest.xml:9:22-78
+21
+22    <uses-feature
+22-->/workspace/mila/app/src/main/AndroidManifest.xml:10:5-85
+23        android:name="android.hardware.camera"
+23-->/workspace/mila/app/src/main/AndroidManifest.xml:10:19-57
+24        android:required="false" />
+24-->/workspace/mila/app/src/main/AndroidManifest.xml:10:58-82
+25    <uses-feature
+25-->/workspace/mila/app/src/main/AndroidManifest.xml:11:5-89
+26        android:name="android.hardware.microphone"
+26-->/workspace/mila/app/src/main/AndroidManifest.xml:11:19-61
+27        android:required="false" />
+27-->/workspace/mila/app/src/main/AndroidManifest.xml:11:62-86
+28    <uses-feature
+28-->/workspace/mila/app/src/main/AndroidManifest.xml:12:5-87
+29        android:name="android.hardware.location"
+29-->/workspace/mila/app/src/main/AndroidManifest.xml:12:19-59
+30        android:required="false" />
+30-->/workspace/mila/app/src/main/AndroidManifest.xml:12:60-84
+31
+32    <queries>
+32-->/workspace/mila/app/src/main/AndroidManifest.xml:14:5-27:15
+33        <intent>
+33-->/workspace/mila/app/src/main/AndroidManifest.xml:15:9-19:18
+34            <action android:name="android.intent.action.VIEW" />
+34-->/workspace/mila/app/src/main/AndroidManifest.xml:16:13-65
+34-->/workspace/mila/app/src/main/AndroidManifest.xml:16:21-62
+35
+36            <category android:name="android.intent.category.BROWSABLE" />
+36-->/workspace/mila/app/src/main/AndroidManifest.xml:17:13-74
+36-->/workspace/mila/app/src/main/AndroidManifest.xml:17:23-71
+37
+38            <data android:scheme="https" />
+38-->/workspace/mila/app/src/main/AndroidManifest.xml:18:13-44
+38-->/workspace/mila/app/src/main/AndroidManifest.xml:18:19-41
+39        </intent>
+40        <intent>
+40-->/workspace/mila/app/src/main/AndroidManifest.xml:20:9-24:18
+41            <action android:name="android.intent.action.VIEW" />
+41-->/workspace/mila/app/src/main/AndroidManifest.xml:16:13-65
+41-->/workspace/mila/app/src/main/AndroidManifest.xml:16:21-62
+42
+43            <category android:name="android.intent.category.BROWSABLE" />
+43-->/workspace/mila/app/src/main/AndroidManifest.xml:17:13-74
+43-->/workspace/mila/app/src/main/AndroidManifest.xml:17:23-71
+44
+45            <data android:scheme="http" />
+45-->/workspace/mila/app/src/main/AndroidManifest.xml:18:13-44
+45-->/workspace/mila/app/src/main/AndroidManifest.xml:18:19-41
+46        </intent>
+47        <intent>
+47-->/workspace/mila/app/src/main/AndroidManifest.xml:25:9-86
+48            <action android:name="android.media.action.IMAGE_CAPTURE" />
+48-->/workspace/mila/app/src/main/AndroidManifest.xml:25:17-77
+48-->/workspace/mila/app/src/main/AndroidManifest.xml:25:25-74
+49        </intent>
+50        <intent>
+50-->/workspace/mila/app/src/main/AndroidManifest.xml:26:9-86
+51            <action android:name="android.media.action.VIDEO_CAPTURE" />
+51-->/workspace/mila/app/src/main/AndroidManifest.xml:26:17-77
+51-->/workspace/mila/app/src/main/AndroidManifest.xml:26:25-74
+52        </intent>
+53    </queries>
+54
+55    <permission
+55-->[androidx.core:core:1.19.1] /home/user/.gradle/caches/9.9.3/transforms/6e266ff58f604b48b18ea63084cebf25/transformed/core-1.19.1/AndroidManifest.xml:22:5-24:47
+56        android:name="com.milagrobrowser.app.DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION"
+56-->[androidx.core:core:1.19.1] /home/user/.gradle/caches/9.9.3/transforms/6e266ff58f604b48b18ea63084cebf25/transformed/core-1.19.1/AndroidManifest.xml:23:9-81
+57        android:protectionLevel="signature" />
+57-->[androidx.core:core:1.19.1] /home/user/.gradle/caches/9.9.3/transforms/6e266ff58f604b48b18ea63084cebf25/transformed/core-1.19.1/AndroidManifest.xml:24:9-44
+58
+59    <uses-permission android:name="com.milagrobrowser.app.DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION" />
+59-->[androidx.core:core:1.19.1] /home/user/.gradle/caches/9.9.3/transforms/6e266ff58f604b48b18ea63084cebf25/transformed/core-1.19.1/AndroidManifest.xml:26:5-97
+59-->[androidx.core:core:1.19.1] /home/user/.gradle/caches/9.9.3/transforms/6e266ff58f604b48b18ea63084cebf25/transformed/core-1.19.1/AndroidManifest.xml:26:22-94
+60
+61    <application
+61-->/workspace/mila/app/src/main/AndroidManifest.xml:29:5-551:19
+62        android:name="com.milagrobrowser.app.MilaApplication"
+62-->/workspace/mila/app/src/main/AndroidManifest.xml:30:9-40
+63        android:allowBackup="false"
+63-->/workspace/mila/app/src/main/AndroidManifest.xml:31:9-36
+64        android:appComponentFactory="androidx.core.app.CoreComponentFactory"
+64-->[androidx.core:core:1.19.1] /home/user/.gradle/caches/9.9.3/transforms/6e266ff58f604b48b18ea63084cebf25/transformed/core-1.19.1/AndroidManifest.xml:28:18-86
+65        android:dataExtractionRules="@xml/data_extraction_rules"
+65-->/workspace/mila/app/src/main/AndroidManifest.xml:33:9-65
+66        android:debuggable="true"
+67        android:extractNativeLibs="false"
+67-->INJECTED
+68        android:fullBackupContent="@xml/backup_rules"
+68-->/workspace/mila/app/src/main/AndroidManifest.xml:32:9-54
+69        android:hardwareAccelerated="true"
+69-->/workspace/mila/app/src/main/AndroidManifest.xml:34:9-43
+70        android:icon="@mipmap/mila_launcher"
+70-->/workspace/mila/app/src/main/AndroidManifest.xml:35:9-45
+71        android:label="Mila Browse"
+71-->/workspace/mila/app/src/main/AndroidManifest.xml:37:9-36
+72        android:roundIcon="@mipmap/mila_launcher"
+72-->/workspace/mila/app/src/main/AndroidManifest.xml:36:9-50
+73        android:supportsRtl="true"
+73-->/workspace/mila/app/src/main/AndroidManifest.xml:38:9-35
+74        android:theme="@style/AppTheme.Light"
+74-->/workspace/mila/app/src/main/AndroidManifest.xml:39:9-46
+75        android:usesCleartextTraffic="false" >
+75-->/workspace/mila/app/src/main/AndroidManifest.xml:40:9-45
+76        <receiver
+76-->/workspace/mila/app/src/main/AndroidManifest.xml:41:9-48:20
+77            android:name="com.milagrobrowser.app.DownloadCompletedReceiver"
+77-->/workspace/mila/app/src/main/AndroidManifest.xml:42:13-54
+78            android:exported="false"
+78-->/workspace/mila/app/src/main/AndroidManifest.xml:44:13-37
+79            android:process=":download_manager" >
+79-->/workspace/mila/app/src/main/AndroidManifest.xml:43:13-48
+80            <intent-filter>
+80-->/workspace/mila/app/src/main/AndroidManifest.xml:45:13-47:29
+81                <action android:name="android.intent.action.DOWNLOAD_COMPLETE" />
+81-->/workspace/mila/app/src/main/AndroidManifest.xml:46:17-82
+81-->/workspace/mila/app/src/main/AndroidManifest.xml:46:25-79
+82            </intent-filter>
+83        </receiver>
+84
+85        <provider
+85-->INJECTED
+86            android:name="androidx.core.content.FileProvider"
+86-->/workspace/mila/app/src/main/AndroidManifest.xml:50:13-62
+87            android:authorities="com.milagrobrowser.app.files"
+87-->INJECTED
+88            android:exported="false"
+88-->/workspace/mila/app/src/main/AndroidManifest.xml:52:13-37
+89            android:grantUriPermissions="true" >
+89-->/workspace/mila/app/src/main/AndroidManifest.xml:53:13-47
+90            <meta-data
+90-->/workspace/mila/app/src/main/AndroidManifest.xml:54:13-56:54
+91                android:name="android.support.FILE_PROVIDER_PATHS"
+91-->/workspace/mila/app/src/main/AndroidManifest.xml:55:17-67
+92                android:resource="@xml/file_paths" />
+92-->/workspace/mila/app/src/main/AndroidManifest.xml:56:17-51
+93        </provider>
+94
+95        <activity
+95-->/workspace/mila/app/src/main/AndroidManifest.xml:59:9-63:58
+96            android:name="com.milagrobrowser.app.UserScriptsActivity"
+96-->/workspace/mila/app/src/main/AndroidManifest.xml:60:13-48
+97            android:exported="false"
+97-->/workspace/mila/app/src/main/AndroidManifest.xml:62:13-37
+98            android:theme="@style/AppTheme.Internal.Light"
+98-->/workspace/mila/app/src/main/AndroidManifest.xml:61:13-59
+99            android:windowSoftInputMode="adjustResize" />
+99-->/workspace/mila/app/src/main/AndroidManifest.xml:63:13-55
+100        <activity
+100-->/workspace/mila/app/src/main/AndroidManifest.xml:64:9-68:58
+101            android:name="com.milagrobrowser.app.SettingsActivity"
+101-->/workspace/mila/app/src/main/AndroidManifest.xml:65:13-45
+102            android:exported="false"
+102-->/workspace/mila/app/src/main/AndroidManifest.xml:67:13-37
+103            android:theme="@style/AppTheme.Internal.Light"
+103-->/workspace/mila/app/src/main/AndroidManifest.xml:66:13-59
+104            android:windowSoftInputMode="adjustResize" />
+104-->/workspace/mila/app/src/main/AndroidManifest.xml:68:13-55
+105        <activity
+105-->INJECTED
+106            android:name="com.milagrobrowser.app.BrowserActivity"
+106-->/workspace/mila/app/src/main/AndroidManifest.xml:70:13-44
+107            android:alwaysRetainTaskState="true"
+107-->/workspace/mila/app/src/main/AndroidManifest.xml:73:13-49
+108            android:configChanges="keyboard|keyboardHidden|orientation|screenSize|smallestScreenSize"
+108-->/workspace/mila/app/src/main/AndroidManifest.xml:74:13-102
+109            android:exported="false"
+109-->/workspace/mila/app/src/main/AndroidManifest.xml:75:13-37
+110            android:taskAffinity="com.milagrobrowser.app.profiles.legacy"
+110-->INJECTED
+111            android:theme="@style/AppTheme.Internal.Light"
+111-->/workspace/mila/app/src/main/AndroidManifest.xml:71:13-59
+112            android:windowSoftInputMode="adjustResize" />
+112-->/workspace/mila/app/src/main/AndroidManifest.xml:76:13-55
+113        <activity
+113-->/workspace/mila/app/src/main/AndroidManifest.xml:77:9-81:58
+114            android:name="com.milagrobrowser.app.SiteDataActivity"
+114-->/workspace/mila/app/src/main/AndroidManifest.xml:78:13-45
+115            android:exported="false"
+115-->/workspace/mila/app/src/main/AndroidManifest.xml:80:13-37
+116            android:theme="@style/AppTheme.Internal.Light"
+116-->/workspace/mila/app/src/main/AndroidManifest.xml:79:13-59
+117            android:windowSoftInputMode="adjustResize" />
+117-->/workspace/mila/app/src/main/AndroidManifest.xml:81:13-55
+118        <activity
+118-->/workspace/mila/app/src/main/AndroidManifest.xml:82:9-86:58
+119            android:name="com.milagrobrowser.app.SitePermissionsActivity"
+119-->/workspace/mila/app/src/main/AndroidManifest.xml:83:13-52
+120            android:exported="false"
+120-->/workspace/mila/app/src/main/AndroidManifest.xml:85:13-37
+121            android:theme="@style/AppTheme.Internal.Light"
+121-->/workspace/mila/app/src/main/AndroidManifest.xml:84:13-59
+122            android:windowSoftInputMode="adjustResize" />
+122-->/workspace/mila/app/src/main/AndroidManifest.xml:86:13-55
+123        <activity
+123-->/workspace/mila/app/src/main/AndroidManifest.xml:87:9-91:58
+124            android:name="com.milagrobrowser.app.DownloadsActivity"
+124-->/workspace/mila/app/src/main/AndroidManifest.xml:88:13-46
+125            android:exported="false"
+125-->/workspace/mila/app/src/main/AndroidManifest.xml:90:13-37
+126            android:theme="@style/AppTheme.Internal.Light"
+126-->/workspace/mila/app/src/main/AndroidManifest.xml:89:13-59
+127            android:windowSoftInputMode="adjustResize" />
+127-->/workspace/mila/app/src/main/AndroidManifest.xml:91:13-55
+128        <activity
+128-->INJECTED
+129            android:name="com.milagrobrowser.app.PrivateBrowserActivity"
+129-->/workspace/mila/app/src/main/AndroidManifest.xml:93:13-51
+130            android:alwaysRetainTaskState="true"
+130-->/workspace/mila/app/src/main/AndroidManifest.xml:97:13-49
+131            android:configChanges="keyboard|keyboardHidden|orientation|screenSize|smallestScreenSize"
+131-->/workspace/mila/app/src/main/AndroidManifest.xml:98:13-102
+132            android:exported="false"
+132-->/workspace/mila/app/src/main/AndroidManifest.xml:99:13-37
+133            android:process=":web_private"
+133-->/workspace/mila/app/src/main/AndroidManifest.xml:94:13-43
+134            android:taskAffinity="com.milagrobrowser.app.private"
+134-->INJECTED
+135            android:theme="@style/AppTheme.Internal.Light"
+135-->/workspace/mila/app/src/main/AndroidManifest.xml:95:13-59
+136            android:windowSoftInputMode="adjustResize" />
+136-->/workspace/mila/app/src/main/AndroidManifest.xml:100:13-55
+137        <activity
+137-->INJECTED
+138            android:name="com.milagrobrowser.app.ProfileBrowserSlot00Activity"
+138-->/workspace/mila/app/src/main/AndroidManifest.xml:102:13-57
+139            android:alwaysRetainTaskState="true"
+139-->/workspace/mila/app/src/main/AndroidManifest.xml:106:13-49
+140            android:configChanges="keyboard|keyboardHidden|orientation|screenSize|smallestScreenSize"
+140-->/workspace/mila/app/src/main/AndroidManifest.xml:107:13-102
+141            android:exported="false"
+141-->/workspace/mila/app/src/main/AndroidManifest.xml:108:13-37
+142            android:process=":web_profile_00"
+142-->/workspace/mila/app/src/main/AndroidManifest.xml:103:13-46
+143            android:taskAffinity="com.milagrobrowser.app.profile.slot00"
+143-->INJECTED
+144            android:theme="@style/AppTheme.Internal.Light"
+144-->/workspace/mila/app/src/main/AndroidManifest.xml:104:13-59
+145            android:windowSoftInputMode="adjustResize" />
+145-->/workspace/mila/app/src/main/AndroidManifest.xml:109:13-55
+146
+147        <service
+147-->/workspace/mila/app/src/main/AndroidManifest.xml:110:9-113:40
+148            android:name="com.milagrobrowser.app.ProfileStorageSlot00Service"
+148-->/workspace/mila/app/src/main/AndroidManifest.xml:111:13-56
+149            android:exported="false"
+149-->/workspace/mila/app/src/main/AndroidManifest.xml:113:13-37
+150            android:process=":web_profile_00" />
+150-->/workspace/mila/app/src/main/AndroidManifest.xml:112:13-46
+151
+152        <activity
+152-->INJECTED
+153            android:name="com.milagrobrowser.app.ProfileBrowserSlot01Activity"
+153-->/workspace/mila/app/src/main/AndroidManifest.xml:115:13-57
+154            android:alwaysRetainTaskState="true"
+154-->/workspace/mila/app/src/main/AndroidManifest.xml:119:13-49
+155            android:configChanges="keyboard|keyboardHidden|orientation|screenSize|smallestScreenSize"
+155-->/workspace/mila/app/src/main/AndroidManifest.xml:120:13-102
+156            android:exported="false"
+156-->/workspace/mila/app/src/main/AndroidManifest.xml:121:13-37
+157            android:process=":web_profile_01"
+157-->/workspace/mila/app/src/main/AndroidManifest.xml:116:13-46
+158            android:taskAffinity="com.milagrobrowser.app.profile.slot01"
+158-->INJECTED
+159            android:theme="@style/AppTheme.Internal.Light"
+159-->/workspace/mila/app/src/main/AndroidManifest.xml:117:13-59
+160            android:windowSoftInputMode="adjustResize" />
+160-->/workspace/mila/app/src/main/AndroidManifest.xml:122:13-55
+161
+162        <service
+162-->/workspace/mila/app/src/main/AndroidManifest.xml:123:9-126:40
+163            android:name="com.milagrobrowser.app.ProfileStorageSlot01Service"
+163-->/workspace/mila/app/src/main/AndroidManifest.xml:124:13-56
+164            android:exported="false"
+164-->/workspace/mila/app/src/main/AndroidManifest.xml:126:13-37
+165            android:process=":web_profile_01" />
+165-->/workspace/mila/app/src/main/AndroidManifest.xml:125:13-46
+166
+167        <activity
+167-->INJECTED
+168            android:name="com.milagrobrowser.app.ProfileBrowserSlot02Activity"
+168-->/workspace/mila/app/src/main/AndroidManifest.xml:128:13-57
+169            android:alwaysRetainTaskState="true"
+169-->/workspace/mila/app/src/main/AndroidManifest.xml:132:13-49
+170            android:configChanges="keyboard|keyboardHidden|orientation|screenSize|smallestScreenSize"
+170-->/workspace/mila/app/src/main/AndroidManifest.xml:133:13-102
+171            android:exported="false"
+171-->/workspace/mila/app/src/main/AndroidManifest.xml:134:13-37
+172            android:process=":web_profile_02"
+172-->/workspace/mila/app/src/main/AndroidManifest.xml:129:13-46
+173            android:taskAffinity="com.milagrobrowser.app.profile.slot02"
+173-->INJECTED
+174            android:theme="@style/AppTheme.Internal.Light"
+174-->/workspace/mila/app/src/main/AndroidManifest.xml:130:13-59
+175            android:windowSoftInputMode="adjustResize" />
+175-->/workspace/mila/app/src/main/AndroidManifest.xml:135:13-55
+176
+177        <service
+177-->/workspace/mila/app/src/main/AndroidManifest.xml:136:9-139:40
+178            android:name="com.milagrobrowser.app.ProfileStorageSlot02Service"
+178-->/workspace/mila/app/src/main/AndroidManifest.xml:137:13-56
+179            android:exported="false"
+179-->/workspace/mila/app/src/main/AndroidManifest.xml:139:13-37
+180            android:process=":web_profile_02" />
+180-->/workspace/mila/app/src/main/AndroidManifest.xml:138:13-46
+181
+182        <activity
+182-->INJECTED
+183            android:name="com.milagrobrowser.app.ProfileBrowserSlot03Activity"
+183-->/workspace/mila/app/src/main/AndroidManifest.xml:141:13-57
+184            android:alwaysRetainTaskState="true"
+184-->/workspace/mila/app/src/main/AndroidManifest.xml:145:13-49
+185            android:configChanges="keyboard|keyboardHidden|orientation|screenSize|smallestScreenSize"
+185-->/workspace/mila/app/src/main/AndroidManifest.xml:146:13-102
+186            android:exported="false"
+186-->/workspace/mila/app/src/main/AndroidManifest.xml:147:13-37
+187            android:process=":web_profile_03"
+187-->/workspace/mila/app/src/main/AndroidManifest.xml:142:13-46
+188            android:taskAffinity="com.milagrobrowser.app.profile.slot03"
+188-->INJECTED
+189            android:theme="@style/AppTheme.Internal.Light"
+189-->/workspace/mila/app/src/main/AndroidManifest.xml:143:13-59
+190            android:windowSoftInputMode="adjustResize" />
+190-->/workspace/mila/app/src/main/AndroidManifest.xml:148:13-55
+191
+192        <service
+192-->/workspace/mila/app/src/main/AndroidManifest.xml:149:9-152:40
+193            android:name="com.milagrobrowser.app.ProfileStorageSlot03Service"
+193-->/workspace/mila/app/src/main/AndroidManifest.xml:150:13-56
+194            android:exported="false"
+194-->/workspace/mila/app/src/main/AndroidManifest.xml:152:13-37
+195            android:process=":web_profile_03" />
+195-->/workspace/mila/app/src/main/AndroidManifest.xml:151:13-46
+196
+197        <activity
+197-->INJECTED
+198            android:name="com.milagrobrowser.app.ProfileBrowserSlot04Activity"
+198-->/workspace/mila/app/src/main/AndroidManifest.xml:154:13-57
+199            android:alwaysRetainTaskState="true"
+199-->/workspace/mila/app/src/main/AndroidManifest.xml:158:13-49
+200            android:configChanges="keyboard|keyboardHidden|orientation|screenSize|smallestScreenSize"
+200-->/workspace/mila/app/src/main/AndroidManifest.xml:159:13-102
+201            android:exported="false"
+201-->/workspace/mila/app/src/main/AndroidManifest.xml:160:13-37
+202            android:process=":web_profile_04"
+202-->/workspace/mila/app/src/main/AndroidManifest.xml:155:13-46
+203            android:taskAffinity="com.milagrobrowser.app.profile.slot04"
+203-->INJECTED
+204            android:theme="@style/AppTheme.Internal.Light"
+204-->/workspace/mila/app/src/main/AndroidManifest.xml:156:13-59
+205            android:windowSoftInputMode="adjustResize" />
+205-->/workspace/mila/app/src/main/AndroidManifest.xml:161:13-55
+206
+207        <service
+207-->/workspace/mila/app/src/main/AndroidManifest.xml:162:9-165:40
+208            android:name="com.milagrobrowser.app.ProfileStorageSlot04Service"
+208-->/workspace/mila/app/src/main/AndroidManifest.xml:163:13-56
+209            android:exported="false"
+209-->/workspace/mila/app/src/main/AndroidManifest.xml:165:13-37
+210            android:process=":web_profile_04" />
+210-->/workspace/mila/app/src/main/AndroidManifest.xml:164:13-46
+211
+212        <activity
+212-->INJECTED
+213            android:name="com.milagrobrowser.app.ProfileBrowserSlot05Activity"
+213-->/workspace/mila/app/src/main/AndroidManifest.xml:167:13-57
+214            android:alwaysRetainTaskState="true"
+214-->/workspace/mila/app/src/main/AndroidManifest.xml:171:13-49
+215            android:configChanges="keyboard|keyboardHidden|orientation|screenSize|smallestScreenSize"
+215-->/workspace/mila/app/src/main/AndroidManifest.xml:172:13-102
+216            android:exported="false"
+216-->/workspace/mila/app/src/main/AndroidManifest.xml:173:13-37
+217            android:process=":web_profile_05"
+217-->/workspace/mila/app/src/main/AndroidManifest.xml:168:13-46
+218            android:taskAffinity="com.milagrobrowser.app.profile.slot05"
+218-->INJECTED
+219            android:theme="@style/AppTheme.Internal.Light"
+219-->/workspace/mila/app/src/main/AndroidManifest.xml:169:13-59
+220            android:windowSoftInputMode="adjustResize" />
+220-->/workspace/mila/app/src/main/AndroidManifest.xml:174:13-55
+221
+222        <service
+222-->/workspace/mila/app/src/main/AndroidManifest.xml:175:9-178:40
+223            android:name="com.milagrobrowser.app.ProfileStorageSlot05Service"
+223-->/workspace/mila/app/src/main/AndroidManifest.xml:176:13-56
+224            android:exported="false"
+224-->/workspace/mila/app/src/main/AndroidManifest.xml:178:13-37
+225            android:process=":web_profile_05" />
+225-->/workspace/mila/app/src/main/AndroidManifest.xml:177:13-46
+226
+227        <activity
+227-->INJECTED
+228            android:name="com.milagrobrowser.app.ProfileBrowserSlot06Activity"
+228-->/workspace/mila/app/src/main/AndroidManifest.xml:180:13-57
+229            android:alwaysRetainTaskState="true"
+229-->/workspace/mila/app/src/main/AndroidManifest.xml:184:13-49
+230            android:configChanges="keyboard|keyboardHidden|orientation|screenSize|smallestScreenSize"
+230-->/workspace/mila/app/src/main/AndroidManifest.xml:185:13-102
+231            android:exported="false"
+231-->/workspace/mila/app/src/main/AndroidManifest.xml:186:13-37
+232            android:process=":web_profile_06"
+232-->/workspace/mila/app/src/main/AndroidManifest.xml:181:13-46
+233            android:taskAffinity="com.milagrobrowser.app.profile.slot06"
+233-->INJECTED
+234            android:theme="@style/AppTheme.Internal.Light"
+234-->/workspace/mila/app/src/main/AndroidManifest.xml:182:13-59
+235            android:windowSoftInputMode="adjustResize" />
+235-->/workspace/mila/app/src/main/AndroidManifest.xml:187:13-55
+236
+237        <service
+237-->/workspace/mila/app/src/main/AndroidManifest.xml:188:9-191:40
+238            android:name="com.milagrobrowser.app.ProfileStorageSlot06Service"
+238-->/workspace/mila/app/src/main/AndroidManifest.xml:189:13-56
+239            android:exported="false"
+239-->/workspace/mila/app/src/main/AndroidManifest.xml:191:13-37
+240            android:process=":web_profile_06" />
+240-->/workspace/mila/app/src/main/AndroidManifest.xml:190:13-46
+241
+242        <activity
+242-->INJECTED
+243            android:name="com.milagrobrowser.app.ProfileBrowserSlot07Activity"
+243-->/workspace/mila/app/src/main/AndroidManifest.xml:193:13-57
+244            android:alwaysRetainTaskState="true"
+244-->/workspace/mila/app/src/main/AndroidManifest.xml:197:13-49
+245            android:configChanges="keyboard|keyboardHidden|orientation|screenSize|smallestScreenSize"
+245-->/workspace/mila/app/src/main/AndroidManifest.xml:198:13-102
+246            android:exported="false"
+246-->/workspace/mila/app/src/main/AndroidManifest.xml:199:13-37
+247            android:process=":web_profile_07"
+247-->/workspace/mila/app/src/main/AndroidManifest.xml:194:13-46
+248            android:taskAffinity="com.milagrobrowser.app.profile.slot07"
+248-->INJECTED
+249            android:theme="@style/AppTheme.Internal.Light"
+249-->/workspace/mila/app/src/main/AndroidManifest.xml:195:13-59
+250            android:windowSoftInputMode="adjustResize" />
+250-->/workspace/mila/app/src/main/AndroidManifest.xml:200:13-55
+251
+252        <service
+252-->/workspace/mila/app/src/main/AndroidManifest.xml:201:9-204:40
+253            android:name="com.milagrobrowser.app.ProfileStorageSlot07Service"
+253-->/workspace/mila/app/src/main/AndroidManifest.xml:202:13-56
+254            android:exported="false"
+254-->/workspace/mila/app/src/main/AndroidManifest.xml:204:13-37
+255            android:process=":web_profile_07" />
+255-->/workspace/mila/app/src/main/AndroidManifest.xml:203:13-46
+256
+257        <activity
+257-->INJECTED
+258            android:name="com.milagrobrowser.app.ProfileBrowserSlot08Activity"
+258-->/workspace/mila/app/src/main/AndroidManifest.xml:206:13-57
+259            android:alwaysRetainTaskState="true"
+259-->/workspace/mila/app/src/main/AndroidManifest.xml:210:13-49
+260            android:configChanges="keyboard|keyboardHidden|orientation|screenSize|smallestScreenSize"
+260-->/workspace/mila/app/src/main/AndroidManifest.xml:211:13-102
+261            android:exported="false"
+261-->/workspace/mila/app/src/main/AndroidManifest.xml:212:13-37
+262            android:process=":web_profile_08"
+262-->/workspace/mila/app/src/main/AndroidManifest.xml:207:13-46
+263            android:taskAffinity="com.milagrobrowser.app.profile.slot08"
+263-->INJECTED
+264            android:theme="@style/AppTheme.Internal.Light"
+264-->/workspace/mila/app/src/main/AndroidManifest.xml:208:13-59
+265            android:windowSoftInputMode="adjustResize" />
+265-->/workspace/mila/app/src/main/AndroidManifest.xml:213:13-55
+266
+267        <service
+267-->/workspace/mila/app/src/main/AndroidManifest.xml:214:9-217:40
+268            android:name="com.milagrobrowser.app.ProfileStorageSlot08Service"
+268-->/workspace/mila/app/src/main/AndroidManifest.xml:215:13-56
+269            android:exported="false"
+269-->/workspace/mila/app/src/main/AndroidManifest.xml:217:13-37
+270            android:process=":web_profile_08" />
+270-->/workspace/mila/app/src/main/AndroidManifest.xml:216:13-46
+271
+272        <activity
+272-->INJECTED
+273            android:name="com.milagrobrowser.app.ProfileBrowserSlot09Activity"
+273-->/workspace/mila/app/src/main/AndroidManifest.xml:219:13-57
+274            android:alwaysRetainTaskState="true"
+274-->/workspace/mila/app/src/main/AndroidManifest.xml:223:13-49
+275            android:configChanges="keyboard|keyboardHidden|orientation|screenSize|smallestScreenSize"
+275-->/workspace/mila/app/src/main/AndroidManifest.xml:224:13-102
+276            android:exported="false"
+276-->/workspace/mila/app/src/main/AndroidManifest.xml:225:13-37
+277            android:process=":web_profile_09"
+277-->/workspace/mila/app/src/main/AndroidManifest.xml:220:13-46
+278            android:taskAffinity="com.milagrobrowser.app.profile.slot09"
+278-->INJECTED
+279            android:theme="@style/AppTheme.Internal.Light"
+279-->/workspace/mila/app/src/main/AndroidManifest.xml:221:13-59
+280            android:windowSoftInputMode="adjustResize" />
+280-->/workspace/mila/app/src/main/AndroidManifest.xml:226:13-55
+281
+282        <service
+282-->/workspace/mila/app/src/main/AndroidManifest.xml:227:9-230:40
+283            android:name="com.milagrobrowser.app.ProfileStorageSlot09Service"
+283-->/workspace/mila/app/src/main/AndroidManifest.xml:228:13-56
+284            android:exported="false"
+284-->/workspace/mila/app/src/main/AndroidManifest.xml:230:13-37
+285            android:process=":web_profile_09" />
+285-->/workspace/mila/app/src/main/AndroidManifest.xml:229:13-46
+286
+287        <activity
+287-->INJECTED
+288            android:name="com.milagrobrowser.app.ProfileBrowserSlot10Activity"
+288-->/workspace/mila/app/src/main/AndroidManifest.xml:232:13-57
+289            android:alwaysRetainTaskState="true"
+289-->/workspace/mila/app/src/main/AndroidManifest.xml:236:13-49
+290            android:configChanges="keyboard|keyboardHidden|orientation|screenSize|smallestScreenSize"
+290-->/workspace/mila/app/src/main/AndroidManifest.xml:237:13-102
+291            android:exported="false"
+291-->/workspace/mila/app/src/main/AndroidManifest.xml:238:13-37
+292            android:process=":web_profile_10"
+292-->/workspace/mila/app/src/main/AndroidManifest.xml:233:13-46
+293            android:taskAffinity="com.milagrobrowser.app.profile.slot10"
+293-->INJECTED
+294            android:theme="@style/AppTheme.Internal.Light"
+294-->/workspace/mila/app/src/main/AndroidManifest.xml:234:13-59
+295            android:windowSoftInputMode="adjustResize" />
+295-->/workspace/mila/app/src/main/AndroidManifest.xml:239:13-55
+296
+297        <service
+297-->/workspace/mila/app/src/main/AndroidManifest.xml:240:9-243:40
+298            android:name="com.milagrobrowser.app.ProfileStorageSlot10Service"
+298-->/workspace/mila/app/src/main/AndroidManifest.xml:241:13-56
+299            android:exported="false"
+299-->/workspace/mila/app/src/main/AndroidManifest.xml:243:13-37
+300            android:process=":web_profile_10" />
+300-->/workspace/mila/app/src/main/AndroidManifest.xml:242:13-46
+301
+302        <activity
+302-->INJECTED
+303            android:name="com.milagrobrowser.app.ProfileBrowserSlot11Activity"
+303-->/workspace/mila/app/src/main/AndroidManifest.xml:245:13-57
+304            android:alwaysRetainTaskState="true"
+304-->/workspace/mila/app/src/main/AndroidManifest.xml:249:13-49
+305            android:configChanges="keyboard|keyboardHidden|orientation|screenSize|smallestScreenSize"
+305-->/workspace/mila/app/src/main/AndroidManifest.xml:250:13-102
+306            android:exported="false"
+306-->/workspace/mila/app/src/main/AndroidManifest.xml:251:13-37
+307            android:process=":web_profile_11"
+307-->/workspace/mila/app/src/main/AndroidManifest.xml:246:13-46
+308            android:taskAffinity="com.milagrobrowser.app.profile.slot11"
+308-->INJECTED
+309            android:theme="@style/AppTheme.Internal.Light"
+309-->/workspace/mila/app/src/main/AndroidManifest.xml:247:13-59
+310            android:windowSoftInputMode="adjustResize" />
+310-->/workspace/mila/app/src/main/AndroidManifest.xml:252:13-55
+311
+312        <service
+312-->/workspace/mila/app/src/main/AndroidManifest.xml:253:9-256:40
+313            android:name="com.milagrobrowser.app.ProfileStorageSlot11Service"
+313-->/workspace/mila/app/src/main/AndroidManifest.xml:254:13-56
+314            android:exported="false"
+314-->/workspace/mila/app/src/main/AndroidManifest.xml:256:13-37
+315            android:process=":web_profile_11" />
+315-->/workspace/mila/app/src/main/AndroidManifest.xml:255:13-46
+316
+317        <activity
+317-->INJECTED
+318            android:name="com.milagrobrowser.app.ProfileBrowserSlot12Activity"
+318-->/workspace/mila/app/src/main/AndroidManifest.xml:258:13-57
+319            android:alwaysRetainTaskState="true"
+319-->/workspace/mila/app/src/main/AndroidManifest.xml:262:13-49
+320            android:configChanges="keyboard|keyboardHidden|orientation|screenSize|smallestScreenSize"
+320-->/workspace/mila/app/src/main/AndroidManifest.xml:263:13-102
+321            android:exported="false"
+321-->/workspace/mila/app/src/main/AndroidManifest.xml:264:13-37
+322            android:process=":web_profile_12"
+322-->/workspace/mila/app/src/main/AndroidManifest.xml:259:13-46
+323            android:taskAffinity="com.milagrobrowser.app.profile.slot12"
+323-->INJECTED
+324            android:theme="@style/AppTheme.Internal.Light"
+324-->/workspace/mila/app/src/main/AndroidManifest.xml:260:13-59
+325            android:windowSoftInputMode="adjustResize" />
+325-->/workspace/mila/app/src/main/AndroidManifest.xml:265:13-55
+326
+327        <service
+327-->/workspace/mila/app/src/main/AndroidManifest.xml:266:9-269:40
+328            android:name="com.milagrobrowser.app.ProfileStorageSlot12Service"
+328-->/workspace/mila/app/src/main/AndroidManifest.xml:267:13-56
+329            android:exported="false"
+329-->/workspace/mila/app/src/main/AndroidManifest.xml:269:13-37
+330            android:process=":web_profile_12" />
+330-->/workspace/mila/app/src/main/AndroidManifest.xml:268:13-46
+331
+332        <activity
+332-->INJECTED
+333            android:name="com.milagrobrowser.app.ProfileBrowserSlot13Activity"
+333-->/workspace/mila/app/src/main/AndroidManifest.xml:271:13-57
+334            android:alwaysRetainTaskState="true"
+334-->/workspace/mila/app/src/main/AndroidManifest.xml:275:13-49
+335            android:configChanges="keyboard|keyboardHidden|orientation|screenSize|smallestScreenSize"
+335-->/workspace/mila/app/src/main/AndroidManifest.xml:276:13-102
+336            android:exported="false"
+336-->/workspace/mila/app/src/main/AndroidManifest.xml:277:13-37
+337            android:process=":web_profile_13"
+337-->/workspace/mila/app/src/main/AndroidManifest.xml:272:13-46
+338            android:taskAffinity="com.milagrobrowser.app.profile.slot13"
+338-->INJECTED
+339            android:theme="@style/AppTheme.Internal.Light"
+339-->/workspace/mila/app/src/main/AndroidManifest.xml:273:13-59
+340            android:windowSoftInputMode="adjustResize" />
+340-->/workspace/mila/app/src/main/AndroidManifest.xml:278:13-55
+341
+342        <service
+342-->/workspace/mila/app/src/main/AndroidManifest.xml:279:9-282:40
+343            android:name="com.milagrobrowser.app.ProfileStorageSlot13Service"
+343-->/workspace/mila/app/src/main/AndroidManifest.xml:280:13-56
+344            android:exported="false"
+344-->/workspace/mila/app/src/main/AndroidManifest.xml:282:13-37
+345            android:process=":web_profile_13" />
+345-->/workspace/mila/app/src/main/AndroidManifest.xml:281:13-46
+346
+347        <activity
+347-->INJECTED
+348            android:name="com.milagrobrowser.app.ProfileBrowserSlot14Activity"
+348-->/workspace/mila/app/src/main/AndroidManifest.xml:284:13-57
+349            android:alwaysRetainTaskState="true"
+349-->/workspace/mila/app/src/main/AndroidManifest.xml:288:13-49
+350            android:configChanges="keyboard|keyboardHidden|orientation|screenSize|smallestScreenSize"
+350-->/workspace/mila/app/src/main/AndroidManifest.xml:289:13-102
+351            android:exported="false"
+351-->/workspace/mila/app/src/main/AndroidManifest.xml:290:13-37
+352            android:process=":web_profile_14"
+352-->/workspace/mila/app/src/main/AndroidManifest.xml:285:13-46
+353            android:taskAffinity="com.milagrobrowser.app.profile.slot14"
+353-->INJECTED
+354            android:theme="@style/AppTheme.Internal.Light"
+354-->/workspace/mila/app/src/main/AndroidManifest.xml:286:13-59
+355            android:windowSoftInputMode="adjustResize" />
+355-->/workspace/mila/app/src/main/AndroidManifest.xml:291:13-55
+356
+357        <service
+357-->/workspace/mila/app/src/main/AndroidManifest.xml:292:9-295:40
+358            android:name="com.milagrobrowser.app.ProfileStorageSlot14Service"
+358-->/workspace/mila/app/src/main/AndroidManifest.xml:293:13-56
+359            android:exported="false"
+359-->/workspace/mila/app/src/main/AndroidManifest.xml:295:13-37
+360            android:process=":web_profile_14" />
+360-->/workspace/mila/app/src/main/AndroidManifest.xml:294:13-46
+361
+362        <activity
+362-->INJECTED
+363            android:name="com.milagrobrowser.app.ProfileBrowserSlot15Activity"
+363-->/workspace/mila/app/src/main/AndroidManifest.xml:297:13-57
+364            android:alwaysRetainTaskState="true"
+364-->/workspace/mila/app/src/main/AndroidManifest.xml:301:13-49
+365            android:configChanges="keyboard|keyboardHidden|orientation|screenSize|smallestScreenSize"
+365-->/workspace/mila/app/src/main/AndroidManifest.xml:302:13-102
+366            android:exported="false"
+366-->/workspace/mila/app/src/main/AndroidManifest.xml:303:13-37
+367            android:process=":web_profile_15"
+367-->/workspace/mila/app/src/main/AndroidManifest.xml:298:13-46
+368            android:taskAffinity="com.milagrobrowser.app.profile.slot15"
+368-->INJECTED
+369            android:theme="@style/AppTheme.Internal.Light"
+369-->/workspace/mila/app/src/main/AndroidManifest.xml:299:13-59
+370            android:windowSoftInputMode="adjustResize" />
+370-->/workspace/mila/app/src/main/AndroidManifest.xml:304:13-55
+371
+372        <service
+372-->/workspace/mila/app/src/main/AndroidManifest.xml:305:9-308:40
+373            android:name="com.milagrobrowser.app.ProfileStorageSlot15Service"
+373-->/workspace/mila/app/src/main/AndroidManifest.xml:306:13-56
+374            android:exported="false"
+374-->/workspace/mila/app/src/main/AndroidManifest.xml:308:13-37
+375            android:process=":web_profile_15" />
+375-->/workspace/mila/app/src/main/AndroidManifest.xml:307:13-46
+376
+377        <activity
+377-->INJECTED
+378            android:name="com.milagrobrowser.app.ProfileBrowserSlot16Activity"
+378-->/workspace/mila/app/src/main/AndroidManifest.xml:310:13-57
+379            android:alwaysRetainTaskState="true"
+379-->/workspace/mila/app/src/main/AndroidManifest.xml:314:13-49
+380            android:configChanges="keyboard|keyboardHidden|orientation|screenSize|smallestScreenSize"
+380-->/workspace/mila/app/src/main/AndroidManifest.xml:315:13-102
+381            android:exported="false"
+381-->/workspace/mila/app/src/main/AndroidManifest.xml:316:13-37
+382            android:process=":web_profile_16"
+382-->/workspace/mila/app/src/main/AndroidManifest.xml:311:13-46
+383            android:taskAffinity="com.milagrobrowser.app.profile.slot16"
+383-->INJECTED
+384            android:theme="@style/AppTheme.Internal.Light"
+384-->/workspace/mila/app/src/main/AndroidManifest.xml:312:13-59
+385            android:windowSoftInputMode="adjustResize" />
+385-->/workspace/mila/app/src/main/AndroidManifest.xml:317:13-55
+386
+387        <service
+387-->/workspace/mila/app/src/main/AndroidManifest.xml:318:9-321:40
+388            android:name="com.milagrobrowser.app.ProfileStorageSlot16Service"
+388-->/workspace/mila/app/src/main/AndroidManifest.xml:319:13-56
+389            android:exported="false"
+389-->/workspace/mila/app/src/main/AndroidManifest.xml:321:13-37
+390            android:process=":web_profile_16" />
+390-->/workspace/mila/app/src/main/AndroidManifest.xml:320:13-46
+391
+392        <activity
+392-->INJECTED
+393            android:name="com.milagrobrowser.app.ProfileBrowserSlot17Activity"
+393-->/workspace/mila/app/src/main/AndroidManifest.xml:323:13-57
+394            android:alwaysRetainTaskState="true"
+394-->/workspace/mila/app/src/main/AndroidManifest.xml:327:13-49
+395            android:configChanges="keyboard|keyboardHidden|orientation|screenSize|smallestScreenSize"
+395-->/workspace/mila/app/src/main/AndroidManifest.xml:328:13-102
+396            android:exported="false"
+396-->/workspace/mila/app/src/main/AndroidManifest.xml:329:13-37
+397            android:process=":web_profile_17"
+397-->/workspace/mila/app/src/main/AndroidManifest.xml:324:13-46
+398            android:taskAffinity="com.milagrobrowser.app.profile.slot17"
+398-->INJECTED
+399            android:theme="@style/AppTheme.Internal.Light"
+399-->/workspace/mila/app/src/main/AndroidManifest.xml:325:13-59
+400            android:windowSoftInputMode="adjustResize" />
+400-->/workspace/mila/app/src/main/AndroidManifest.xml:330:13-55
+401
+402        <service
+402-->/workspace/mila/app/src/main/AndroidManifest.xml:331:9-334:40
+403            android:name="com.milagrobrowser.app.ProfileStorageSlot17Service"
+403-->/workspace/mila/app/src/main/AndroidManifest.xml:332:13-56
+404            android:exported="false"
+404-->/workspace/mila/app/src/main/AndroidManifest.xml:334:13-37
+405            android:process=":web_profile_17" />
+405-->/workspace/mila/app/src/main/AndroidManifest.xml:333:13-46
+406
+407        <activity
+407-->INJECTED
+408            android:name="com.milagrobrowser.app.ProfileBrowserSlot18Activity"
+408-->/workspace/mila/app/src/main/AndroidManifest.xml:336:13-57
+409            android:alwaysRetainTaskState="true"
+409-->/workspace/mila/app/src/main/AndroidManifest.xml:340:13-49
+410            android:configChanges="keyboard|keyboardHidden|orientation|screenSize|smallestScreenSize"
+410-->/workspace/mila/app/src/main/AndroidManifest.xml:341:13-102
+411            android:exported="false"
+411-->/workspace/mila/app/src/main/AndroidManifest.xml:342:13-37
+412            android:process=":web_profile_18"
+412-->/workspace/mila/app/src/main/AndroidManifest.xml:337:13-46
+413            android:taskAffinity="com.milagrobrowser.app.profile.slot18"
+413-->INJECTED
+414            android:theme="@style/AppTheme.Internal.Light"
+414-->/workspace/mila/app/src/main/AndroidManifest.xml:338:13-59
+415            android:windowSoftInputMode="adjustResize" />
+415-->/workspace/mila/app/src/main/AndroidManifest.xml:343:13-55
+416
+417        <service
+417-->/workspace/mila/app/src/main/AndroidManifest.xml:344:9-347:40
+418            android:name="com.milagrobrowser.app.ProfileStorageSlot18Service"
+418-->/workspace/mila/app/src/main/AndroidManifest.xml:345:13-56
+419            android:exported="false"
+419-->/workspace/mila/app/src/main/AndroidManifest.xml:347:13-37
+420            android:process=":web_profile_18" />
+420-->/workspace/mila/app/src/main/AndroidManifest.xml:346:13-46
+421
+422        <activity
+422-->INJECTED
+423            android:name="com.milagrobrowser.app.ProfileBrowserSlot19Activity"
+423-->/workspace/mila/app/src/main/AndroidManifest.xml:349:13-57
+424            android:alwaysRetainTaskState="true"
+424-->/workspace/mila/app/src/main/AndroidManifest.xml:353:13-49
+425            android:configChanges="keyboard|keyboardHidden|orientation|screenSize|smallestScreenSize"
+425-->/workspace/mila/app/src/main/AndroidManifest.xml:354:13-102
+426            android:exported="false"
+426-->/workspace/mila/app/src/main/AndroidManifest.xml:355:13-37
+427            android:process=":web_profile_19"
+427-->/workspace/mila/app/src/main/AndroidManifest.xml:350:13-46
+428            android:taskAffinity="com.milagrobrowser.app.profile.slot19"
+428-->INJECTED
+429            android:theme="@style/AppTheme.Internal.Light"
+429-->/workspace/mila/app/src/main/AndroidManifest.xml:351:13-59
+430            android:windowSoftInputMode="adjustResize" />
+430-->/workspace/mila/app/src/main/AndroidManifest.xml:356:13-55
+431
+432        <service
+432-->/workspace/mila/app/src/main/AndroidManifest.xml:357:9-360:40
+433            android:name="com.milagrobrowser.app.ProfileStorageSlot19Service"
+433-->/workspace/mila/app/src/main/AndroidManifest.xml:358:13-56
+434            android:exported="false"
+434-->/workspace/mila/app/src/main/AndroidManifest.xml:360:13-37
+435            android:process=":web_profile_19" />
+435-->/workspace/mila/app/src/main/AndroidManifest.xml:359:13-46
+436
+437        <activity
+437-->INJECTED
+438            android:name="com.milagrobrowser.app.ProfileBrowserSlot20Activity"
+438-->/workspace/mila/app/src/main/AndroidManifest.xml:362:13-57
+439            android:alwaysRetainTaskState="true"
+439-->/workspace/mila/app/src/main/AndroidManifest.xml:366:13-49
+440            android:configChanges="keyboard|keyboardHidden|orientation|screenSize|smallestScreenSize"
+440-->/workspace/mila/app/src/main/AndroidManifest.xml:367:13-102
+441            android:exported="false"
+441-->/workspace/mila/app/src/main/AndroidManifest.xml:368:13-37
+442            android:process=":web_profile_20"
+442-->/workspace/mila/app/src/main/AndroidManifest.xml:363:13-46
+443            android:taskAffinity="com.milagrobrowser.app.profile.slot20"
+443-->INJECTED
+444            android:theme="@style/AppTheme.Internal.Light"
+444-->/workspace/mila/app/src/main/AndroidManifest.xml:364:13-59
+445            android:windowSoftInputMode="adjustResize" />
+445-->/workspace/mila/app/src/main/AndroidManifest.xml:369:13-55
+446
+447        <service
+447-->/workspace/mila/app/src/main/AndroidManifest.xml:370:9-373:40
+448            android:name="com.milagrobrowser.app.ProfileStorageSlot20Service"
+448-->/workspace/mila/app/src/main/AndroidManifest.xml:371:13-56
+449            android:exported="false"
+449-->/workspace/mila/app/src/main/AndroidManifest.xml:373:13-37
+450            android:process=":web_profile_20" />
+450-->/workspace/mila/app/src/main/AndroidManifest.xml:372:13-46
+451
+452        <activity
+452-->INJECTED
+453            android:name="com.milagrobrowser.app.MainActivity"
+453-->/workspace/mila/app/src/main/AndroidManifest.xml:375:13-41
+454            android:exported="true"
+454-->/workspace/mila/app/src/main/AndroidManifest.xml:377:13-36
+455            android:taskAffinity="com.milagrobrowser.app.dashboard" >
+455-->INJECTED
+456            <intent-filter>
+456-->/workspace/mila/app/src/main/AndroidManifest.xml:378:13-381:29
+457                <action android:name="android.intent.action.MAIN" />
+457-->/workspace/mila/app/src/main/AndroidManifest.xml:379:17-69
+457-->/workspace/mila/app/src/main/AndroidManifest.xml:379:25-66
+458
+459                <category android:name="android.intent.category.LAUNCHER" />
+459-->/workspace/mila/app/src/main/AndroidManifest.xml:380:17-77
+459-->/workspace/mila/app/src/main/AndroidManifest.xml:380:27-74
+460            </intent-filter>
+461        </activity>
+462        <activity
+462-->INJECTED
+463            android:name="com.milagrobrowser.app.SiteDataSlot00Activity"
+463-->/workspace/mila/app/src/main/AndroidManifest.xml:384:13-51
+464            android:alwaysRetainTaskState="true"
+464-->/workspace/mila/app/src/main/AndroidManifest.xml:388:13-49
+465            android:exported="false"
+465-->/workspace/mila/app/src/main/AndroidManifest.xml:389:13-37
+466            android:process=":web_profile_00"
+466-->/workspace/mila/app/src/main/AndroidManifest.xml:385:13-46
+467            android:taskAffinity="com.milagrobrowser.app.profile.slot00"
+467-->INJECTED
+468            android:theme="@style/AppTheme.Internal.Light"
+468-->/workspace/mila/app/src/main/AndroidManifest.xml:387:13-59
+469            android:windowSoftInputMode="adjustResize" />
+469-->/workspace/mila/app/src/main/AndroidManifest.xml:390:13-55
+470        <activity
+470-->INJECTED
+471            android:name="com.milagrobrowser.app.SiteDataSlot01Activity"
+471-->/workspace/mila/app/src/main/AndroidManifest.xml:392:13-51
+472            android:alwaysRetainTaskState="true"
+472-->/workspace/mila/app/src/main/AndroidManifest.xml:396:13-49
+473            android:exported="false"
+473-->/workspace/mila/app/src/main/AndroidManifest.xml:397:13-37
+474            android:process=":web_profile_01"
+474-->/workspace/mila/app/src/main/AndroidManifest.xml:393:13-46
+475            android:taskAffinity="com.milagrobrowser.app.profile.slot01"
+475-->INJECTED
+476            android:theme="@style/AppTheme.Internal.Light"
+476-->/workspace/mila/app/src/main/AndroidManifest.xml:395:13-59
+477            android:windowSoftInputMode="adjustResize" />
+477-->/workspace/mila/app/src/main/AndroidManifest.xml:398:13-55
+478        <activity
+478-->INJECTED
+479            android:name="com.milagrobrowser.app.SiteDataSlot02Activity"
+479-->/workspace/mila/app/src/main/AndroidManifest.xml:400:13-51
+480            android:alwaysRetainTaskState="true"
+480-->/workspace/mila/app/src/main/AndroidManifest.xml:404:13-49
+481            android:exported="false"
+481-->/workspace/mila/app/src/main/AndroidManifest.xml:405:13-37
+482            android:process=":web_profile_02"
+482-->/workspace/mila/app/src/main/AndroidManifest.xml:401:13-46
+483            android:taskAffinity="com.milagrobrowser.app.profile.slot02"
+483-->INJECTED
+484            android:theme="@style/AppTheme.Internal.Light"
+484-->/workspace/mila/app/src/main/AndroidManifest.xml:403:13-59
+485            android:windowSoftInputMode="adjustResize" />
+485-->/workspace/mila/app/src/main/AndroidManifest.xml:406:13-55
+486        <activity
+486-->INJECTED
+487            android:name="com.milagrobrowser.app.SiteDataSlot03Activity"
+487-->/workspace/mila/app/src/main/AndroidManifest.xml:408:13-51
+488            android:alwaysRetainTaskState="true"
+488-->/workspace/mila/app/src/main/AndroidManifest.xml:412:13-49
+489            android:exported="false"
+489-->/workspace/mila/app/src/main/AndroidManifest.xml:413:13-37
+490            android:process=":web_profile_03"
+490-->/workspace/mila/app/src/main/AndroidManifest.xml:409:13-46
+491            android:taskAffinity="com.milagrobrowser.app.profile.slot03"
+491-->INJECTED
+492            android:theme="@style/AppTheme.Internal.Light"
+492-->/workspace/mila/app/src/main/AndroidManifest.xml:411:13-59
+493            android:windowSoftInputMode="adjustResize" />
+493-->/workspace/mila/app/src/main/AndroidManifest.xml:414:13-55
+494        <activity
+494-->INJECTED
+495            android:name="com.milagrobrowser.app.SiteDataSlot04Activity"
+495-->/workspace/mila/app/src/main/AndroidManifest.xml:416:13-51
+496            android:alwaysRetainTaskState="true"
+496-->/workspace/mila/app/src/main/AndroidManifest.xml:420:13-49
+497            android:exported="false"
+497-->/workspace/mila/app/src/main/AndroidManifest.xml:421:13-37
+498            android:process=":web_profile_04"
+498-->/workspace/mila/app/src/main/AndroidManifest.xml:417:13-46
+499            android:taskAffinity="com.milagrobrowser.app.profile.slot04"
+499-->INJECTED
+500            android:theme="@style/AppTheme.Internal.Light"
+500-->/workspace/mila/app/src/main/AndroidManifest.xml:419:13-59
+501            android:windowSoftInputMode="adjustResize" />
+501-->/workspace/mila/app/src/main/AndroidManifest.xml:422:13-55
+502        <activity
+502-->INJECTED
+503            android:name="com.milagrobrowser.app.SiteDataSlot05Activity"
+503-->/workspace/mila/app/src/main/AndroidManifest.xml:424:13-51
+504            android:alwaysRetainTaskState="true"
+504-->/workspace/mila/app/src/main/AndroidManifest.xml:428:13-49
+505            android:exported="false"
+505-->/workspace/mila/app/src/main/AndroidManifest.xml:429:13-37
+506            android:process=":web_profile_05"
+506-->/workspace/mila/app/src/main/AndroidManifest.xml:425:13-46
+507            android:taskAffinity="com.milagrobrowser.app.profile.slot05"
+507-->INJECTED
+508            android:theme="@style/AppTheme.Internal.Light"
+508-->/workspace/mila/app/src/main/AndroidManifest.xml:427:13-59
+509            android:windowSoftInputMode="adjustResize" />
+509-->/workspace/mila/app/src/main/AndroidManifest.xml:430:13-55
+510        <activity
+510-->INJECTED
+511            android:name="com.milagrobrowser.app.SiteDataSlot06Activity"
+511-->/workspace/mila/app/src/main/AndroidManifest.xml:432:13-51
+512            android:alwaysRetainTaskState="true"
+512-->/workspace/mila/app/src/main/AndroidManifest.xml:436:13-49
+513            android:exported="false"
+513-->/workspace/mila/app/src/main/AndroidManifest.xml:437:13-37
+514            android:process=":web_profile_06"
+514-->/workspace/mila/app/src/main/AndroidManifest.xml:433:13-46
+515            android:taskAffinity="com.milagrobrowser.app.profile.slot06"
+515-->INJECTED
+516            android:theme="@style/AppTheme.Internal.Light"
+516-->/workspace/mila/app/src/main/AndroidManifest.xml:435:13-59
+517            android:windowSoftInputMode="adjustResize" />
+517-->/workspace/mila/app/src/main/AndroidManifest.xml:438:13-55
+518        <activity
+518-->INJECTED
+519            android:name="com.milagrobrowser.app.SiteDataSlot07Activity"
+519-->/workspace/mila/app/src/main/AndroidManifest.xml:440:13-51
+520            android:alwaysRetainTaskState="true"
+520-->/workspace/mila/app/src/main/AndroidManifest.xml:444:13-49
+521            android:exported="false"
+521-->/workspace/mila/app/src/main/AndroidManifest.xml:445:13-37
+522            android:process=":web_profile_07"
+522-->/workspace/mila/app/src/main/AndroidManifest.xml:441:13-46
+523            android:taskAffinity="com.milagrobrowser.app.profile.slot07"
+523-->INJECTED
+524            android:theme="@style/AppTheme.Internal.Light"
+524-->/workspace/mila/app/src/main/AndroidManifest.xml:443:13-59
+525            android:windowSoftInputMode="adjustResize" />
+525-->/workspace/mila/app/src/main/AndroidManifest.xml:446:13-55
+526        <activity
+526-->INJECTED
+527            android:name="com.milagrobrowser.app.SiteDataSlot08Activity"
+527-->/workspace/mila/app/src/main/AndroidManifest.xml:448:13-51
+528            android:alwaysRetainTaskState="true"
+528-->/workspace/mila/app/src/main/AndroidManifest.xml:452:13-49
+529            android:exported="false"
+529-->/workspace/mila/app/src/main/AndroidManifest.xml:453:13-37
+530            android:process=":web_profile_08"
+530-->/workspace/mila/app/src/main/AndroidManifest.xml:449:13-46
+531            android:taskAffinity="com.milagrobrowser.app.profile.slot08"
+531-->INJECTED
+532            android:theme="@style/AppTheme.Internal.Light"
+532-->/workspace/mila/app/src/main/AndroidManifest.xml:451:13-59
+533            android:windowSoftInputMode="adjustResize" />
+533-->/workspace/mila/app/src/main/AndroidManifest.xml:454:13-55
+534        <activity
+534-->INJECTED
+535            android:name="com.milagrobrowser.app.SiteDataSlot09Activity"
+535-->/workspace/mila/app/src/main/AndroidManifest.xml:456:13-51
+536            android:alwaysRetainTaskState="true"
+536-->/workspace/mila/app/src/main/AndroidManifest.xml:460:13-49
+537            android:exported="false"
+537-->/workspace/mila/app/src/main/AndroidManifest.xml:461:13-37
+538            android:process=":web_profile_09"
+538-->/workspace/mila/app/src/main/AndroidManifest.xml:457:13-46
+539            android:taskAffinity="com.milagrobrowser.app.profile.slot09"
+539-->INJECTED
+540            android:theme="@style/AppTheme.Internal.Light"
+540-->/workspace/mila/app/src/main/AndroidManifest.xml:459:13-59
+541            android:windowSoftInputMode="adjustResize" />
+541-->/workspace/mila/app/src/main/AndroidManifest.xml:462:13-55
+542        <activity
+542-->INJECTED
+543            android:name="com.milagrobrowser.app.SiteDataSlot10Activity"
+543-->/workspace/mila/app/src/main/AndroidManifest.xml:464:13-51
+544            android:alwaysRetainTaskState="true"
+544-->/workspace/mila/app/src/main/AndroidManifest.xml:468:13-49
+545            android:exported="false"
+545-->/workspace/mila/app/src/main/AndroidManifest.xml:469:13-37
+546            android:process=":web_profile_10"
+546-->/workspace/mila/app/src/main/AndroidManifest.xml:465:13-46
+547            android:taskAffinity="com.milagrobrowser.app.profile.slot10"
+547-->INJECTED
+548            android:theme="@style/AppTheme.Internal.Light"
+548-->/workspace/mila/app/src/main/AndroidManifest.xml:467:13-59
+549            android:windowSoftInputMode="adjustResize" />
+549-->/workspace/mila/app/src/main/AndroidManifest.xml:470:13-55
+550        <activity
+550-->INJECTED
+551            android:name="com.milagrobrowser.app.SiteDataSlot11Activity"
+551-->/workspace/mila/app/src/main/AndroidManifest.xml:472:13-51
+552            android:alwaysRetainTaskState="true"
+552-->/workspace/mila/app/src/main/AndroidManifest.xml:476:13-49
+553            android:exported="false"
+553-->/workspace/mila/app/src/main/AndroidManifest.xml:477:13-37
+554            android:process=":web_profile_11"
+554-->/workspace/mila/app/src/main/AndroidManifest.xml:473:13-46
+555            android:taskAffinity="com.milagrobrowser.app.profile.slot11"
+555-->INJECTED
+556            android:theme="@style/AppTheme.Internal.Light"
+556-->/workspace/mila/app/src/main/AndroidManifest.xml:475:13-59
+557            android:windowSoftInputMode="adjustResize" />
+557-->/workspace/mila/app/src/main/AndroidManifest.xml:478:13-55
+558        <activity
+558-->INJECTED
+559            android:name="com.milagrobrowser.app.SiteDataSlot12Activity"
+559-->/workspace/mila/app/src/main/AndroidManifest.xml:480:13-51
+560            android:alwaysRetainTaskState="true"
+560-->/workspace/mila/app/src/main/AndroidManifest.xml:484:13-49
+561            android:exported="false"
+561-->/workspace/mila/app/src/main/AndroidManifest.xml:485:13-37
+562            android:process=":web_profile_12"
+562-->/workspace/mila/app/src/main/AndroidManifest.xml:481:13-46
+563            android:taskAffinity="com.milagrobrowser.app.profile.slot12"
+563-->INJECTED
+564            android:theme="@style/AppTheme.Internal.Light"
+564-->/workspace/mila/app/src/main/AndroidManifest.xml:483:13-59
+565            android:windowSoftInputMode="adjustResize" />
+565-->/workspace/mila/app/src/main/AndroidManifest.xml:486:13-55
+566        <activity
+566-->INJECTED
+567            android:name="com.milagrobrowser.app.SiteDataSlot13Activity"
+567-->/workspace/mila/app/src/main/AndroidManifest.xml:488:13-51
+568            android:alwaysRetainTaskState="true"
+568-->/workspace/mila/app/src/main/AndroidManifest.xml:492:13-49
+569            android:exported="false"
+569-->/workspace/mila/app/src/main/AndroidManifest.xml:493:13-37
+570            android:process=":web_profile_13"
+570-->/workspace/mila/app/src/main/AndroidManifest.xml:489:13-46
+571            android:taskAffinity="com.milagrobrowser.app.profile.slot13"
+571-->INJECTED
+572            android:theme="@style/AppTheme.Internal.Light"
+572-->/workspace/mila/app/src/main/AndroidManifest.xml:491:13-59
+573            android:windowSoftInputMode="adjustResize" />
+573-->/workspace/mila/app/src/main/AndroidManifest.xml:494:13-55
+574        <activity
+574-->INJECTED
+575            android:name="com.milagrobrowser.app.SiteDataSlot14Activity"
+575-->/workspace/mila/app/src/main/AndroidManifest.xml:496:13-51
+576            android:alwaysRetainTaskState="true"
+576-->/workspace/mila/app/src/main/AndroidManifest.xml:500:13-49
+577            android:exported="false"
+577-->/workspace/mila/app/src/main/AndroidManifest.xml:501:13-37
+578            android:process=":web_profile_14"
+578-->/workspace/mila/app/src/main/AndroidManifest.xml:497:13-46
+579            android:taskAffinity="com.milagrobrowser.app.profile.slot14"
+579-->INJECTED
+580            android:theme="@style/AppTheme.Internal.Light"
+580-->/workspace/mila/app/src/main/AndroidManifest.xml:499:13-59
+581            android:windowSoftInputMode="adjustResize" />
+581-->/workspace/mila/app/src/main/AndroidManifest.xml:502:13-55
+582        <activity
+582-->INJECTED
+583            android:name="com.milagrobrowser.app.SiteDataSlot15Activity"
+583-->/workspace/mila/app/src/main/AndroidManifest.xml:504:13-51
+584            android:alwaysRetainTaskState="true"
+584-->/workspace/mila/app/src/main/AndroidManifest.xml:508:13-49
+585            android:exported="false"
+585-->/workspace/mila/app/src/main/AndroidManifest.xml:509:13-37
+586            android:process=":web_profile_15"
+586-->/workspace/mila/app/src/main/AndroidManifest.xml:505:13-46
+587            android:taskAffinity="com.milagrobrowser.app.profile.slot15"
+587-->INJECTED
+588            android:theme="@style/AppTheme.Internal.Light"
+588-->/workspace/mila/app/src/main/AndroidManifest.xml:507:13-59
+589            android:windowSoftInputMode="adjustResize" />
+589-->/workspace/mila/app/src/main/AndroidManifest.xml:510:13-55
+590        <activity
+590-->INJECTED
+591            android:name="com.milagrobrowser.app.SiteDataSlot16Activity"
+591-->/workspace/mila/app/src/main/AndroidManifest.xml:512:13-51
+592            android:alwaysRetainTaskState="true"
+592-->/workspace/mila/app/src/main/AndroidManifest.xml:516:13-49
+593            android:exported="false"
+593-->/workspace/mila/app/src/main/AndroidManifest.xml:517:13-37
+594            android:process=":web_profile_16"
+594-->/workspace/mila/app/src/main/AndroidManifest.xml:513:13-46
+595            android:taskAffinity="com.milagrobrowser.app.profile.slot16"
+595-->INJECTED
+596            android:theme="@style/AppTheme.Internal.Light"
+596-->/workspace/mila/app/src/main/AndroidManifest.xml:515:13-59
+597            android:windowSoftInputMode="adjustResize" />
+597-->/workspace/mila/app/src/main/AndroidManifest.xml:518:13-55
+598        <activity
+598-->INJECTED
+599            android:name="com.milagrobrowser.app.SiteDataSlot17Activity"
+599-->/workspace/mila/app/src/main/AndroidManifest.xml:520:13-51
+600            android:alwaysRetainTaskState="true"
+600-->/workspace/mila/app/src/main/AndroidManifest.xml:524:13-49
+601            android:exported="false"
+601-->/workspace/mila/app/src/main/AndroidManifest.xml:525:13-37
+602            android:process=":web_profile_17"
+602-->/workspace/mila/app/src/main/AndroidManifest.xml:521:13-46
+603            android:taskAffinity="com.milagrobrowser.app.profile.slot17"
+603-->INJECTED
+604            android:theme="@style/AppTheme.Internal.Light"
+604-->/workspace/mila/app/src/main/AndroidManifest.xml:523:13-59
+605            android:windowSoftInputMode="adjustResize" />
+605-->/workspace/mila/app/src/main/AndroidManifest.xml:526:13-55
+606        <activity
+606-->INJECTED
+607            android:name="com.milagrobrowser.app.SiteDataSlot18Activity"
+607-->/workspace/mila/app/src/main/AndroidManifest.xml:528:13-51
+608            android:alwaysRetainTaskState="true"
+608-->/workspace/mila/app/src/main/AndroidManifest.xml:532:13-49
+609            android:exported="false"
+609-->/workspace/mila/app/src/main/AndroidManifest.xml:533:13-37
+610            android:process=":web_profile_18"
+610-->/workspace/mila/app/src/main/AndroidManifest.xml:529:13-46
+611            android:taskAffinity="com.milagrobrowser.app.profile.slot18"
+611-->INJECTED
+612            android:theme="@style/AppTheme.Internal.Light"
+612-->/workspace/mila/app/src/main/AndroidManifest.xml:531:13-59
+613            android:windowSoftInputMode="adjustResize" />
+613-->/workspace/mila/app/src/main/AndroidManifest.xml:534:13-55
+614        <activity
+614-->INJECTED
+615            android:name="com.milagrobrowser.app.SiteDataSlot19Activity"
+615-->/workspace/mila/app/src/main/AndroidManifest.xml:536:13-51
+616            android:alwaysRetainTaskState="true"
+616-->/workspace/mila/app/src/main/AndroidManifest.xml:540:13-49
+617            android:exported="false"
+617-->/workspace/mila/app/src/main/AndroidManifest.xml:541:13-37
+618            android:process=":web_profile_19"
+618-->/workspace/mila/app/src/main/AndroidManifest.xml:537:13-46
+619            android:taskAffinity="com.milagrobrowser.app.profile.slot19"
+619-->INJECTED
+620            android:theme="@style/AppTheme.Internal.Light"
+620-->/workspace/mila/app/src/main/AndroidManifest.xml:539:13-59
+621            android:windowSoftInputMode="adjustResize" />
+621-->/workspace/mila/app/src/main/AndroidManifest.xml:542:13-55
+622        <activity
+622-->INJECTED
+623            android:name="com.milagrobrowser.app.SiteDataSlot20Activity"
+623-->/workspace/mila/app/src/main/AndroidManifest.xml:544:13-51
+624            android:alwaysRetainTaskState="true"
+624-->/workspace/mila/app/src/main/AndroidManifest.xml:548:13-49
+625            android:exported="false"
+625-->/workspace/mila/app/src/main/AndroidManifest.xml:549:13-37
+626            android:process=":web_profile_20"
+626-->/workspace/mila/app/src/main/AndroidManifest.xml:545:13-46
+627            android:taskAffinity="com.milagrobrowser.app.profile.slot20"
+627-->INJECTED
+628            android:theme="@style/AppTheme.Internal.Light"
+628-->/workspace/mila/app/src/main/AndroidManifest.xml:547:13-59
+629            android:windowSoftInputMode="adjustResize" />
+629-->/workspace/mila/app/src/main/AndroidManifest.xml:550:13-55
+630
+631        <provider
+631-->[androidx.profileinstaller:profileinstaller:1.4.0] /home/user/.gradle/caches/9.9.3/transforms/74c89c8f66b48aa58d45a278d06f92ea/transformed/profileinstaller-1.4.0/AndroidManifest.xml:24:9-32:20
+632            android:name="androidx.startup.InitializationProvider"
+632-->[androidx.profileinstaller:profileinstaller:1.4.0] /home/user/.gradle/caches/9.9.3/transforms/74c89c8f66b48aa58d45a278d06f92ea/transformed/profileinstaller-1.4.0/AndroidManifest.xml:25:13-67
+633            android:authorities="com.milagrobrowser.app.androidx-startup"
+633-->[androidx.profileinstaller:profileinstaller:1.4.0] /home/user/.gradle/caches/9.9.3/transforms/74c89c8f66b48aa58d45a278d06f92ea/transformed/profileinstaller-1.4.0/AndroidManifest.xml:26:13-68
+634            android:exported="false" >
+634-->[androidx.profileinstaller:profileinstaller:1.4.0] /home/user/.gradle/caches/9.9.3/transforms/74c89c8f66b48aa58d45a278d06f92ea/transformed/profileinstaller-1.4.0/AndroidManifest.xml:27:13-37
+635            <meta-data
+635-->[androidx.profileinstaller:profileinstaller:1.4.0] /home/user/.gradle/caches/9.9.3/transforms/74c89c8f66b48aa58d45a278d06f92ea/transformed/profileinstaller-1.4.0/AndroidManifest.xml:29:13-31:52
+636                android:name="androidx.profileinstaller.ProfileInstallerInitializer"
+636-->[androidx.profileinstaller:profileinstaller:1.4.0] /home/user/.gradle/caches/9.9.3/transforms/74c89c8f66b48aa58d45a278d06f92ea/transformed/profileinstaller-1.4.0/AndroidManifest.xml:30:17-85
+637                android:value="androidx.startup" />
+637-->[androidx.profileinstaller:profileinstaller:1.4.0] /home/user/.gradle/caches/9.9.3/transforms/74c89c8f66b48aa58d45a278d06f92ea/transformed/profileinstaller-1.4.0/AndroidManifest.xml:31:17-49
+638        </provider>
+639
+640        <receiver
+640-->[androidx.profileinstaller:profileinstaller:1.4.0] /home/user/.gradle/caches/9.9.3/transforms/74c89c8f66b48aa58d45a278d06f92ea/transformed/profileinstaller-1.4.0/AndroidManifest.xml:34:9-52:20
+641            android:name="androidx.profileinstaller.ProfileInstallReceiver"
+641-->[androidx.profileinstaller:profileinstaller:1.4.0] /home/user/.gradle/caches/9.9.3/transforms/74c89c8f66b48aa58d45a278d06f92ea/transformed/profileinstaller-1.4.0/AndroidManifest.xml:35:13-76
+642            android:directBootAware="false"
+642-->[androidx.profileinstaller:profileinstaller:1.4.0] /home/user/.gradle/caches/9.9.3/transforms/74c89c8f66b48aa58d45a278d06f92ea/transformed/profileinstaller-1.4.0/AndroidManifest.xml:36:13-44
+643            android:enabled="true"
+643-->[androidx.profileinstaller:profileinstaller:1.4.0] /home/user/.gradle/caches/9.9.3/transforms/74c89c8f66b48aa58d45a278d06f92ea/transformed/profileinstaller-1.4.0/AndroidManifest.xml:37:13-35
+644            android:exported="true"
+644-->[androidx.profileinstaller:profileinstaller:1.4.0] /home/user/.gradle/caches/9.9.3/transforms/74c89c8f66b48aa58d45a278d06f92ea/transformed/profileinstaller-1.4.0/AndroidManifest.xml:38:13-36
+645            android:permission="android.permission.DUMP" >
+645-->[androidx.profileinstaller:profileinstaller:1.4.0] /home/user/.gradle/caches/9.9.3/transforms/74c89c8f66b48aa58d45a278d06f92ea/transformed/profileinstaller-1.4.0/AndroidManifest.xml:39:13-57
+646            <intent-filter>
+646-->[androidx.profileinstaller:profileinstaller:1.4.0] /home/user/.gradle/caches/9.9.3/transforms/74c89c8f66b48aa58d45a278d06f92ea/transformed/profileinstaller-1.4.0/AndroidManifest.xml:40:13-42:29
+647                <action android:name="androidx.profileinstaller.action.INSTALL_PROFILE" />
+647-->[androidx.profileinstaller:profileinstaller:1.4.0] /home/user/.gradle/caches/9.9.3/transforms/74c89c8f66b48aa58d45a278d06f92ea/transformed/profileinstaller-1.4.0/AndroidManifest.xml:41:17-91
+647-->[androidx.profileinstaller:profileinstaller:1.4.0] /home/user/.gradle/caches/9.9.3/transforms/74c89c8f66b48aa58d45a278d06f92ea/transformed/profileinstaller-1.4.0/AndroidManifest.xml:41:25-88
+648            </intent-filter>
+649            <intent-filter>
+649-->[androidx.profileinstaller:profileinstaller:1.4.0] /home/user/.gradle/caches/9.9.3/transforms/74c89c8f66b48aa58d45a278d06f92ea/transformed/profileinstaller-1.4.0/AndroidManifest.xml:43:13-45:29
+650                <action android:name="androidx.profileinstaller.action.SKIP_FILE" />
+650-->[androidx.profileinstaller:profileinstaller:1.4.0] /home/user/.gradle/caches/9.9.3/transforms/74c89c8f66b48aa58d45a278d06f92ea/transformed/profileinstaller-1.4.0/AndroidManifest.xml:44:17-85
+650-->[androidx.profileinstaller:profileinstaller:1.4.0] /home/user/.gradle/caches/9.9.3/transforms/74c89c8f66b48aa58d45a278d06f92ea/transformed/profileinstaller-1.4.0/AndroidManifest.xml:44:25-82
+651            </intent-filter>
+652            <intent-filter>
+652-->[androidx.profileinstaller:profileinstaller:1.4.0] /home/user/.gradle/caches/9.9.3/transforms/74c89c8f66b48aa58d45a278d06f92ea/transformed/profileinstaller-1.4.0/AndroidManifest.xml:46:13-48:29
+653                <action android:name="androidx.profileinstaller.action.SAVE_PROFILE" />
+653-->[androidx.profileinstaller:profileinstaller:1.4.0] /home/user/.gradle/caches/9.9.3/transforms/74c89c8f66b48aa58d45a278d06f92ea/transformed/profileinstaller-1.4.0/AndroidManifest.xml:47:17-88
+653-->[androidx.profileinstaller:profileinstaller:1.4.0] /home/user/.gradle/caches/9.9.3/transforms/74c89c8f66b48aa58d45a278d06f92ea/transformed/profileinstaller-1.4.0/AndroidManifest.xml:47:25-85
+654            </intent-filter>
+655            <intent-filter>
+655-->[androidx.profileinstaller:profileinstaller:1.4.0] /home/user/.gradle/caches/9.9.3/transforms/74c89c8f66b48aa58d45a278d06f92ea/transformed/profileinstaller-1.4.0/AndroidManifest.xml:49:13-51:29
+656                <action android:name="androidx.profileinstaller.action.BENCHMARK_OPERATION" />
+656-->[androidx.profileinstaller:profileinstaller:1.4.0] /home/user/.gradle/caches/9.9.3/transforms/74c89c8f66b48aa58d45a278d06f92ea/transformed/profileinstaller-1.4.0/AndroidManifest.xml:50:17-95
+656-->[androidx.profileinstaller:profileinstaller:1.4.0] /home/user/.gradle/caches/9.9.3/transforms/74c89c8f66b48aa58d45a278d06f92ea/transformed/profileinstaller-1.4.0/AndroidManifest.xml:50:25-92
+657            </intent-filter>
+658        </receiver>
+659    </application>
+660
+661</manifest>

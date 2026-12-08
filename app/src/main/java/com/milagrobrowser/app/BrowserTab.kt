@@ -1,0 +1,52 @@
+package com.milagrobrowser.app
+
+import android.webkit.WebView
+
+/**
+ * Per-tab navigation record. A WebView is materialized lazily and may be released
+ * by the renderer pool while this durable tab identity and its navigation metadata remain.
+ * UI ownership and persistence are intentionally kept outside this model.
+ */
+internal class BrowserTab(
+    private val viewFactory: (BrowserTab) -> WebView,
+    val sessionId: String,
+    var popup: Boolean = false,
+    var parent: BrowserTab? = null,
+    var lastUsedAt: Long = 0L
+) {
+    private var liveView: WebView? = null
+    val view: WebView get() = liveView ?: viewFactory(this).also { liveView = it }
+    val existingView: WebView? get() = liveView
+    fun releaseView(expected: WebView) {
+        if (liveView === expected) liveView = null
+    }
+    var url: String = ""
+    var title: String = ""
+    var canGoBack: Boolean = false
+    var canGoForward: Boolean = false
+    var pendingUrl: String? = null
+    val scriptHandlers: MutableList<androidx.webkit.ScriptHandler> = mutableListOf()
+    var scriptRevision: Long = -1L
+    var clearHistoryOnLoad: Boolean = false
+    var clearBackStackAfterLoad: Boolean = false
+    var isLoading: Boolean = false
+    var progressPercent: Int = 0
+    var favicon: android.graphics.Bitmap? = null
+    var stopRequested: Boolean = false
+    var navigationEpoch: Long = 0L
+    var lastSnapshotUrl: String? = null
+    var lastSnapshotEpoch: Long = -1L
+    var cacheFallbackTried: Boolean = false
+    var cacheFallbackLoad: Boolean = false
+    var offlineFailedUrl: String? = null
+    var offlineFailedDescription: String? = null
+    var rendererPriorityApplied: Int = WebView.RENDERER_PRIORITY_WAIVED
+    var rendererWaivedWhenNotVisibleApplied: Boolean = true
+    var rendererPausedApplied: Boolean = true
+    var rendererUnresponsive: Boolean = false
+    var lastTouchX: Float = 0f
+    var lastTouchY: Float = 0f
+    val executedScripts: MutableSet<String> = mutableSetOf()
+    val nativeStartScripts: MutableSet<String> = mutableSetOf()
+    val nativeEndScripts: MutableSet<String> = mutableSetOf()
+}

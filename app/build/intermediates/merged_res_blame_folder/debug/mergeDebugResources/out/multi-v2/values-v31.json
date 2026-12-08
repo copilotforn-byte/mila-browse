@@ -1,0 +1,52 @@
+{
+    "logs": [
+        {
+            "outputFile": "/home/user/.gradle/daemon/9.9.3/com.milagrobrowser.app-mergeDebugResources-11:/values-v31/values-v31.xml",
+            "map": [
+                {
+                    "source": "/workspace/mila/app/src/main/res/values-v31/styles.xml",
+                    "from": {
+                        "startLines": "14,43,-1,1",
+                        "startColumns": "4,4,-1,4",
+                        "startOffsets": "851,2641,-1,16",
+                        "endLines": "26,57,-1,13",
+                        "endColumns": "12,12,-1,12",
+                        "endOffsets": "1674,3592,-1,846"
+                    },
+                    "to": {
+                        "startLines": "2,15,30,45",
+                        "startColumns": "4,4,4,4",
+                        "startOffsets": "55,883,1839,2800",
+                        "endLines": "14,29,44,57",
+                        "endColumns": "12,12,12,12",
+                        "endOffsets": "878,1834,2795,3630"
+                    }
+                }
+            ]
+        },
+        {
+            "outputFile": "com.milagrobrowser.app-mergeDebugResources-11:/values-v31/values-v31.xml",
+            "map": [
+                {
+                    "source": "/workspace/mila/app/src/main/res/values-v31/styles.xml",
+                    "from": {
+                        "startLines": "14,-1,-1,1",
+                        "startColumns": "4,-1,-1,4",
+                        "startOffsets": "848,-1,-1,16",
+                        "endLines": "26,-1,-1,13",
+                        "endColumns": "12,-1,-1,12",
+                        "endOffsets": "1668,-1,-1,843"
+                    },
+                    "to": {
+                        "startLines": "2,15,30,45",
+                        "startColumns": "4,4,4,4",
+                        "startOffsets": "55,880,1836,2797",
+                        "endLines": "14,29,44,57",
+                        "endColumns": "12,12,12,12",
+                        "endOffsets": "875,1831,2792,3624"
+                    }
+                }
+            ]
+        }
+    ]
+}

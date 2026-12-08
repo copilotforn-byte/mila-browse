@@ -1,0 +1,196 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="mila_launch_dark">#000000</color>
+    <color name="mila_launcher_background">#03051F</color>
+    <item name="ic_back" type="drawable">@drawable/ic_arrow_back</item>
+    <item name="ic_clear" type="drawable">@drawable/ic_close</item>
+    <item name="ic_color_lens" type="drawable">@drawable/ic_palette</item>
+    <item name="ic_copy" type="drawable">@drawable/ic_content_copy</item>
+    <item name="ic_download" type="drawable">@drawable/ic_file_download</item>
+    <item name="ic_extensions" type="drawable">@drawable/ic_extension</item>
+    <item name="ic_forward" type="drawable">@drawable/ic_arrow_forward</item>
+    <item name="ic_globe" type="drawable">@drawable/ic_public</item>
+    <item name="ic_launch" type="drawable">@drawable/ic_open_in_new</item>
+    <item name="ic_more" type="drawable">@drawable/ic_more_vert</item>
+    <item name="ic_profile_layout" type="drawable">@drawable/ic_apps</item>
+    <item name="ic_reader" type="drawable">@drawable/ic_article</item>
+    <item name="profile_image_uri" type="id"/>
+    <plurals name="download_items">
+        <item quantity="one">%1$d item</item>
+        <item quantity="other">%1$d items</item>
+    </plurals>
+    <string name="add_page_title_and_fetch_favicon">+  Add page title and fetch favicon</string>
+    <string name="download_status_and_size">%1$s · %2$s</string>
+    <string name="fetch_favicon">Fetch favicon</string>
+    <string name="offline_could_not_load_reason">could not be loaded because: %1$s</string>
+    <string name="offline_page_not_available">Webpage not available</string>
+    <string name="offline_the_webpage_at">The webpage at</string>
+    <string name="try_again">Try again</string>
+    <string name="upload_wallpaper">Upload wallpaper</string>
+    <style name="AppTheme.Dark" parent="android:style/Theme.Material.NoActionBar">
+        <item name="android:fontFamily">sans</item>
+        <item name="android:colorAccent">#18B99B</item>
+        <item name="android:windowLightStatusBar">false</item>
+        <item name="android:windowLightNavigationBar">false</item>
+        <item name="android:windowActionModeOverlay">true</item>
+        <item name="android:windowAnimationStyle">@null</item>
+        <item name="android:windowBackground">@drawable/window_launch_background</item>
+        <item name="android:navigationBarColor">@color/mila_launch_dark</item>
+        <item name="android:statusBarColor">@color/mila_launch_dark</item>
+    </style>
+    <style name="AppTheme.Internal.Dark" parent="android:style/Theme.Material.NoActionBar">
+        <item name="android:fontFamily">sans</item>
+        <item name="android:colorAccent">#18B99B</item>
+        <item name="android:windowLightStatusBar">false</item>
+        <item name="android:windowLightNavigationBar">false</item>
+        <item name="android:windowActionModeOverlay">true</item>
+        <item name="android:windowAnimationStyle">@null</item>
+        <item name="android:windowDisablePreview">true</item>
+        <item name="android:windowBackground">#000000</item>
+        <item name="android:navigationBarColor">#000000</item>
+        <item name="android:statusBarColor">#000000</item>
+    </style>
+    <style name="AppTheme.Internal.Light" parent="android:style/Theme.Material.Light.NoActionBar">
+        <item name="android:fontFamily">sans</item>
+        <item name="android:colorAccent">#18B99B</item>
+        <item name="android:windowLightStatusBar">true</item>
+        <item name="android:windowLightNavigationBar">true</item>
+        <item name="android:windowActionModeOverlay">true</item>
+        <item name="android:windowAnimationStyle">@null</item>
+        <item name="android:windowDisablePreview">true</item>
+        <item name="android:windowBackground">#F7F8FC</item>
+        <item name="android:navigationBarColor">#F3F8F6</item>
+        <item name="android:statusBarColor">#F3F8F6</item>
+    </style>
+    <style name="AppTheme.Light" parent="android:style/Theme.Material.Light.NoActionBar">
+        <item name="android:fontFamily">sans</item>
+        <item name="android:colorAccent">#18B99B</item>
+        <item name="android:windowLightStatusBar">false</item>
+        <item name="android:windowLightNavigationBar">false</item>
+        <item name="android:windowActionModeOverlay">true</item>
+        <item name="android:windowAnimationStyle">@null</item>
+        <item name="android:windowBackground">@drawable/window_launch_background</item>
+        <item name="android:navigationBarColor">@color/mila_launch_dark</item>
+        <item name="android:statusBarColor">@color/mila_launch_dark</item>
+    </style>
+    <style name="MilaAccentAmber">
+        <item name="android:colorAccent">#9A6700</item>
+        <item name="android:colorControlActivated">#9A6700</item>
+        <item name="android:colorControlHighlight">#339A6700</item>
+        <item name="android:textColorHighlight">#339A6700</item>
+    </style>
+    <style name="MilaAccentBlue">
+        <item name="android:colorAccent">#1A73E8</item>
+        <item name="android:colorControlActivated">#1A73E8</item>
+        <item name="android:colorControlHighlight">#331A73E8</item>
+        <item name="android:textColorHighlight">#331A73E8</item>
+    </style>
+    <style name="MilaAccentCoral">
+        <item name="android:colorAccent">#D84315</item>
+        <item name="android:colorControlActivated">#D84315</item>
+        <item name="android:colorControlHighlight">#33D84315</item>
+        <item name="android:textColorHighlight">#33D84315</item>
+    </style>
+    <style name="MilaAccentCyan">
+        <item name="android:colorAccent">#007C91</item>
+        <item name="android:colorControlActivated">#007C91</item>
+        <item name="android:colorControlHighlight">#33007C91</item>
+        <item name="android:textColorHighlight">#33007C91</item>
+    </style>
+    <style name="MilaAccentGreen">
+        <item name="android:colorAccent">#2E7D32</item>
+        <item name="android:colorControlActivated">#2E7D32</item>
+        <item name="android:colorControlHighlight">#332E7D32</item>
+        <item name="android:textColorHighlight">#332E7D32</item>
+    </style>
+    <style name="MilaAccentIndigo">
+        <item name="android:colorAccent">#3949AB</item>
+        <item name="android:colorControlActivated">#3949AB</item>
+        <item name="android:colorControlHighlight">#333949AB</item>
+        <item name="android:textColorHighlight">#333949AB</item>
+    </style>
+    <style name="MilaAccentMagenta">
+        <item name="android:colorAccent">#AD1457</item>
+        <item name="android:colorControlActivated">#AD1457</item>
+        <item name="android:colorControlHighlight">#33AD1457</item>
+        <item name="android:textColorHighlight">#33AD1457</item>
+    </style>
+    <style name="MilaAccentMint">
+        <item name="android:colorAccent">#087F6F</item>
+        <item name="android:colorControlActivated">#087F6F</item>
+        <item name="android:colorControlHighlight">#33087F6F</item>
+        <item name="android:textColorHighlight">#33087F6F</item>
+    </style>
+    <style name="MilaAccentOcean">
+        <item name="android:colorAccent">#006977</item>
+        <item name="android:colorControlActivated">#006977</item>
+        <item name="android:colorControlHighlight">#33006977</item>
+        <item name="android:textColorHighlight">#33006977</item>
+    </style>
+    <style name="MilaAccentOlive">
+        <item name="android:colorAccent">#667C00</item>
+        <item name="android:colorControlActivated">#667C00</item>
+        <item name="android:colorControlHighlight">#33667C00</item>
+        <item name="android:textColorHighlight">#33667C00</item>
+    </style>
+    <style name="MilaAccentOrange">
+        <item name="android:colorAccent">#E65100</item>
+        <item name="android:colorControlActivated">#E65100</item>
+        <item name="android:colorControlHighlight">#33E65100</item>
+        <item name="android:textColorHighlight">#33E65100</item>
+    </style>
+    <style name="MilaAccentOrchid">
+        <item name="android:colorAccent">#8E24AA</item>
+        <item name="android:colorControlActivated">#8E24AA</item>
+        <item name="android:colorControlHighlight">#338E24AA</item>
+        <item name="android:textColorHighlight">#338E24AA</item>
+    </style>
+    <style name="MilaAccentPurple">
+        <item name="android:colorAccent">#7B1FA2</item>
+        <item name="android:colorControlActivated">#7B1FA2</item>
+        <item name="android:colorControlHighlight">#337B1FA2</item>
+        <item name="android:textColorHighlight">#337B1FA2</item>
+    </style>
+    <style name="MilaAccentRed">
+        <item name="android:colorAccent">#C5221F</item>
+        <item name="android:colorControlActivated">#C5221F</item>
+        <item name="android:colorControlHighlight">#33C5221F</item>
+        <item name="android:textColorHighlight">#33C5221F</item>
+    </style>
+    <style name="MilaAccentRose">
+        <item name="android:colorAccent">#C2185B</item>
+        <item name="android:colorControlActivated">#C2185B</item>
+        <item name="android:colorControlHighlight">#33C2185B</item>
+        <item name="android:textColorHighlight">#33C2185B</item>
+    </style>
+    <style name="MilaAccentRoyal">
+        <item name="android:colorAccent">#2455C5</item>
+        <item name="android:colorControlActivated">#2455C5</item>
+        <item name="android:colorControlHighlight">#332455C5</item>
+        <item name="android:textColorHighlight">#332455C5</item>
+    </style>
+    <style name="MilaAccentSky">
+        <item name="android:colorAccent">#0277BD</item>
+        <item name="android:colorControlActivated">#0277BD</item>
+        <item name="android:colorControlHighlight">#330277BD</item>
+        <item name="android:textColorHighlight">#330277BD</item>
+    </style>
+    <style name="MilaAccentSlate">
+        <item name="android:colorAccent">#455A64</item>
+        <item name="android:colorControlActivated">#455A64</item>
+        <item name="android:colorControlHighlight">#33455A64</item>
+        <item name="android:textColorHighlight">#33455A64</item>
+    </style>
+    <style name="MilaAccentTeal">
+        <item name="android:colorAccent">#00796B</item>
+        <item name="android:colorControlActivated">#00796B</item>
+        <item name="android:colorControlHighlight">#3300796B</item>
+        <item name="android:textColorHighlight">#3300796B</item>
+    </style>
+    <style name="MilaAccentViolet">
+        <item name="android:colorAccent">#5E35B1</item>
+        <item name="android:colorControlActivated">#5E35B1</item>
+        <item name="android:colorControlHighlight">#335E35B1</item>
+        <item name="android:textColorHighlight">#335E35B1</item>
+    </style>
+</resources>

@@ -1,0 +1,4 @@
+#Tue Dec 08 15:50:58 UTC 2026
+base.0=/workspace/mila/app/build/intermediates/dex/release/minifyReleaseWithR8/classes.dex
+path.0=classes.dex
+renamed.0=classes.dex

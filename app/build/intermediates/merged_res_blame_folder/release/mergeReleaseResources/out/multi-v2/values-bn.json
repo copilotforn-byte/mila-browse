@@ -1,0 +1,19 @@
+{
+    "logs": [
+        {
+            "outputFile": "com.milagrobrowser.app-mergeReleaseResources-11:/values-bn/values-bn.xml",
+            "map": [
+                {
+                    "source": "/home/user/.gradle/caches/9.9.3/transforms/6e266ff58f604b48b18ea63084cebf25/transformed/core-1.19.1/res/values-bn/values-bn.xml",
+                    "from": {
+                        "startLines": "2,3,4,5,6,7,8,9",
+                        "startColumns": "4,4,4,4,4,4,4,4",
+                        "startOffsets": "55,154,256,358,461,562,664,784",
+                        "endColumns": "98,101,101,102,100,101,119,100",
+                        "endOffsets": "149,251,353,456,557,659,779,880"
+                    }
+                }
+            ]
+        }
+    ]
+}

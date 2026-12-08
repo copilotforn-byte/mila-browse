@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="try_again">Try again</string>
+    <string name="offline_page_not_available">Webpage not available</string>
+    <string name="offline_the_webpage_at">The webpage at</string>
+    <string name="offline_could_not_load_reason">could not be loaded because: %1$s</string>
+    <string name="upload_wallpaper">Upload wallpaper</string>
+    <plurals name="download_items">
+        <item quantity="one">%1$d item</item>
+        <item quantity="other">%1$d items</item>
+    </plurals>
+    <string name="download_status_and_size">%1$s · %2$s</string>
+    <string name="add_page_title_and_fetch_favicon">+  Add page title and fetch favicon</string>
+    <string name="fetch_favicon">Fetch favicon</string>
+</resources>

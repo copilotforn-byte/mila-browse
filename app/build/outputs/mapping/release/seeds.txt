@@ -1,0 +1,804 @@
+com.milagrobrowser.app.SiteDataSlot16Activity
+org.chromium.support_lib_boundary.WebViewBuilderBoundaryInterface$ConfigField
+org.chromium.support_lib_boundary.ServiceWorkerClientBoundaryInterface
+com.milagrobrowser.app.SiteDataSlot08Activity
+com.milagrobrowser.app.SiteDataSlot20Activity
+org.chromium.support_lib_boundary.VisualStateCallbackBoundaryInterface
+com.milagrobrowser.app.ProfileStorageSlot09Service
+com.milagrobrowser.app.SettingsActivity
+org.chromium.support_lib_boundary.OriginMatchedHeaderBoundaryInterface
+org.chromium.support_lib_boundary.TracingControllerBoundaryInterface
+com.milagrobrowser.app.SiteDataSlot02Activity
+org.chromium.support_lib_boundary.WebViewBuilderBoundaryInterface$Config
+org.chromium.support_lib_boundary.PrefetchOperationCallbackBoundaryInterface
+org.chromium.support_lib_boundary.ScriptHandlerBoundaryInterface
+org.chromium.support_lib_boundary.WebViewStartUpResultBoundaryInterface
+androidx.startup.InitializationProvider
+com.milagrobrowser.app.ProfileBrowserSlot11Activity
+com.milagrobrowser.app.MilaApplication
+com.milagrobrowser.app.ProfileStorageSlot03Service
+com.milagrobrowser.app.SiteDataSlot17Activity
+androidx.core.content.FileProvider
+org.chromium.support_lib_boundary.IsomorphicObjectBoundaryInterface
+org.chromium.support_lib_boundary.SafeBrowsingResponseBoundaryInterface
+androidx.versionedparcelable.ParcelImpl
+com.milagrobrowser.app.ProfileBrowserSlot01Activity
+com.milagrobrowser.app.ProfileStorageSlot07Service
+org.chromium.support_lib_boundary.WebSettingsBoundaryInterface$AttributionBehavior
+org.chromium.support_lib_boundary.WebSettingsBoundaryInterface$WebauthnSupport
+org.chromium.support_lib_boundary.WebViewNavigationClientBoundaryInterface
+org.chromium.support_lib_boundary.WebViewStartUpCallbackBoundaryInterface
+androidx.core.graphics.drawable.IconCompat
+androidx.core.app.RemoteActionCompatParcelizer
+com.milagrobrowser.app.ProfileBrowserSlot12Activity
+org.chromium.support_lib_boundary.WebViewRendererClientBoundaryInterface
+org.chromium.support_lib_boundary.WebViewBuilderBoundaryInterface
+org.chromium.support_lib_boundary.WebViewRendererBoundaryInterface
+org.chromium.support_lib_boundary.ProfileBoundaryInterface
+com.milagrobrowser.app.SitePermissionsActivity
+org.chromium.support_lib_boundary.SpeculativeLoadingParametersBoundaryInterface
+androidx.core.app.RemoteActionCompat
+com.milagrobrowser.app.BrowserActivity
+com.milagrobrowser.app.SiteDataSlot11Activity
+com.milagrobrowser.app.ProfileBrowserSlot14Activity
+com.milagrobrowser.app.ProfileBrowserSlot17Activity
+org.chromium.support_lib_boundary.WebViewCookieManagerBoundaryInterface
+androidx.core.app.CoreComponentFactory
+org.chromium.support_lib_boundary.WebMessagePortBoundaryInterface
+org.chromium.support_lib_boundary.WebResourceRequestBoundaryInterface
+org.chromium.support_lib_boundary.WebViewClientBoundaryInterface
+com.milagrobrowser.app.ProfileStorageSlot06Service
+com.milagrobrowser.app.ProfileStorageSlot08Service
+com.milagrobrowser.app.SiteDataSlot10Activity
+com.milagrobrowser.app.SiteDataSlot18Activity
+androidx.profileinstaller.ProfileInstallReceiver
+org.chromium.support_lib_boundary.ProfileStoreBoundaryInterface
+org.chromium.support_lib_boundary.WebMessageCallbackBoundaryInterface
+com.milagrobrowser.app.SiteDataSlot19Activity
+org.chromium.support_lib_boundary.ProxyControllerBoundaryInterface
+com.milagrobrowser.app.ProfileStorageSlot13Service
+com.milagrobrowser.app.ProfileBrowserSlot18Activity
+com.milagrobrowser.app.ProfileBrowserSlot19Activity
+com.milagrobrowser.app.ProfileStorageSlot10Service
+com.milagrobrowser.app.PrivateBrowserActivity
+com.milagrobrowser.app.ProfileStorageSlot11Service
+com.milagrobrowser.app.ProfileStorageSlot19Service
+org.chromium.support_lib_boundary.DropDataContentProviderBoundaryInterface
+com.milagrobrowser.app.DownloadCompletedReceiver
+android.support.v4.graphics.drawable.IconCompatParcelizer
+androidx.core.graphics.drawable.IconCompatParcelizer
+org.chromium.support_lib_boundary.HttpCacheBoundaryInterface
+com.milagrobrowser.app.ProfileStorageSlot14Service
+org.chromium.support_lib_boundary.NavigationParametersBoundaryInterface
+com.milagrobrowser.app.ProfileStorageSlot20Service
+com.milagrobrowser.app.SiteDataSlot15Activity
+com.milagrobrowser.app.BrowserActivity$HomeBridge
+com.milagrobrowser.app.ProfileBrowserSlot09Activity
+com.milagrobrowser.app.ProfileStorageSlot01Service
+androidx.profileinstaller.ProfileInstallerInitializer
+org.chromium.support_lib_boundary.WebViewProviderFactoryBoundaryInterface
+com.milagrobrowser.app.ProfileBrowserSlot15Activity
+com.milagrobrowser.app.SiteDataSlot05Activity
+com.milagrobrowser.app.SiteDataSlot00Activity
+org.chromium.support_lib_boundary.WebMessageListenerBoundaryInterface
+com.milagrobrowser.app.ProfileStorageSlot00Service
+com.milagrobrowser.app.ProfileStorageSlot12Service
+org.chromium.support_lib_boundary.ExecuteJavaScriptCallbackBoundaryInterface$ExecuteJavaScriptExceptionTypeBoundaryInterface
+com.milagrobrowser.app.ProfileBrowserSlot06Activity
+com.milagrobrowser.app.ProfileBrowserSlot03Activity
+com.milagrobrowser.app.ProfileBrowserSlot10Activity
+org.chromium.support_lib_boundary.WebResourceErrorBoundaryInterface
+com.milagrobrowser.app.ProfileBrowserSlot13Activity
+org.chromium.support_lib_boundary.WebkitToCompatConverterBoundaryInterface
+android.support.v4.app.RemoteActionCompatParcelizer
+org.chromium.support_lib_boundary.WebMessageBoundaryInterface
+com.milagrobrowser.app.ProfileBrowserSlot07Activity
+org.chromium.support_lib_boundary.ServiceWorkerControllerBoundaryInterface
+com.milagrobrowser.app.UserScriptsActivity
+com.milagrobrowser.app.ProfileBrowserSlot16Activity
+com.milagrobrowser.app.SiteDataSlot06Activity
+org.chromium.support_lib_boundary.FeatureFlagHolderBoundaryInterface
+com.milagrobrowser.app.ProfileStorageSlot05Service
+com.milagrobrowser.app.ProfileBrowserSlot08Activity
+org.chromium.support_lib_boundary.ServiceWorkerWebSettingsBoundaryInterface
+org.chromium.support_lib_boundary.WebSettingsBoundaryInterface$HyperlinkContextMenuItems
+org.chromium.support_lib_boundary.WebSettingsBoundaryInterface$WebViewMediaIntegrityApiStatus
+com.milagrobrowser.app.SiteDataSlot04Activity
+com.milagrobrowser.app.MainActivity
+org.chromium.support_lib_boundary.JsReplyProxyBoundaryInterface
+org.chromium.support_lib_boundary.WebViewNavigationBoundaryInterface
+org.chromium.support_lib_boundary.WebViewNavigationListenerBoundaryInterface
+com.milagrobrowser.app.ProfileBrowserSlot02Activity
+androidx.versionedparcelable.CustomVersionedParcelable
+com.milagrobrowser.app.SiteDataActivity
+com.milagrobrowser.app.SiteDataSlot01Activity
+com.milagrobrowser.app.SiteDataSlot12Activity
+org.chromium.support_lib_boundary.WebViewStartUpConfigBoundaryInterface
+org.chromium.support_lib_boundary.PrefetchOperationCallbackBoundaryInterface$PrefetchExceptionTypeBoundaryInterface
+org.chromium.support_lib_boundary.NoVarySearchDataBoundaryInterface
+com.milagrobrowser.app.ProfileStorageSlot17Service
+org.chromium.support_lib_boundary.WebSettingsBoundaryInterface
+com.milagrobrowser.app.SiteDataSlot09Activity
+org.chromium.support_lib_boundary.WebViewProviderBoundaryInterface
+com.milagrobrowser.app.ProfileStorageSlot15Service
+org.chromium.support_lib_boundary.PrefetchOperationCallbackBoundaryInterface$PrefetchResultTypeBoundaryInterface
+com.milagrobrowser.app.ProfileBrowserSlot00Activity
+org.chromium.support_lib_boundary.WebMessagePayloadBoundaryInterface
+org.chromium.support_lib_boundary.WebViewProviderBoundaryInterface$JavaScriptInjectionTime
+androidx.annotation.Keep
+com.milagrobrowser.app.SiteDataSlot13Activity
+org.chromium.support_lib_boundary.WebViewBackForwardCacheSettingsBoundaryInterface
+org.chromium.support_lib_boundary.WebContentConfig
+com.milagrobrowser.app.ProfileStorageSlot02Service
+org.chromium.support_lib_boundary.WebViewProviderFactoryBoundaryInterface$StartUpResultField
+com.milagrobrowser.app.ProfileBrowserSlot05Activity
+com.milagrobrowser.app.ProfileBrowserSlot04Activity
+org.chromium.support_lib_boundary.WebStorageBoundaryInterface
+org.chromium.support_lib_boundary.ExecuteJavaScriptCallbackBoundaryInterface
+org.chromium.support_lib_boundary.ProcessGlobalConfigConstants$ProcessGlobalConfigMapKey
+com.milagrobrowser.app.ProfileBrowserSlot20Activity
+org.chromium.support_lib_boundary.WebMessagePayloadBoundaryInterface$WebMessagePayloadType
+com.milagrobrowser.app.ProfileStorageSlot16Service
+org.chromium.support_lib_boundary.SpeculativeLoadingConfigBoundaryInterface
+org.chromium.support_lib_boundary.WebContentBoundaryInterface
+com.milagrobrowser.app.SiteDataSlot14Activity
+org.chromium.support_lib_boundary.ProcessGlobalConfigConstants
+org.chromium.support_lib_boundary.WebSettingsBoundaryInterface$SpeculativeLoadingStatus
+org.chromium.support_lib_boundary.WebViewBuilderBoundaryInterface$Baseline
+com.milagrobrowser.app.SiteDataSlot07Activity
+com.milagrobrowser.app.ProfileStorageSlot18Service
+com.milagrobrowser.app.SiteDataSlot03Activity
+androidx.lifecycle.ReportFragment
+org.chromium.support_lib_boundary.WebViewProviderFactoryBoundaryInterface$StartUpConfigField
+com.milagrobrowser.app.DownloadsActivity
+com.milagrobrowser.app.ProfileStorageSlot04Service
+org.chromium.support_lib_boundary.WebViewPageBoundaryInterface
+org.chromium.support_lib_boundary.StaticsBoundaryInterface
+org.chromium.support_lib_boundary.WebSettingsBoundaryInterface$ForceDarkBehavior
+org.chromium.support_lib_boundary.WebViewProviderFactoryBoundaryInterface$StartupErrorType
+androidx.concurrent.futures.AbstractResolvableFuture$Waiter: androidx.concurrent.futures.AbstractResolvableFuture$Waiter next
+com.milagrobrowser.app.BrowserActivity: int previousRequestedOrientation
+org.chromium.support_lib_boundary.PrefetchOperationCallbackBoundaryInterface$PrefetchResultTypeBoundaryInterface: int DUPLICATE
+com.milagrobrowser.app.BrowserActivity: com.milagrobrowser.app.BrowserTabSession tabSession
+org.chromium.support_lib_boundary.WebViewProviderFactoryBoundaryInterface$StartupErrorType: int CODE
+com.milagrobrowser.app.BrowserActivity: android.webkit.WebChromeClient$CustomViewCallback fullscreenCallback
+com.milagrobrowser.app.BrowserActivity: android.net.Uri pendingInstallUri
+org.chromium.support_lib_boundary.WebViewProviderFactoryBoundaryInterface$StartUpResultField: int ASYNC_START_UP_LOCATION
+org.chromium.support_lib_boundary.WebViewProviderFactoryBoundaryInterface$StartUpConfigField: int PROFILE_NAMES_TO_LOAD
+org.chromium.support_lib_boundary.ProcessGlobalConfigConstants: int UI_THREAD_STARTUP_MODE_DEFAULT
+com.milagrobrowser.app.BrowserActivity: java.lang.String rendererRecoveryTabId
+com.milagrobrowser.app.BrowserActivity: android.widget.ProgressBar progress
+org.chromium.support_lib_boundary.PrefetchOperationCallbackBoundaryInterface$PrefetchExceptionTypeBoundaryInterface: int GENERIC
+org.chromium.support_lib_boundary.WebViewBuilderBoundaryInterface$Config: int baseline
+com.milagrobrowser.app.BrowserActivity: long loadedScriptRevision
+com.milagrobrowser.app.BrowserActivity: java.io.File offlineDirectory
+com.milagrobrowser.app.BrowserActivity: int backgroundWarmLimit
+com.milagrobrowser.app.BrowserActivity: boolean fullscreenKeepScreenOnOriginal
+androidx.versionedparcelable.ParcelImpl: android.os.Parcelable$Creator CREATOR
+androidx.lifecycle.Lifecycle$Event: androidx.lifecycle.Lifecycle$Event ON_CREATE
+org.chromium.support_lib_boundary.WebViewBuilderBoundaryInterface$ConfigField: int PROFILE_NAME
+androidx.lifecycle.Lifecycle$Event: androidx.lifecycle.Lifecycle$Event ON_STOP
+androidx.lifecycle.Lifecycle$Event: androidx.lifecycle.Lifecycle$Event ON_RESUME
+org.chromium.support_lib_boundary.WebViewBuilderBoundaryInterface$Config: boolean restrictJavascriptInterface
+com.milagrobrowser.app.BrowserActivity: android.view.View rendererRecoveryOverlay
+org.chromium.support_lib_boundary.WebSettingsBoundaryInterface$ForceDarkBehavior: int FORCE_DARK_ONLY
+org.chromium.support_lib_boundary.WebViewBuilderBoundaryInterface$ConfigField: int JAVASCRIPT_INTERFACE
+com.milagrobrowser.app.BrowserActivity: java.lang.String bookmarkFolderFilter
+org.chromium.support_lib_boundary.WebSettingsBoundaryInterface$WebViewMediaIntegrityApiStatus: int ENABLED
+com.milagrobrowser.app.BrowserActivity: com.milagrobrowser.app.ChromeTabCountDrawable tabCountDrawable
+com.milagrobrowser.app.BrowserActivity: android.widget.ImageView backButton
+org.chromium.support_lib_boundary.WebSettingsBoundaryInterface$ForceDarkBehavior: int PREFER_MEDIA_QUERY_OVER_FORCE_DARK
+com.milagrobrowser.app.BrowserActivity: android.net.ConnectivityManager$NetworkCallback connectivityCallback
+androidx.lifecycle.Lifecycle$Event: androidx.lifecycle.Lifecycle$Event ON_START
+org.chromium.support_lib_boundary.WebSettingsBoundaryInterface$WebViewMediaIntegrityApiStatus: int ENABLED_WITHOUT_APP_IDENTITY
+com.milagrobrowser.app.BrowserActivity: android.widget.FrameLayout fullscreenContainer
+com.milagrobrowser.app.BrowserActivity: android.widget.EditText address
+com.milagrobrowser.app.BrowserActivity: java.lang.String pendingGeoOrigin
+org.chromium.support_lib_boundary.WebSettingsBoundaryInterface$WebauthnSupport: int APP
+org.chromium.support_lib_boundary.WebViewProviderFactoryBoundaryInterface: java.lang.String MULTI_COOKIE_HEADER_NAME
+org.chromium.support_lib_boundary.WebSettingsBoundaryInterface$AttributionBehavior: int APP_SOURCE_AND_WEB_TRIGGER
+com.milagrobrowser.app.BrowserActivity: android.webkit.PermissionRequest pendingWebPermission
+com.milagrobrowser.app.BrowserActivity: android.os.Handler rendererRecoveryHandler
+com.milagrobrowser.app.BrowserActivity: android.view.View fullscreenView
+org.chromium.support_lib_boundary.WebViewBuilderBoundaryInterface$Config: java.lang.String profileName
+org.chromium.support_lib_boundary.WebSettingsBoundaryInterface$SpeculativeLoadingStatus: int DISABLED
+org.chromium.support_lib_boundary.ProcessGlobalConfigConstants: java.lang.String DATA_DIRECTORY_SUFFIX
+com.milagrobrowser.app.BrowserActivity: android.widget.PopupWindow addressSuggestionPopup
+org.chromium.support_lib_boundary.WebMessagePayloadBoundaryInterface$WebMessagePayloadType: int TYPE_ARRAY_BUFFER
+com.milagrobrowser.app.BrowserActivity: java.util.Map rendererRecoveryTasks
+org.chromium.support_lib_boundary.ProcessGlobalConfigConstants: int UI_THREAD_STARTUP_MODE_SYNC
+org.chromium.support_lib_boundary.ProcessGlobalConfigConstants: int UI_THREAD_STARTUP_MODE_ASYNC_SHORT_TASKS
+org.chromium.support_lib_boundary.WebSettingsBoundaryInterface$AttributionBehavior: int APP_SOURCE_AND_APP_TRIGGER
+org.chromium.support_lib_boundary.WebSettingsBoundaryInterface$HyperlinkContextMenuItems: int OPEN_LINK
+org.chromium.support_lib_boundary.ProcessGlobalConfigConstants: int UI_THREAD_STARTUP_MODE_ASYNC_LONG_TASKS
+com.milagrobrowser.app.BrowserActivity: java.lang.String profileId
+com.milagrobrowser.app.BrowserActivity: boolean waitingForInstallPermission
+com.milagrobrowser.app.BrowserActivity: boolean activityResumed
+com.milagrobrowser.app.BrowserActivity: android.window.OnBackInvokedCallback backGestureCallback
+com.milagrobrowser.app.BrowserActivity: int DOWNLOAD_PERMISSION_REQUEST
+com.milagrobrowser.app.BrowserActivity$HomeBridge: com.milagrobrowser.app.BrowserTab tab
+com.milagrobrowser.app.BrowserActivity: int INSTALL_SOURCE_REQUEST
+com.milagrobrowser.app.BrowserActivity: int GEO_PERMISSION_REQUEST
+com.milagrobrowser.app.BrowserActivity: java.lang.String profileName
+org.chromium.support_lib_boundary.PrefetchOperationCallbackBoundaryInterface$PrefetchExceptionTypeBoundaryInterface: int NETWORK
+androidx.concurrent.futures.AbstractResolvableFuture: androidx.concurrent.futures.AbstractResolvableFuture$Waiter waiters
+androidx.concurrent.futures.AbstractResolvableFuture: java.lang.Object value
+org.chromium.support_lib_boundary.ProcessGlobalConfigConstants: java.lang.String CONFIGURE_PARTITIONED_COOKIES
+com.milagrobrowser.app.BrowserActivity: java.lang.String HOME_ASSET_URL
+com.milagrobrowser.app.BrowserActivity: int FILE_PICKER_REQUEST
+org.chromium.support_lib_boundary.WebViewProviderFactoryBoundaryInterface$StartUpResultField: int BLOCKING_START_UP_LOCATION
+com.milagrobrowser.app.BrowserActivity: java.util.Set pendingWebPermissionCapabilities
+org.chromium.support_lib_boundary.WebViewProviderFactoryBoundaryInterface$StartUpResultField: int MAX_TIME_PER_TASK_UI_THREAD_MILLIS
+org.chromium.support_lib_boundary.WebSettingsBoundaryInterface$ForceDarkBehavior: int MEDIA_QUERY_ONLY
+org.chromium.support_lib_boundary.WebViewProviderFactoryBoundaryInterface$StartupErrorType: int MESSAGE
+com.milagrobrowser.app.BrowserActivity: boolean useNativeWebViewProfile
+com.milagrobrowser.app.BrowserActivity: kotlin.jvm.functions.Function0 pendingDownloadAction
+com.milagrobrowser.app.BrowserActivity: com.milagrobrowser.app.BrowserActivity$Companion Companion
+org.chromium.support_lib_boundary.WebSettingsBoundaryInterface$WebauthnSupport: int BROWSER
+org.chromium.support_lib_boundary.WebViewBuilderBoundaryInterface$Baseline: int DEFAULT
+org.chromium.support_lib_boundary.WebViewBuilderBoundaryInterface$ConfigField: int RESTRICT_JAVASCRIPT_INTERFACE
+com.milagrobrowser.app.BrowserActivity: int BOOKMARK_IMPORT_REQUEST
+com.milagrobrowser.app.BrowserActivity: android.view.View offlineOverlay
+androidx.concurrent.futures.AbstractResolvableFuture: androidx.concurrent.futures.AbstractResolvableFuture$Listener listeners
+androidx.concurrent.futures.AbstractResolvableFuture$Waiter: java.lang.Thread thread
+org.chromium.support_lib_boundary.WebViewBuilderBoundaryInterface$ConfigField: int BASELINE
+org.chromium.support_lib_boundary.WebMessagePayloadBoundaryInterface$WebMessagePayloadType: int TYPE_STRING
+com.milagrobrowser.app.BrowserActivity: java.lang.String EXTRA_PROFILE_NAME
+com.milagrobrowser.app.BrowserActivity: android.widget.ImageView tabsButton
+androidx.lifecycle.Lifecycle$Event: androidx.lifecycle.Lifecycle$Event[] $VALUES
+org.chromium.support_lib_boundary.PrefetchOperationCallbackBoundaryInterface$PrefetchResultTypeBoundaryInterface: int SUCCESS
+com.milagrobrowser.app.BrowserActivity: boolean hasValidatedInternet
+com.milagrobrowser.app.BrowserActivity: java.lang.String EXTRA_PRIVATE
+com.milagrobrowser.app.BrowserActivity: int previousSystemUiVisibility
+com.milagrobrowser.app.BrowserActivity: java.lang.String pendingWebPermissionOrigin
+org.chromium.support_lib_boundary.ProcessGlobalConfigConstants: java.lang.String CACHE_DIRECTORY_BASE_PATH
+com.milagrobrowser.app.BrowserActivity: java.lang.String toolbarButtonsApplied
+org.chromium.support_lib_boundary.WebSettingsBoundaryInterface$WebauthnSupport: int NONE
+com.milagrobrowser.app.BrowserActivity: java.lang.String HOME_ALIAS
+com.milagrobrowser.app.BrowserActivity: android.webkit.ValueCallback pendingFileCallback
+com.milagrobrowser.app.BrowserActivity: int WEB_PERMISSION_REQUEST
+com.milagrobrowser.app.BrowserActivity$HomeBridge: com.milagrobrowser.app.BrowserActivity this$0
+org.chromium.support_lib_boundary.WebViewProviderFactoryBoundaryInterface$StartUpResultField: int TOTAL_TIME_UI_THREAD_MILLIS
+com.milagrobrowser.app.BrowserActivity: int BOOKMARK_EXPORT_REQUEST
+org.chromium.support_lib_boundary.ExecuteJavaScriptCallbackBoundaryInterface$ExecuteJavaScriptExceptionTypeBoundaryInterface: int FRAME_DESTROYED
+androidx.lifecycle.Lifecycle$Event: androidx.lifecycle.Lifecycle$Event$Companion Companion
+com.milagrobrowser.app.BrowserActivity: android.widget.ImageView profileIllustrationView
+com.milagrobrowser.app.BrowserActivity: android.widget.FrameLayout webContainer
+org.chromium.support_lib_boundary.WebViewProviderFactoryBoundaryInterface$StartUpConfigField: int UI_THREAD_START_UP_TASKS
+com.milagrobrowser.app.BrowserActivity: com.milagrobrowser.app.Palette palette
+org.chromium.support_lib_boundary.WebSettingsBoundaryInterface$AttributionBehavior: int WEB_SOURCE_AND_WEB_TRIGGER
+com.milagrobrowser.app.BrowserActivity: java.util.LinkedHashMap pendingCaptureFiles
+org.chromium.support_lib_boundary.WebSettingsBoundaryInterface$WebViewMediaIntegrityApiStatus: int DISABLED
+org.chromium.support_lib_boundary.WebSettingsBoundaryInterface$HyperlinkContextMenuItems: int COPY_LINK_TEXT
+org.chromium.support_lib_boundary.ProcessGlobalConfigConstants: int UI_THREAD_STARTUP_MODE_ASYNC_PLUS_MULTI_PROCESS
+androidx.lifecycle.Lifecycle$Event: androidx.lifecycle.Lifecycle$Event ON_DESTROY
+androidx.lifecycle.Lifecycle$Event: androidx.lifecycle.Lifecycle$Event ON_ANY
+com.milagrobrowser.app.BrowserActivity: com.milagrobrowser.app.BrowserRendererPool rendererPool
+com.milagrobrowser.app.BrowserActivity: android.widget.PopupWindow activeFloatingMenu
+com.milagrobrowser.app.BrowserActivity: int MAX_BACKGROUND_WARM_TABS
+com.milagrobrowser.app.BrowserActivity: boolean readerModeEnabled
+org.chromium.support_lib_boundary.WebViewProviderBoundaryInterface$JavaScriptInjectionTime: int DOCUMENT_START
+com.milagrobrowser.app.BrowserActivity: boolean isPrivateSession
+org.chromium.support_lib_boundary.ProcessGlobalConfigConstants: java.lang.String UI_THREAD_STARTUP_MODE
+org.chromium.support_lib_boundary.ProcessGlobalConfigConstants: int UI_THREAD_STARTUP_MODE_ASYNC_VERY_SHORT_TASKS
+org.chromium.support_lib_boundary.WebSettingsBoundaryInterface$SpeculativeLoadingStatus: int PRERENDER_ENABLED
+com.milagrobrowser.app.BrowserActivity: com.milagrobrowser.app.BrowserOptions options
+com.milagrobrowser.app.BrowserActivity: android.widget.ImageView moreButtonView
+org.chromium.support_lib_boundary.WebViewProviderBoundaryInterface$JavaScriptInjectionTime: int DOCUMENT_END
+com.milagrobrowser.app.BrowserActivity: int MAX_OPEN_TABS
+org.chromium.support_lib_boundary.WebSettingsBoundaryInterface$HyperlinkContextMenuItems: int COPY_LINK_ADDRESS
+com.milagrobrowser.app.BrowserActivity: boolean pendingGeoRememberDecision
+com.milagrobrowser.app.BrowserActivity: java.lang.String EXTRA_PROFILE_ID
+com.milagrobrowser.app.BrowserActivity: java.lang.String morePositionApplied
+com.milagrobrowser.app.BrowserActivity: java.lang.String pendingInstallName
+com.milagrobrowser.app.BrowserActivity: android.webkit.GeolocationPermissions$Callback pendingGeoCallback
+org.chromium.support_lib_boundary.WebSettingsBoundaryInterface$HyperlinkContextMenuItems: int DISABLED
+org.chromium.support_lib_boundary.ExecuteJavaScriptCallbackBoundaryInterface$ExecuteJavaScriptExceptionTypeBoundaryInterface: int GENERIC
+org.chromium.support_lib_boundary.ProcessGlobalConfigConstants: java.lang.String DATA_DIRECTORY_BASE_PATH
+com.milagrobrowser.app.BrowserActivity: java.lang.String toolbarLayoutApplied
+com.milagrobrowser.app.BrowserActivity: java.lang.String accessibilityUiApplied
+com.milagrobrowser.app.BrowserActivity: androidx.webkit.WebViewAssetLoader assetLoader
+org.chromium.support_lib_boundary.WebViewProviderFactoryBoundaryInterface$StartUpConfigField: int BACKGROUND_EXECUTOR
+com.milagrobrowser.app.BrowserActivity: java.lang.String tabGroupFilter
+androidx.lifecycle.Lifecycle$Event: androidx.lifecycle.Lifecycle$Event ON_PAUSE
+androidx.lifecycle.Lifecycle$Event: kotlin.enums.EnumEntries $ENTRIES
+org.chromium.support_lib_boundary.WebViewProviderFactoryBoundaryInterface: java.lang.String MULTI_COOKIE_VALUE_SEPARATOR
+org.chromium.support_lib_boundary.WebSettingsBoundaryInterface$AttributionBehavior: int DISABLED
+com.milagrobrowser.app.BrowserActivity: long lastUsedClock
+org.chromium.support_lib_boundary.WebSettingsBoundaryInterface: boolean getDownloadFaviconsEnabled()
+com.milagrobrowser.app.ProfileBrowserSlot11Activity: ProfileBrowserSlot11Activity()
+org.chromium.support_lib_boundary.ProfileBoundaryInterface: void addOriginMatchedHeader(java.lang.String,java.lang.String,java.util.Set)
+org.chromium.support_lib_boundary.DropDataContentProviderBoundaryInterface: android.os.Bundle call(java.lang.String,java.lang.String,android.os.Bundle)
+com.milagrobrowser.app.BrowserActivity$HomeBridge: java.lang.String getHomeData()
+org.chromium.support_lib_boundary.WebViewProviderBoundaryInterface: void prerenderUrl(java.lang.String,android.os.CancellationSignal,java.util.concurrent.Executor,java.lang.reflect.InvocationHandler,android.webkit.ValueCallback,android.webkit.ValueCallback)
+org.chromium.support_lib_boundary.StaticsBoundaryInterface: void setDefaultTrafficStatsTag(int)
+com.milagrobrowser.app.SiteDataActivity: SiteDataActivity()
+com.milagrobrowser.app.SiteDataSlot13Activity: SiteDataSlot13Activity()
+org.chromium.support_lib_boundary.WebSettingsBoundaryInterface: java.lang.reflect.InvocationHandler getBackForwardCacheSettings()
+org.chromium.support_lib_boundary.WebViewNavigationListenerBoundaryInterface: void onFirstContentfulPaintMillis(java.lang.reflect.InvocationHandler,long)
+com.milagrobrowser.app.BrowserActivity: boolean access$isPrivateSession$p(com.milagrobrowser.app.BrowserActivity)
+com.milagrobrowser.app.ProfileStorageSlot10Service: ProfileStorageSlot10Service()
+com.milagrobrowser.app.BrowserActivity: android.webkit.PermissionRequest access$getPendingWebPermission$p(com.milagrobrowser.app.BrowserActivity)
+android.support.v4.app.RemoteActionCompatParcelizer: RemoteActionCompatParcelizer()
+com.milagrobrowser.app.DownloadsActivity: DownloadsActivity()
+org.chromium.support_lib_boundary.WebViewProviderBoundaryInterface: void addWebMessageListener(java.lang.String,java.lang.String[],java.lang.reflect.InvocationHandler,java.lang.String)
+com.milagrobrowser.app.BrowserActivity: void access$showAddressSuggestions(com.milagrobrowser.app.BrowserActivity,java.lang.String)
+android.support.v4.graphics.drawable.IconCompatParcelizer: IconCompatParcelizer()
+com.milagrobrowser.app.ProfileBrowserSlot09Activity: ProfileBrowserSlot09Activity()
+org.chromium.support_lib_boundary.WebMessageListenerBoundaryInterface: void onPostMessage(android.webkit.WebView,java.lang.reflect.InvocationHandler,android.net.Uri,boolean,java.lang.reflect.InvocationHandler)
+androidx.core.graphics.drawable.IconCompatParcelizer: IconCompatParcelizer()
+org.chromium.support_lib_boundary.WebSettingsBoundaryInterface: int getBackForwardCacheSettingsMaxPagesInCache()
+org.chromium.support_lib_boundary.WebMessagePortBoundaryInterface: void postMessage(java.lang.reflect.InvocationHandler)
+org.chromium.support_lib_boundary.ServiceWorkerClientBoundaryInterface: android.webkit.WebResourceResponse shouldInterceptRequest(android.webkit.WebResourceRequest)
+com.milagrobrowser.app.BrowserActivity: BrowserActivity()
+org.chromium.support_lib_boundary.WebViewBuilderBoundaryInterface: void applyTo(android.webkit.WebView,java.util.function.Consumer)
+com.milagrobrowser.app.BrowserActivity: void access$injectUserScripts(com.milagrobrowser.app.BrowserActivity,com.milagrobrowser.app.BrowserTab,android.webkit.WebView,java.lang.String,java.lang.String)
+com.milagrobrowser.app.BrowserActivity$HomeBridge: void addShortcut$lambda$0(com.milagrobrowser.app.BrowserActivity,java.lang.String,java.lang.String,com.milagrobrowser.app.BrowserActivity$HomeBridge)
+org.chromium.support_lib_boundary.DropDataContentProviderBoundaryInterface: android.net.Uri cache(byte[],java.lang.String,java.lang.String)
+org.chromium.support_lib_boundary.WebSettingsBoundaryInterface: void setBackForwardCacheSettingsKeepForwardEntries(boolean)
+org.chromium.support_lib_boundary.WebViewProviderFactoryBoundaryInterface: java.lang.String[] getSupportedFeatures()
+androidx.startup.InitializationProvider: InitializationProvider()
+com.milagrobrowser.app.BrowserActivity: java.util.LinkedHashMap access$getPendingCaptureFiles$p(com.milagrobrowser.app.BrowserActivity)
+org.chromium.support_lib_boundary.ProfileBoundaryInterface: void setMaxPrerenders(java.lang.Integer)
+org.chromium.support_lib_boundary.WebViewNavigationBoundaryInterface: java.util.Map getResponseHeaders()
+org.chromium.support_lib_boundary.OriginMatchedHeaderBoundaryInterface: java.lang.String getValue()
+com.milagrobrowser.app.BrowserActivity: void access$closeTab(com.milagrobrowser.app.BrowserActivity,com.milagrobrowser.app.BrowserTab)
+org.chromium.support_lib_boundary.ServiceWorkerWebSettingsBoundaryInterface: int getCacheMode()
+org.chromium.support_lib_boundary.ServiceWorkerWebSettingsBoundaryInterface: boolean getAllowFileAccess()
+com.milagrobrowser.app.ProfileBrowserSlot13Activity: ProfileBrowserSlot13Activity()
+org.chromium.support_lib_boundary.WebMessageCallbackBoundaryInterface: void onMessage(java.lang.reflect.InvocationHandler,java.lang.reflect.InvocationHandler)
+org.chromium.support_lib_boundary.WebViewNavigationListenerBoundaryInterface: void onLargestContentfulPaintMillis(java.lang.reflect.InvocationHandler,long)
+org.chromium.support_lib_boundary.WebSettingsBoundaryInterface: long getBackForwardCacheSettingsTimeout()
+org.chromium.support_lib_boundary.WebSettingsBoundaryInterface: void setDisabledActionModeMenuItems(int)
+org.chromium.support_lib_boundary.NoVarySearchDataBoundaryInterface: java.util.List getIgnoredQueryParameters()
+com.milagrobrowser.app.BrowserActivity: java.lang.String access$startPage(com.milagrobrowser.app.BrowserActivity)
+com.milagrobrowser.app.BrowserActivity$HomeBridge: void openSettings$lambda$0(com.milagrobrowser.app.BrowserActivity)
+org.chromium.support_lib_boundary.ProfileBoundaryInterface: void setSpeculativeLoadingConfig(java.lang.reflect.InvocationHandler)
+org.chromium.support_lib_boundary.HttpCacheBoundaryInterface: void setQuotaBytes(long)
+org.chromium.support_lib_boundary.WebViewNavigationListenerBoundaryInterface: void onPageDeleted(java.lang.reflect.InvocationHandler)
+org.chromium.support_lib_boundary.WebSettingsBoundaryInterface: void setPaymentRequestEnabled(boolean)
+org.chromium.support_lib_boundary.SpeculativeLoadingConfigBoundaryInterface: int getMaxPrefetches()
+org.chromium.support_lib_boundary.HttpCacheBoundaryInterface: long getQuotaBytes()
+org.chromium.support_lib_boundary.WebViewBuilderBoundaryInterface$Config: void accept(java.util.function.BiConsumer)
+androidx.core.graphics.drawable.IconCompatParcelizer: androidx.core.graphics.drawable.IconCompat read(androidx.versionedparcelable.VersionedParcel)
+org.chromium.support_lib_boundary.WebSettingsBoundaryInterface: void setBackForwardCacheSettings(java.lang.reflect.InvocationHandler)
+androidx.profileinstaller.FileSectionType: androidx.profileinstaller.FileSectionType[] values()
+org.chromium.support_lib_boundary.WebResourceErrorBoundaryInterface: int getDebugCode()
+org.chromium.support_lib_boundary.WebkitToCompatConverterBoundaryInterface: java.lang.reflect.InvocationHandler convertCookieManager(java.lang.Object)
+com.milagrobrowser.app.MainActivity: MainActivity()
+org.chromium.support_lib_boundary.JsReplyProxyBoundaryInterface: void executeJavaScript(java.lang.String,java.lang.reflect.InvocationHandler)
+com.milagrobrowser.app.BrowserActivity: void access$updateReloadButton(com.milagrobrowser.app.BrowserActivity,com.milagrobrowser.app.BrowserTab)
+org.chromium.support_lib_boundary.WebViewNavigationBoundaryInterface: boolean isHistory()
+org.chromium.support_lib_boundary.WebViewClientBoundaryInterface: void onPageCommitVisible(android.webkit.WebView,java.lang.String)
+com.milagrobrowser.app.ProfileStorageSlot01Service: ProfileStorageSlot01Service()
+org.chromium.support_lib_boundary.WebSettingsBoundaryInterface: void setWillSuppressErrorPage(boolean)
+android.support.v4.graphics.drawable.IconCompatParcelizer: androidx.core.graphics.drawable.IconCompat read(androidx.versionedparcelable.VersionedParcel)
+org.chromium.support_lib_boundary.StaticsBoundaryInterface: void setDefaultTrafficStatsUid(int)
+org.chromium.support_lib_boundary.SpeculativeLoadingParametersBoundaryInterface: java.lang.reflect.InvocationHandler getNoVarySearchData()
+org.chromium.support_lib_boundary.DropDataContentProviderBoundaryInterface: void setClearCachedDataIntervalMs(int)
+com.milagrobrowser.app.ProfileBrowserSlot04Activity: ProfileBrowserSlot04Activity()
+org.chromium.support_lib_boundary.ProfileBoundaryInterface: boolean hasOriginMatchedHeader(java.lang.String)
+com.milagrobrowser.app.ProfileBrowserSlot14Activity: ProfileBrowserSlot14Activity()
+org.chromium.support_lib_boundary.ProfileStoreBoundaryInterface: boolean deleteProfile(java.lang.String)
+org.chromium.support_lib_boundary.WebMessageBoundaryInterface: java.lang.reflect.InvocationHandler[] getPorts()
+androidx.lifecycle.Lifecycle$Event: androidx.lifecycle.Lifecycle$Event[] values()
+com.milagrobrowser.app.ProfileStorageSlot13Service: ProfileStorageSlot13Service()
+org.chromium.support_lib_boundary.WebViewPageBoundaryInterface: java.lang.String getUrl()
+androidx.core.content.FileProvider: FileProvider(int)
+org.chromium.support_lib_boundary.WebStorageBoundaryInterface: void deleteBrowsingData(java.util.concurrent.Executor,java.lang.Runnable)
+org.chromium.support_lib_boundary.WebkitToCompatConverterBoundaryInterface: java.lang.reflect.InvocationHandler convertWebMessagePort(java.lang.Object)
+org.chromium.support_lib_boundary.WebSettingsBoundaryInterface: void setSpeculativeLoadingStatus(int)
+org.chromium.support_lib_boundary.WebViewProviderFactoryBoundaryInterface: java.lang.reflect.InvocationHandler createWebView(android.webkit.WebView)
+org.chromium.support_lib_boundary.WebViewClientBoundaryInterface: boolean shouldOverrideUrlLoading(android.webkit.WebView,android.webkit.WebResourceRequest)
+org.chromium.support_lib_boundary.PrefetchOperationCallbackBoundaryInterface: void onResult(int)
+androidx.core.app.CoreComponentFactory: CoreComponentFactory()
+com.milagrobrowser.app.BrowserActivity$HomeBridge: void addShortcut(java.lang.String,java.lang.String)
+com.milagrobrowser.app.ProfileStorageSlot02Service: ProfileStorageSlot02Service()
+androidx.core.app.RemoteActionCompatParcelizer: androidx.core.app.RemoteActionCompat read(androidx.versionedparcelable.VersionedParcel)
+com.milagrobrowser.app.BrowserActivity: void access$requestSiteMediaPermission(com.milagrobrowser.app.BrowserActivity,android.webkit.PermissionRequest)
+org.chromium.support_lib_boundary.DropDataContentProviderBoundaryInterface: java.lang.String getType(android.net.Uri)
+com.milagrobrowser.app.BrowserActivity$HomeBridge: void chooseWallpaper$lambda$0(com.milagrobrowser.app.BrowserActivity)
+org.chromium.support_lib_boundary.WebViewProviderBoundaryInterface: java.lang.reflect.InvocationHandler getWebViewRenderer()
+org.chromium.support_lib_boundary.WebkitToCompatConverterBoundaryInterface: java.lang.reflect.InvocationHandler convertWebResourceRequest(android.webkit.WebResourceRequest)
+org.chromium.support_lib_boundary.WebSettingsBoundaryInterface: void setBackForwardCacheEnabled(boolean)
+org.chromium.support_lib_boundary.WebSettingsBoundaryInterface: void setDownloadFaviconsEnabled(boolean)
+org.chromium.support_lib_boundary.PrefetchOperationCallbackBoundaryInterface: void onSuccess()
+com.milagrobrowser.app.SiteDataSlot20Activity: SiteDataSlot20Activity()
+org.chromium.support_lib_boundary.WebSettingsBoundaryInterface: void setIncludeCookiesOnIntercept(boolean)
+com.milagrobrowser.app.BrowserActivity: void access$setPendingWebPermissionCapabilities$p(com.milagrobrowser.app.BrowserActivity,java.util.Set)
+org.chromium.support_lib_boundary.WebViewProviderBoundaryInterface: int getJavaScriptWorld(java.lang.String)
+org.chromium.support_lib_boundary.WebContentBoundaryInterface: android.webkit.WebView executeViewFactory(android.content.Context,java.util.function.Function)
+org.chromium.support_lib_boundary.WebViewProviderBoundaryInterface: void removeWebMessageListener(java.lang.String,java.lang.String)
+com.milagrobrowser.app.BrowserActivity: void onBackPressed()
+org.chromium.support_lib_boundary.WebSettingsBoundaryInterface: int getForceDark()
+com.milagrobrowser.app.ProfileStorageSlot11Service: ProfileStorageSlot11Service()
+org.chromium.support_lib_boundary.WebViewRendererClientBoundaryInterface: void onRendererResponsive(android.webkit.WebView,java.lang.reflect.InvocationHandler)
+com.milagrobrowser.app.BrowserActivity: java.util.List access$getTabs(com.milagrobrowser.app.BrowserActivity)
+org.chromium.support_lib_boundary.WebViewProviderBoundaryInterface: void setWebViewRendererClient(java.lang.reflect.InvocationHandler)
+org.chromium.support_lib_boundary.SafeBrowsingResponseBoundaryInterface: void showInterstitial(boolean)
+org.chromium.support_lib_boundary.ProfileBoundaryInterface: void enqueuePreconnect(java.lang.String)
+org.chromium.support_lib_boundary.WebViewStartUpConfigBoundaryInterface: boolean shouldRunUiThreadStartUpTasks()
+com.milagrobrowser.app.ProfileStorageSlot18Service: ProfileStorageSlot18Service()
+com.milagrobrowser.app.BrowserActivity: android.widget.TextView showRendererRecoveryOverlay$action$default(com.milagrobrowser.app.BrowserActivity,java.lang.String,boolean,kotlin.jvm.functions.Function0,int,java.lang.Object)
+com.milagrobrowser.app.ProfileBrowserSlot05Activity: ProfileBrowserSlot05Activity()
+com.milagrobrowser.app.BrowserActivity: void onSaveInstanceState(android.os.Bundle)
+com.milagrobrowser.app.BrowserActivity: android.widget.EditText access$getAddress$p(com.milagrobrowser.app.BrowserActivity)
+com.milagrobrowser.app.ProfileBrowserSlot08Activity: ProfileBrowserSlot08Activity()
+com.milagrobrowser.app.ProfileBrowserSlot17Activity: ProfileBrowserSlot17Activity()
+android.support.v4.app.RemoteActionCompatParcelizer: void write(androidx.core.app.RemoteActionCompat,androidx.versionedparcelable.VersionedParcel)
+org.chromium.support_lib_boundary.WebkitToCompatConverterBoundaryInterface: java.lang.reflect.InvocationHandler convertSettings(android.webkit.WebSettings)
+com.milagrobrowser.app.BrowserActivity: void access$refreshHome(com.milagrobrowser.app.BrowserActivity,com.milagrobrowser.app.BrowserTab)
+com.milagrobrowser.app.BrowserActivity: java.lang.String access$getProfileId$p(com.milagrobrowser.app.BrowserActivity)
+org.chromium.support_lib_boundary.ProfileBoundaryInterface: java.util.Set getCrossOriginIsolatedAllowList()
+com.milagrobrowser.app.DownloadCompletedReceiver: DownloadCompletedReceiver()
+org.chromium.support_lib_boundary.WebViewProviderBoundaryInterface: java.lang.reflect.InvocationHandler addDocumentStartJavaScript(java.lang.String,java.lang.String[])
+com.milagrobrowser.app.BrowserActivity: void access$evictColdTab(com.milagrobrowser.app.BrowserActivity,com.milagrobrowser.app.BrowserTab)
+com.milagrobrowser.app.BrowserActivity: android.content.Intent access$createCaptureIntent(com.milagrobrowser.app.BrowserActivity,java.lang.String,java.lang.String)
+org.chromium.support_lib_boundary.WebMessageBoundaryInterface: java.lang.String getData()
+org.chromium.support_lib_boundary.WebSettingsBoundaryInterface: void setHyperlinkContextMenuItems(int)
+org.chromium.support_lib_boundary.ProfileBoundaryInterface: void clearOriginMatchedHeader(java.lang.String)
+org.chromium.support_lib_boundary.WebViewNavigationListenerBoundaryInterface: void onNavigationCompleted(java.lang.reflect.InvocationHandler)
+com.milagrobrowser.app.BrowserActivity: void access$applyReducedMotion(com.milagrobrowser.app.BrowserActivity,android.webkit.WebView)
+org.chromium.support_lib_boundary.ProfileBoundaryInterface: int getPrefetchTtlSeconds()
+com.milagrobrowser.app.BrowserActivity: java.lang.String access$getProfileName$p(com.milagrobrowser.app.BrowserActivity)
+org.chromium.support_lib_boundary.WebViewProviderFactoryBoundaryInterface: java.lang.reflect.InvocationHandler getWebkitToCompatConverter()
+org.chromium.support_lib_boundary.DropDataContentProviderBoundaryInterface: void onDragEnd(boolean)
+org.chromium.support_lib_boundary.WebViewNavigationBoundaryInterface: boolean didCommit()
+org.chromium.support_lib_boundary.WebViewProviderFactoryBoundaryInterface: java.lang.reflect.InvocationHandler getTracingController()
+com.milagrobrowser.app.ProfileStorageService: int onStartCommand(android.content.Intent,int,int)
+kotlin.io.FileWalkDirection: kotlin.io.FileWalkDirection valueOf(java.lang.String)
+org.chromium.support_lib_boundary.WebViewProviderBoundaryInterface: android.webkit.WebChromeClient getWebChromeClient()
+com.milagrobrowser.app.UserScriptsActivity: UserScriptsActivity()
+com.milagrobrowser.app.BrowserActivity: void access$cancelRendererRecovery(com.milagrobrowser.app.BrowserActivity,com.milagrobrowser.app.BrowserTab)
+android.support.v4.graphics.drawable.IconCompatParcelizer: void write(androidx.core.graphics.drawable.IconCompat,androidx.versionedparcelable.VersionedParcel)
+org.chromium.support_lib_boundary.WebViewProviderBoundaryInterface: void removeWebViewNavigationListener(java.lang.reflect.InvocationHandler)
+org.chromium.support_lib_boundary.WebViewNavigationClientBoundaryInterface: void onPageDOMContentLoadedEventFired(java.lang.reflect.InvocationHandler)
+org.chromium.support_lib_boundary.ProxyControllerBoundaryInterface: void setProxyOverride(java.lang.String[][],java.lang.String[],java.lang.Runnable,java.util.concurrent.Executor)
+org.chromium.support_lib_boundary.WebMessagePayloadBoundaryInterface: byte[] getAsArrayBuffer()
+org.chromium.support_lib_boundary.WebViewNavigationBoundaryInterface: boolean isRestore()
+com.milagrobrowser.app.BrowserActivity: java.lang.String access$homeWallpaperId(com.milagrobrowser.app.BrowserActivity)
+com.milagrobrowser.app.BrowserActivity: void onDestroy()
+com.milagrobrowser.app.ProfileStorageSlot16Service: ProfileStorageSlot16Service()
+com.milagrobrowser.app.BrowserActivity: void onPause()
+org.chromium.support_lib_boundary.SafeBrowsingResponseBoundaryInterface: void proceed(boolean)
+androidx.lifecycle.Lifecycle$Event: androidx.lifecycle.Lifecycle$Event valueOf(java.lang.String)
+org.chromium.support_lib_boundary.ServiceWorkerControllerBoundaryInterface: java.lang.reflect.InvocationHandler getServiceWorkerWebSettings()
+org.chromium.support_lib_boundary.VisualStateCallbackBoundaryInterface: void onComplete(long)
+com.milagrobrowser.app.BrowserActivity$HomeBridge: void newTab()
+org.chromium.support_lib_boundary.ProfileBoundaryInterface: void clearPrefetchTtl()
+org.chromium.support_lib_boundary.WebViewNavigationBoundaryInterface: boolean isForward()
+com.milagrobrowser.app.SiteDataSlot03Activity: SiteDataSlot03Activity()
+org.chromium.support_lib_boundary.ProxyControllerBoundaryInterface: void setProxyOverride(java.lang.String[][],java.lang.String[],java.lang.Runnable,java.util.concurrent.Executor,boolean)
+org.chromium.support_lib_boundary.PrefetchOperationCallbackBoundaryInterface: void onFailure(int,java.lang.String,int)
+org.chromium.support_lib_boundary.WebSettingsBoundaryInterface: boolean getPaymentRequestEnabled()
+com.milagrobrowser.app.BrowserActivity: void onRequestPermissionsResult(int,java.lang.String[],int[])
+org.chromium.support_lib_boundary.ServiceWorkerWebSettingsBoundaryInterface: void setCacheMode(int)
+com.milagrobrowser.app.BrowserActivity: android.webkit.ValueCallback access$getPendingFileCallback$p(com.milagrobrowser.app.BrowserActivity)
+org.chromium.support_lib_boundary.ProfileStoreBoundaryInterface: java.lang.reflect.InvocationHandler getProfile(java.lang.String)
+org.chromium.support_lib_boundary.WebViewProviderBoundaryInterface: void removeWebMessageListener(java.lang.String)
+com.milagrobrowser.app.SiteDataSlot04Activity: SiteDataSlot04Activity()
+com.milagrobrowser.app.ProfileBrowserSlot16Activity: ProfileBrowserSlot16Activity()
+org.chromium.support_lib_boundary.ProfileBoundaryInterface: void setOriginMatchedHeader(java.lang.String,java.lang.String,java.util.Set)
+org.chromium.support_lib_boundary.WebViewProviderBoundaryInterface: boolean isAudioMuted()
+org.chromium.support_lib_boundary.IsomorphicObjectBoundaryInterface: java.lang.Object getOrCreatePeer(java.util.concurrent.Callable)
+com.milagrobrowser.app.ProfileBrowserSlot03Activity: ProfileBrowserSlot03Activity()
+org.chromium.support_lib_boundary.WebViewProviderBoundaryInterface: void postMessageToMainFrame(java.lang.reflect.InvocationHandler,android.net.Uri)
+org.chromium.support_lib_boundary.WebViewNavigationClientBoundaryInterface: void onNavigationStarted(java.lang.reflect.InvocationHandler)
+androidx.core.app.RemoteActionCompatParcelizer: void write(androidx.core.app.RemoteActionCompat,androidx.versionedparcelable.VersionedParcel)
+com.milagrobrowser.app.ProfileStorageSlot20Service: ProfileStorageSlot20Service()
+com.milagrobrowser.app.ProfileStorageSlot15Service: ProfileStorageSlot15Service()
+org.chromium.support_lib_boundary.WebSettingsBoundaryInterface: boolean getOffscreenPreRaster()
+org.chromium.support_lib_boundary.WebViewProviderBoundaryInterface: void setAudioMuted(boolean)
+org.chromium.support_lib_boundary.WebViewNavigationBoundaryInterface: java.lang.String getUrl()
+com.milagrobrowser.app.BrowserActivity: com.milagrobrowser.app.BrowserOptions access$getOptions$p(com.milagrobrowser.app.BrowserActivity)
+org.chromium.support_lib_boundary.WebViewNavigationBoundaryInterface: int getStatusCode()
+com.milagrobrowser.app.BrowserActivity: void access$setPendingWebPermission$p(com.milagrobrowser.app.BrowserActivity,android.webkit.PermissionRequest)
+org.chromium.support_lib_boundary.ProfileStoreBoundaryInterface: java.lang.reflect.InvocationHandler getOrCreateProfile(java.lang.String)
+org.chromium.support_lib_boundary.ProfileStoreBoundaryInterface: java.util.List getAllProfileNames()
+org.chromium.support_lib_boundary.WebViewNavigationBoundaryInterface: java.lang.reflect.InvocationHandler getPage()
+org.chromium.support_lib_boundary.WebViewBuilderBoundaryInterface$Config: void accept(java.lang.Object)
+org.chromium.support_lib_boundary.WebViewProviderBoundaryInterface: void setWebViewNavigationClient(java.lang.reflect.InvocationHandler)
+com.milagrobrowser.app.BrowserActivity: void showAnchoredMenu$default(com.milagrobrowser.app.BrowserActivity,android.view.View,java.util.List,java.lang.String,int,java.lang.Object)
+com.milagrobrowser.app.SiteDataSlot01Activity: SiteDataSlot01Activity()
+org.chromium.support_lib_boundary.ProfileBoundaryInterface: android.webkit.CookieManager getCookieManager()
+org.chromium.support_lib_boundary.WebSettingsBoundaryInterface: boolean getHasEnrolledInstrumentEnabled()
+org.chromium.support_lib_boundary.WebViewNavigationClientBoundaryInterface: void onNavigationRedirected(java.lang.reflect.InvocationHandler)
+org.chromium.support_lib_boundary.WebViewCookieManagerBoundaryInterface: java.util.List getCookieInfo(java.lang.String)
+com.milagrobrowser.app.ProfileBrowserSlot07Activity: ProfileBrowserSlot07Activity()
+com.milagrobrowser.app.ProfileBrowserSlot01Activity: ProfileBrowserSlot01Activity()
+org.chromium.support_lib_boundary.ProfileBoundaryInterface: android.webkit.WebStorage getWebStorage()
+com.milagrobrowser.app.BrowserActivity$HomeBridge: void requestAddShortcut$lambda$0(com.milagrobrowser.app.BrowserActivity,com.milagrobrowser.app.BrowserActivity$HomeBridge)
+com.milagrobrowser.app.BrowserActivity: boolean access$isHomeAsset(com.milagrobrowser.app.BrowserActivity,java.lang.String)
+com.milagrobrowser.app.BrowserActivity: void access$selectTab(com.milagrobrowser.app.BrowserActivity,com.milagrobrowser.app.BrowserTab)
+org.chromium.support_lib_boundary.ServiceWorkerWebSettingsBoundaryInterface: boolean getAllowContentAccess()
+org.chromium.support_lib_boundary.TracingControllerBoundaryInterface: boolean stop(java.io.OutputStream,java.util.concurrent.Executor)
+org.chromium.support_lib_boundary.WebSettingsBoundaryInterface: int getAttributionBehavior()
+org.chromium.support_lib_boundary.ProfileBoundaryInterface: void prefetchUrl(java.lang.String,android.os.CancellationSignal,java.util.concurrent.Executor,java.lang.reflect.InvocationHandler)
+org.chromium.support_lib_boundary.ProfileBoundaryInterface: int getMaxPrefetches()
+com.milagrobrowser.app.SiteDataSlot05Activity: SiteDataSlot05Activity()
+com.milagrobrowser.app.BrowserActivity: void applyOptionsToTabs$default(com.milagrobrowser.app.BrowserActivity,boolean,int,java.lang.Object)
+com.milagrobrowser.app.BrowserActivity: boolean openExternalUrl$default(com.milagrobrowser.app.BrowserActivity,java.lang.String,boolean,boolean,int,java.lang.Object)
+com.milagrobrowser.app.BrowserActivity$HomeBridge: java.lang.String getPanelData(java.lang.String)
+org.chromium.support_lib_boundary.ProfileBoundaryInterface: void prefetchUrl(java.lang.String,android.os.CancellationSignal,java.util.concurrent.Executor,java.lang.reflect.InvocationHandler,java.lang.reflect.InvocationHandler)
+org.chromium.support_lib_boundary.ProfileBoundaryInterface: android.webkit.GeolocationPermissions getGeoLocationPermissions()
+com.milagrobrowser.app.SitePermissionsActivity: SitePermissionsActivity()
+org.chromium.support_lib_boundary.ProfileBoundaryInterface: void clearMaxPrerenders()
+androidx.core.content.FileProvider: FileProvider()
+com.milagrobrowser.app.BrowserActivity$HomeBridge: void search$lambda$0(java.lang.String,com.milagrobrowser.app.BrowserActivity,com.milagrobrowser.app.BrowserActivity$HomeBridge)
+org.chromium.support_lib_boundary.WebSettingsBoundaryInterface: void setWebViewMediaIntegrityApiStatus(int,java.util.Map)
+kotlin.io.FileWalkDirection: kotlin.io.FileWalkDirection[] values()
+com.milagrobrowser.app.BrowserActivity$HomeBridge: void openUrl(java.lang.String)
+org.chromium.support_lib_boundary.ExecuteJavaScriptCallbackBoundaryInterface: void onSuccess(java.lang.String)
+org.chromium.support_lib_boundary.WebViewStartUpResultBoundaryInterface: java.lang.Long getTotalTimeInUiThreadMillis()
+org.chromium.support_lib_boundary.WebViewBuilderBoundaryInterface$Config: void addJavascriptInterface(java.lang.Object,java.lang.String,java.util.List)
+org.chromium.support_lib_boundary.WebMessagePortBoundaryInterface: void setWebMessageCallback(java.lang.reflect.InvocationHandler,android.os.Handler)
+org.chromium.support_lib_boundary.WebViewProviderBoundaryInterface: java.lang.reflect.InvocationHandler getWebViewNavigationClient()
+com.milagrobrowser.app.BrowserActivity: com.milagrobrowser.app.BrowserTabSession access$getTabSession$p(com.milagrobrowser.app.BrowserActivity)
+org.chromium.support_lib_boundary.WebViewStartUpResultBoundaryInterface: java.lang.Long getMaxTimePerTaskInUiThreadMillis()
+org.chromium.support_lib_boundary.WebViewNavigationListenerBoundaryInterface: void onNavigationStarted(java.lang.reflect.InvocationHandler)
+org.chromium.support_lib_boundary.WebViewStartUpResultBoundaryInterface: java.util.List getAsyncStartUpLocations()
+org.chromium.support_lib_boundary.WebkitToCompatConverterBoundaryInterface: java.lang.reflect.InvocationHandler convertServiceWorkerSettings(java.lang.Object)
+com.milagrobrowser.app.BrowserActivity: void showActionSheet$default(com.milagrobrowser.app.BrowserActivity,java.lang.String,java.util.List,android.view.View,int,java.lang.Object)
+org.chromium.support_lib_boundary.ProfileBoundaryInterface: int getMaxPrerenders()
+com.milagrobrowser.app.BrowserActivity$HomeBridge: void removeShortcut(java.lang.String)
+org.chromium.support_lib_boundary.NoVarySearchDataBoundaryInterface: boolean getVaryOnKeyOrder()
+com.milagrobrowser.app.BrowserActivity$HomeBridge: BrowserActivity$HomeBridge(com.milagrobrowser.app.BrowserActivity,com.milagrobrowser.app.BrowserTab)
+org.chromium.support_lib_boundary.WebkitToCompatConverterBoundaryInterface: java.lang.Object convertSafeBrowsingResponse(java.lang.reflect.InvocationHandler)
+org.chromium.support_lib_boundary.WebSettingsBoundaryInterface: void setBackForwardCacheSettingsMaxPagesInCache(int)
+com.milagrobrowser.app.BrowserActivity: void installUserScripts$default(com.milagrobrowser.app.BrowserActivity,com.milagrobrowser.app.BrowserTab,android.webkit.WebView,int,java.lang.Object)
+com.milagrobrowser.app.SiteDataSlot11Activity: SiteDataSlot11Activity()
+com.milagrobrowser.app.SiteDataSlot00Activity: SiteDataSlot00Activity()
+com.milagrobrowser.app.BrowserActivity: com.milagrobrowser.app.BrowserTab access$getActiveTab(com.milagrobrowser.app.BrowserActivity)
+org.chromium.support_lib_boundary.ProfileBoundaryInterface: void setPrefetchTtlSeconds(int)
+com.milagrobrowser.app.BrowserActivity: void access$showAddShortcutDialog(com.milagrobrowser.app.BrowserActivity,com.milagrobrowser.app.BrowserTab)
+org.chromium.support_lib_boundary.ProfileBoundaryInterface: void setMaxPrerenders(int)
+com.milagrobrowser.app.BrowserActivity: void access$setPendingWebPermissionOrigin$p(com.milagrobrowser.app.BrowserActivity,java.lang.String)
+com.milagrobrowser.app.BrowserActivity: void access$newTab(com.milagrobrowser.app.BrowserActivity)
+org.chromium.support_lib_boundary.DropDataContentProviderBoundaryInterface: android.os.ParcelFileDescriptor openFile(android.content.ContentProvider,android.net.Uri)
+com.milagrobrowser.app.BrowserActivity: void onNewIntent(android.content.Intent)
+org.chromium.support_lib_boundary.WebSettingsBoundaryInterface: boolean isAlgorithmicDarkeningAllowed()
+org.chromium.support_lib_boundary.WebkitToCompatConverterBoundaryInterface: java.lang.reflect.InvocationHandler convertWebStorage(java.lang.Object)
+com.milagrobrowser.app.BrowserActivity: void access$showOfflineOverlay(com.milagrobrowser.app.BrowserActivity,boolean)
+org.chromium.support_lib_boundary.WebViewNavigationClientBoundaryInterface: void onNavigationCompleted(java.lang.reflect.InvocationHandler)
+org.chromium.support_lib_boundary.DropDataContentProviderBoundaryInterface: boolean onCreate()
+org.chromium.support_lib_boundary.WebViewProviderBoundaryInterface: java.lang.reflect.InvocationHandler getProfile()
+com.milagrobrowser.app.BrowserActivity: boolean access$isTrackerRequest(com.milagrobrowser.app.BrowserActivity,java.lang.String)
+com.milagrobrowser.app.MilaApplication: MilaApplication()
+com.milagrobrowser.app.BrowserActivity: java.lang.String access$displayTitle(com.milagrobrowser.app.BrowserActivity,com.milagrobrowser.app.BrowserTab)
+org.chromium.support_lib_boundary.ProfileBoundaryInterface: void clearPrefetch(java.lang.String,java.util.concurrent.Executor,java.lang.reflect.InvocationHandler)
+org.chromium.support_lib_boundary.WebViewStartUpConfigBoundaryInterface: java.util.Set getProfileNamesToLoad()
+org.chromium.support_lib_boundary.WebViewBackForwardCacheSettingsBoundaryInterface: int getMaxPagesInCache()
+org.chromium.support_lib_boundary.OriginMatchedHeaderBoundaryInterface: java.lang.String getName()
+kotlin.text.RegexOption: kotlin.text.RegexOption[] values()
+org.chromium.support_lib_boundary.WebkitToCompatConverterBoundaryInterface: java.lang.Object convertWebMessagePort(java.lang.reflect.InvocationHandler)
+org.chromium.support_lib_boundary.StaticsBoundaryInterface: void setSafeBrowsingWhitelist(java.util.List,android.webkit.ValueCallback)
+org.chromium.support_lib_boundary.WebSettingsBoundaryInterface: void setForceDark(int)
+com.milagrobrowser.app.BrowserActivity: com.milagrobrowser.app.BrowserTab createTab$default(com.milagrobrowser.app.BrowserActivity,boolean,com.milagrobrowser.app.BrowserTab,java.lang.String,int,java.lang.Object)
+org.chromium.support_lib_boundary.WebViewStartUpConfigBoundaryInterface: java.util.concurrent.Executor getBackgroundExecutor()
+org.chromium.support_lib_boundary.SpeculativeLoadingConfigBoundaryInterface: int getMaxPrerenders()
+org.chromium.support_lib_boundary.WebViewNavigationBoundaryInterface: boolean didCommitErrorPage()
+org.chromium.support_lib_boundary.ProfileBoundaryInterface: void setCrossOriginIsolatedAllowList(java.util.Set)
+com.milagrobrowser.app.BrowserActivity: boolean access$isAuthenticationOrVerificationPage(com.milagrobrowser.app.BrowserActivity,java.lang.String)
+com.milagrobrowser.app.ProfileStorageSlot00Service: ProfileStorageSlot00Service()
+org.chromium.support_lib_boundary.SpeculativeLoadingConfigBoundaryInterface: int getPrefetchTTLSeconds()
+org.chromium.support_lib_boundary.WebSettingsBoundaryInterface: int getWebViewMediaIntegrityApiDefaultStatus()
+org.chromium.support_lib_boundary.ProfileBoundaryInterface: void clearOriginMatchedHeader(java.lang.String,java.lang.String)
+org.chromium.support_lib_boundary.WebViewNavigationClientBoundaryInterface: void onFirstContentfulPaint(java.lang.reflect.InvocationHandler)
+org.chromium.support_lib_boundary.ProfileBoundaryInterface: void clearMaxPrefetches()
+org.chromium.support_lib_boundary.WebSettingsBoundaryInterface: void setHasEnrolledInstrumentEnabled(boolean)
+org.chromium.support_lib_boundary.ServiceWorkerWebSettingsBoundaryInterface: boolean getIncludeCookiesOnIntercept()
+com.milagrobrowser.app.BrowserActivity$HomeBridge: void chooseWallpaper()
+org.chromium.support_lib_boundary.ServiceWorkerWebSettingsBoundaryInterface: void setBlockNetworkLoads(boolean)
+com.milagrobrowser.app.ProfileBrowserSlot06Activity: ProfileBrowserSlot06Activity()
+com.milagrobrowser.app.BrowserActivity$HomeBridge: void search(java.lang.String)
+org.chromium.support_lib_boundary.HttpCacheBoundaryInterface: boolean isUsingDefaultQuota()
+org.chromium.support_lib_boundary.SpeculativeLoadingParametersBoundaryInterface: java.util.Map getAdditionalHeaders()
+com.milagrobrowser.app.BrowserActivity: void access$setPendingFileCallback$p(com.milagrobrowser.app.BrowserActivity,android.webkit.ValueCallback)
+org.chromium.support_lib_boundary.WebkitToCompatConverterBoundaryInterface: java.lang.Object convertServiceWorkerSettings(java.lang.reflect.InvocationHandler)
+com.milagrobrowser.app.ProfileBrowserSlot02Activity: ProfileBrowserSlot02Activity()
+com.milagrobrowser.app.BrowserActivity: void access$updateConnectivityState(com.milagrobrowser.app.BrowserActivity,boolean)
+com.milagrobrowser.app.BrowserActivity$HomeBridge: void requestAddShortcut()
+org.chromium.support_lib_boundary.WebViewNavigationClientBoundaryInterface: void onPageLoadEventFired(java.lang.reflect.InvocationHandler)
+com.milagrobrowser.app.BrowserActivity: void releaseSessionsForDataClear()
+org.chromium.support_lib_boundary.WebViewProviderBoundaryInterface: void insertVisualStateCallback(long,java.lang.reflect.InvocationHandler)
+org.chromium.support_lib_boundary.TracingControllerBoundaryInterface: boolean isTracing()
+com.milagrobrowser.app.BrowserActivity: void access$hideFullscreenPlayer(com.milagrobrowser.app.BrowserActivity,boolean)
+com.milagrobrowser.app.BrowserActivity: void onActivityResult(int,int,android.content.Intent)
+org.chromium.support_lib_boundary.WebViewNavigationBoundaryInterface: boolean isBack()
+org.chromium.support_lib_boundary.JsReplyProxyBoundaryInterface: void postMessage(java.lang.String)
+org.chromium.support_lib_boundary.WebViewNavigationBoundaryInterface: boolean isSameDocument()
+com.milagrobrowser.app.BrowserActivity: void access$showShortcutActions(com.milagrobrowser.app.BrowserActivity,com.milagrobrowser.app.BrowserTab,java.lang.String)
+org.chromium.support_lib_boundary.StaticsBoundaryInterface: void setSafeBrowsingAllowlist(java.util.Set,android.webkit.ValueCallback)
+org.chromium.support_lib_boundary.FeatureFlagHolderBoundaryInterface: java.lang.String[] getSupportedFeatures()
+com.milagrobrowser.app.BrowserActivity: void access$requestSiteGeolocation(com.milagrobrowser.app.BrowserActivity,java.lang.String,android.webkit.GeolocationPermissions$Callback)
+org.chromium.support_lib_boundary.DropDataContentProviderBoundaryInterface: android.database.Cursor query(android.net.Uri,java.lang.String[],java.lang.String,java.lang.String[],java.lang.String)
+com.milagrobrowser.app.SiteDataSlot06Activity: SiteDataSlot06Activity()
+org.chromium.support_lib_boundary.WebkitToCompatConverterBoundaryInterface: java.lang.reflect.InvocationHandler convertWebResourceError(java.lang.Object)
+androidx.profileinstaller.ProfileInstallerInitializer: ProfileInstallerInitializer()
+com.milagrobrowser.app.ProfileStorageSlot04Service: ProfileStorageSlot04Service()
+org.chromium.support_lib_boundary.WebMessagePortBoundaryInterface: void setWebMessageCallback(java.lang.reflect.InvocationHandler)
+com.milagrobrowser.app.ProfileStorageSlot12Service: ProfileStorageSlot12Service()
+org.chromium.support_lib_boundary.ProfileBoundaryInterface: void setMaxPrefetches(java.lang.Integer)
+com.milagrobrowser.app.SiteDataSlot09Activity: SiteDataSlot09Activity()
+org.chromium.support_lib_boundary.WebSettingsBoundaryInterface: void setForceDarkBehavior(int)
+com.milagrobrowser.app.BrowserActivity: void clearBrowserCacheForProfile()
+org.chromium.support_lib_boundary.WebSettingsBoundaryInterface: void setUserAgentMetadataFromMap(java.util.Map)
+com.milagrobrowser.app.BrowserActivity: void hideFullscreenPlayer$default(com.milagrobrowser.app.BrowserActivity,boolean,int,java.lang.Object)
+org.chromium.support_lib_boundary.WebResourceErrorBoundaryInterface: java.lang.CharSequence getDescription()
+org.chromium.support_lib_boundary.WebSettingsBoundaryInterface: void setWebauthnSupport(int)
+com.milagrobrowser.app.BrowserActivity: java.lang.String getProfileSessionId()
+org.chromium.support_lib_boundary.TracingControllerBoundaryInterface: void start(int,java.util.Collection,int)
+com.milagrobrowser.app.ProfileStorageSlot17Service: ProfileStorageSlot17Service()
+org.chromium.support_lib_boundary.WebViewNavigationBoundaryInterface: boolean isReload()
+com.milagrobrowser.app.ProfileBrowserSlot10Activity: ProfileBrowserSlot10Activity()
+com.milagrobrowser.app.SiteDataSlot08Activity: SiteDataSlot08Activity()
+org.chromium.support_lib_boundary.WebSettingsBoundaryInterface: boolean getBackForwardCacheEnabled()
+org.chromium.support_lib_boundary.ScriptHandlerBoundaryInterface: void remove()
+com.milagrobrowser.app.SiteDataSlot15Activity: SiteDataSlot15Activity()
+com.milagrobrowser.app.ProfileStorageSlot07Service: ProfileStorageSlot07Service()
+com.milagrobrowser.app.BrowserActivity: void access$applyWebsiteCache(com.milagrobrowser.app.BrowserActivity,android.webkit.WebSettings)
+org.chromium.support_lib_boundary.WebViewProviderBoundaryInterface: void addWebMessageListener(java.lang.String,java.lang.String[],java.lang.reflect.InvocationHandler)
+org.chromium.support_lib_boundary.WebSettingsBoundaryInterface: int getWebauthnSupport()
+org.chromium.support_lib_boundary.SpeculativeLoadingParametersBoundaryInterface: boolean isJavaScriptEnabled()
+org.chromium.support_lib_boundary.NavigationParametersBoundaryInterface: boolean getShouldReplaceCurrentEntry()
+org.chromium.support_lib_boundary.NoVarySearchDataBoundaryInterface: boolean getIgnoreDifferencesInParameters()
+com.milagrobrowser.app.BrowserActivity: void access$destroyTab(com.milagrobrowser.app.BrowserActivity,com.milagrobrowser.app.BrowserTab)
+org.chromium.support_lib_boundary.WebViewStartUpResultBoundaryInterface: java.util.List getBlockingStartUpLocations()
+org.chromium.support_lib_boundary.WebViewProviderBoundaryInterface: java.lang.reflect.InvocationHandler getWebViewRendererClient()
+org.chromium.support_lib_boundary.WebViewProviderFactoryBoundaryInterface: java.lang.reflect.InvocationHandler buildWebContent(java.util.function.Consumer)
+com.milagrobrowser.app.SiteDataSlot19Activity: SiteDataSlot19Activity()
+org.chromium.support_lib_boundary.WebViewStartUpCallbackBoundaryInterface: void onSuccess(java.lang.reflect.InvocationHandler)
+com.milagrobrowser.app.ProfileStorageSlot14Service: ProfileStorageSlot14Service()
+org.chromium.support_lib_boundary.WebSettingsBoundaryInterface: int getSpeculativeLoadingStatus()
+org.chromium.support_lib_boundary.WebSettingsBoundaryInterface: void setEnterpriseAuthenticationAppLinkPolicyEnabled(boolean)
+org.chromium.support_lib_boundary.WebViewBuilderBoundaryInterface$Config: WebViewBuilderBoundaryInterface$Config()
+com.milagrobrowser.app.SiteDataSlot14Activity: SiteDataSlot14Activity()
+org.chromium.support_lib_boundary.WebSettingsBoundaryInterface: void setAlgorithmicDarkeningAllowed(boolean)
+androidx.lifecycle.ReportFragment: ReportFragment()
+org.chromium.support_lib_boundary.WebViewNavigationListenerBoundaryInterface: void onPerformanceMarkMillis(java.lang.reflect.InvocationHandler,java.lang.String,long)
+com.milagrobrowser.app.BrowserActivity: void access$showProfileSettings(com.milagrobrowser.app.BrowserActivity)
+org.chromium.support_lib_boundary.ProfileBoundaryInterface: void warmUpRendererProcess()
+com.milagrobrowser.app.BrowserActivity: void onLowMemory()
+org.chromium.support_lib_boundary.WebViewProviderBoundaryInterface: java.lang.reflect.InvocationHandler navigate(java.lang.String,java.lang.reflect.InvocationHandler)
+org.chromium.support_lib_boundary.WebSettingsBoundaryInterface: boolean getEnterpriseAuthenticationAppLinkPolicyEnabled()
+org.chromium.support_lib_boundary.StaticsBoundaryInterface: boolean isMultiProcessEnabled()
+org.chromium.support_lib_boundary.OriginMatchedHeaderBoundaryInterface: java.util.Set getRules()
+com.milagrobrowser.app.BrowserActivity$HomeBridge: void reloadShortcutFavicon(java.lang.String)
+com.milagrobrowser.app.BrowserActivity$HomeBridge: void manageShortcut$lambda$0(com.milagrobrowser.app.BrowserActivity,com.milagrobrowser.app.BrowserActivity$HomeBridge,java.lang.String)
+com.milagrobrowser.app.BrowserActivity: void updateReloadButton$default(com.milagrobrowser.app.BrowserActivity,com.milagrobrowser.app.BrowserTab,int,java.lang.Object)
+com.milagrobrowser.app.ProfileBrowserSlot12Activity: ProfileBrowserSlot12Activity()
+org.chromium.support_lib_boundary.SpeculativeLoadingParametersBoundaryInterface: java.lang.Integer getVariationsId()
+org.chromium.support_lib_boundary.WebViewProviderFactoryBoundaryInterface: void startUpWebView(java.util.function.Consumer,java.util.function.Consumer,java.util.function.Consumer)
+org.chromium.support_lib_boundary.WebViewClientBoundaryInterface: void onReceivedHttpError(android.webkit.WebView,android.webkit.WebResourceRequest,android.webkit.WebResourceResponse)
+kotlin.text.RegexOption: kotlin.text.RegexOption valueOf(java.lang.String)
+org.chromium.support_lib_boundary.WebViewProviderFactoryBoundaryInterface: java.lang.reflect.InvocationHandler getStatics()
+com.milagrobrowser.app.BrowserActivity$HomeBridge: void newTab$lambda$0(com.milagrobrowser.app.BrowserActivity)
+org.chromium.support_lib_boundary.WebSettingsBoundaryInterface: int getForceDarkBehavior()
+org.chromium.support_lib_boundary.ExecuteJavaScriptCallbackBoundaryInterface: void onFailure(int,java.lang.String)
+com.milagrobrowser.app.BrowserActivity: void access$persistSession(com.milagrobrowser.app.BrowserActivity)
+androidx.core.graphics.drawable.IconCompatParcelizer: void write(androidx.core.graphics.drawable.IconCompat,androidx.versionedparcelable.VersionedParcel)
+com.milagrobrowser.app.SiteDataSlot10Activity: SiteDataSlot10Activity()
+com.milagrobrowser.app.BrowserActivity: void access$navigateFromHome(com.milagrobrowser.app.BrowserActivity,com.milagrobrowser.app.BrowserTab,java.lang.String)
+com.milagrobrowser.app.BrowserActivity: void access$setActiveTab(com.milagrobrowser.app.BrowserActivity,com.milagrobrowser.app.BrowserTab)
+org.chromium.support_lib_boundary.WebViewProviderBoundaryInterface: android.webkit.WebViewClient getWebViewClient()
+com.milagrobrowser.app.BrowserActivity: void onCreate(android.os.Bundle)
+org.chromium.support_lib_boundary.WebMessagePayloadBoundaryInterface: java.lang.String getAsString()
+com.milagrobrowser.app.SettingsActivity: SettingsActivity()
+org.chromium.support_lib_boundary.WebResourceErrorBoundaryInterface: int getErrorCode()
+com.milagrobrowser.app.BrowserActivity: android.widget.ProgressBar access$getProgress$p(com.milagrobrowser.app.BrowserActivity)
+androidx.profileinstaller.ProfileInstallReceiver: ProfileInstallReceiver()
+org.chromium.support_lib_boundary.WebSettingsBoundaryInterface: boolean getSafeBrowsingEnabled()
+org.chromium.support_lib_boundary.NavigationParametersBoundaryInterface: java.util.Map getAdditionalHeaders()
+org.chromium.support_lib_boundary.ServiceWorkerWebSettingsBoundaryInterface: boolean getBlockNetworkLoads()
+org.chromium.support_lib_boundary.SafeBrowsingResponseBoundaryInterface: void backToSafety(boolean)
+com.milagrobrowser.app.BrowserActivity: boolean access$useSavedWebsiteCache(com.milagrobrowser.app.BrowserActivity)
+org.chromium.support_lib_boundary.WebSettingsBoundaryInterface: boolean getWillSuppressErrorPage()
+com.milagrobrowser.app.ProfileStorageSlot05Service: ProfileStorageSlot05Service()
+org.chromium.support_lib_boundary.WebViewNavigationListenerBoundaryInterface: void onFirstContentfulPaint(java.lang.reflect.InvocationHandler,long)
+com.milagrobrowser.app.ProfileStorageSlot09Service: ProfileStorageSlot09Service()
+com.milagrobrowser.app.ProfileBrowserSlot18Activity: ProfileBrowserSlot18Activity()
+org.chromium.support_lib_boundary.WebStorageBoundaryInterface: java.lang.String deleteBrowsingDataForSite(java.lang.String,java.util.concurrent.Executor,java.lang.Runnable)
+org.chromium.support_lib_boundary.WebSettingsBoundaryInterface: java.util.Map getUserAgentMetadataMap()
+org.chromium.support_lib_boundary.WebViewNavigationListenerBoundaryInterface: void onNavigationRedirected(java.lang.reflect.InvocationHandler)
+com.milagrobrowser.app.BrowserActivity$HomeBridge: void manageShortcut(java.lang.String)
+org.chromium.support_lib_boundary.ProxyControllerBoundaryInterface: void clearProxyOverride(java.lang.Runnable,java.util.concurrent.Executor)
+com.milagrobrowser.app.SiteDataSlot12Activity: SiteDataSlot12Activity()
+com.milagrobrowser.app.BrowserActivity: void onTrimMemory(int)
+com.milagrobrowser.app.ProfileBrowserSlot20Activity: ProfileBrowserSlot20Activity()
+com.milagrobrowser.app.BrowserActivity: void access$updateRendererPriorities(com.milagrobrowser.app.BrowserActivity)
+org.chromium.support_lib_boundary.WebViewRendererBoundaryInterface: boolean terminate()
+com.milagrobrowser.app.SiteDataSlot02Activity: SiteDataSlot02Activity()
+org.chromium.support_lib_boundary.WebResourceRequestBoundaryInterface: boolean isRedirect()
+org.chromium.support_lib_boundary.WebViewProviderBoundaryInterface: void addWebViewNavigationListener(java.util.concurrent.Executor,java.lang.reflect.InvocationHandler)
+android.support.v4.app.RemoteActionCompatParcelizer: androidx.core.app.RemoteActionCompat read(androidx.versionedparcelable.VersionedParcel)
+org.chromium.support_lib_boundary.WebViewProviderFactoryBoundaryInterface: java.lang.reflect.InvocationHandler getProxyController()
+org.chromium.support_lib_boundary.WebkitToCompatConverterBoundaryInterface: java.lang.reflect.InvocationHandler convertSafeBrowsingResponse(java.lang.Object)
+org.chromium.support_lib_boundary.WebSettingsBoundaryInterface: void setOffscreenPreRaster(boolean)
+com.milagrobrowser.app.BrowserActivity$HomeBridge: void removeShortcut$lambda$0(com.milagrobrowser.app.BrowserActivity,java.lang.String,com.milagrobrowser.app.BrowserActivity$HomeBridge)
+com.milagrobrowser.app.BrowserActivity: void onResume()
+com.milagrobrowser.app.BrowserActivity: void access$hideOfflineOverlay(com.milagrobrowser.app.BrowserActivity)
+org.chromium.support_lib_boundary.WebkitToCompatConverterBoundaryInterface: java.lang.Object convertWebResourceError(java.lang.reflect.InvocationHandler)
+org.chromium.support_lib_boundary.ServiceWorkerWebSettingsBoundaryInterface: void setAllowFileAccess(boolean)
+androidx.tracing.TraceApi29Impl: boolean isEnabled()
+com.milagrobrowser.app.ProfileBrowserSlot15Activity: ProfileBrowserSlot15Activity()
+com.milagrobrowser.app.BrowserActivity: void createBookmarkFolder$default(com.milagrobrowser.app.BrowserActivity,kotlin.jvm.functions.Function1,int,java.lang.Object)
+org.chromium.support_lib_boundary.WebSettingsBoundaryInterface: boolean getIncludeCookiesOnIntercept()
+org.chromium.support_lib_boundary.WebViewProviderBoundaryInterface: void setProfile(java.lang.String)
+org.chromium.support_lib_boundary.WebViewProviderBoundaryInterface: java.lang.reflect.InvocationHandler[] createWebMessageChannel()
+com.milagrobrowser.app.ProfileStorageSlot19Service: ProfileStorageSlot19Service()
+com.milagrobrowser.app.BrowserActivity: void access$scheduleRendererRecovery(com.milagrobrowser.app.BrowserActivity,com.milagrobrowser.app.BrowserTab)
+org.chromium.support_lib_boundary.ProfileBoundaryInterface: void clearAllOriginMatchedHeaders()
+org.chromium.support_lib_boundary.WebViewProviderBoundaryInterface: void prerenderUrl(java.lang.String,android.os.CancellationSignal,java.util.concurrent.Executor,android.webkit.ValueCallback,android.webkit.ValueCallback)
+org.chromium.support_lib_boundary.WebViewProviderFactoryBoundaryInterface: java.lang.reflect.InvocationHandler getWebViewBuilder()
+org.chromium.support_lib_boundary.ProfileBoundaryInterface: void addQuicHints(java.util.Set)
+com.milagrobrowser.app.BrowserActivity: void access$updateTabCounter(com.milagrobrowser.app.BrowserActivity)
+com.milagrobrowser.app.ProfileBrowserSlot00Activity: ProfileBrowserSlot00Activity()
+org.chromium.support_lib_boundary.NoVarySearchDataBoundaryInterface: java.util.List getConsideredQueryParameters()
+com.milagrobrowser.app.BrowserActivity: com.milagrobrowser.app.BrowserTab access$createTab(com.milagrobrowser.app.BrowserActivity,boolean,com.milagrobrowser.app.BrowserTab,java.lang.String)
+org.chromium.support_lib_boundary.WebSettingsBoundaryInterface: java.util.Map getWebViewMediaIntegrityApiOverrideRules()
+org.chromium.support_lib_boundary.WebViewBuilderBoundaryInterface: android.webkit.WebView build(android.content.Context,java.util.function.Consumer)
+com.milagrobrowser.app.BrowserActivity$HomeBridge: void openUrl$lambda$0(com.milagrobrowser.app.BrowserActivity,com.milagrobrowser.app.BrowserActivity$HomeBridge,java.lang.String)
+org.chromium.support_lib_boundary.ServiceWorkerControllerBoundaryInterface: void setServiceWorkerClient(java.lang.reflect.InvocationHandler)
+com.milagrobrowser.app.SiteDataSlot18Activity: SiteDataSlot18Activity()
+com.milagrobrowser.app.ProfileStorageSlot08Service: ProfileStorageSlot08Service()
+com.milagrobrowser.app.BrowserActivity$HomeBridge: void reloadShortcutFavicon$lambda$0(com.milagrobrowser.app.BrowserActivity,java.lang.String,com.milagrobrowser.app.BrowserActivity$HomeBridge)
+org.chromium.support_lib_boundary.WebViewNavigationListenerBoundaryInterface: void onNavigationVisible(java.lang.reflect.InvocationHandler)
+org.chromium.support_lib_boundary.WebSettingsBoundaryInterface: void setAttributionBehavior(int)
+org.chromium.support_lib_boundary.JsReplyProxyBoundaryInterface: void postMessageWithPayload(java.lang.reflect.InvocationHandler)
+com.milagrobrowser.app.ProfileBrowserSlot19Activity: ProfileBrowserSlot19Activity()
+org.chromium.support_lib_boundary.ProfileBoundaryInterface: android.webkit.ServiceWorkerController getServiceWorkerController()
+org.chromium.support_lib_boundary.WebViewProviderFactoryBoundaryInterface: void startUpWebView(java.lang.reflect.InvocationHandler,java.lang.reflect.InvocationHandler)
+com.milagrobrowser.app.SiteDataSlot16Activity: SiteDataSlot16Activity()
+org.chromium.support_lib_boundary.ProfileBoundaryInterface: void setMaxPrefetches(int)
+com.milagrobrowser.app.BrowserActivity: void access$updateNavigationState(com.milagrobrowser.app.BrowserActivity,com.milagrobrowser.app.BrowserTab)
+androidx.core.app.RemoteActionCompatParcelizer: RemoteActionCompatParcelizer()
+com.milagrobrowser.app.SiteDataSlot07Activity: SiteDataSlot07Activity()
+com.milagrobrowser.app.ProfileStorageService: android.os.IBinder onBind(android.content.Intent)
+org.chromium.support_lib_boundary.WebViewBackForwardCacheSettingsBoundaryInterface: int getTimeoutInSeconds()
+com.milagrobrowser.app.PrivateBrowserActivity: PrivateBrowserActivity()
+androidx.profileinstaller.FileSectionType: androidx.profileinstaller.FileSectionType valueOf(java.lang.String)
+com.milagrobrowser.app.ProfileStorageSlot03Service: ProfileStorageSlot03Service()
+org.chromium.support_lib_boundary.DropDataContentProviderBoundaryInterface: java.lang.String[] getStreamTypes(android.net.Uri,java.lang.String)
+org.chromium.support_lib_boundary.WebContentBoundaryInterface: void destroy()
+org.chromium.support_lib_boundary.WebViewProviderBoundaryInterface: void saveState(android.os.Bundle,int,boolean)
+org.chromium.support_lib_boundary.WebViewClientBoundaryInterface: void onReceivedError(android.webkit.WebView,android.webkit.WebResourceRequest,java.lang.reflect.InvocationHandler)
+org.chromium.support_lib_boundary.WebViewNavigationListenerBoundaryInterface: void onPageLoadEventFired(java.lang.reflect.InvocationHandler)
+com.milagrobrowser.app.BrowserActivity$HomeBridge: void openSettings()
+org.chromium.support_lib_boundary.ServiceWorkerWebSettingsBoundaryInterface: void setAllowContentAccess(boolean)
+com.milagrobrowser.app.ProfileStorageSlot06Service: ProfileStorageSlot06Service()
+org.chromium.support_lib_boundary.ProfileBoundaryInterface: void setPrefetchTtlSeconds(java.lang.Integer)
+com.milagrobrowser.app.BrowserActivity: void access$showFullscreenPlayer(com.milagrobrowser.app.BrowserActivity,android.view.View,java.lang.Integer,android.webkit.WebChromeClient$CustomViewCallback)
+com.milagrobrowser.app.BrowserActivity: void access$hideAddressSuggestions(com.milagrobrowser.app.BrowserActivity)
+com.milagrobrowser.app.SiteDataSlot17Activity: SiteDataSlot17Activity()
+org.chromium.support_lib_boundary.ProfileBoundaryInterface: java.lang.String getName()
+org.chromium.support_lib_boundary.WebViewProviderFactoryBoundaryInterface: java.lang.reflect.InvocationHandler getServiceWorkerController()
+org.chromium.support_lib_boundary.StaticsBoundaryInterface: java.lang.String getVariationsHeader()
+com.milagrobrowser.app.BrowserActivity: java.util.List access$normalizeAcceptedTypes(com.milagrobrowser.app.BrowserActivity,java.lang.String[])
+org.chromium.support_lib_boundary.WebSettingsBoundaryInterface: int getDisabledActionModeMenuItems()
+com.milagrobrowser.app.BrowserActivity: boolean access$isInternetValidated(com.milagrobrowser.app.BrowserActivity)
+com.milagrobrowser.app.BrowserActivity: boolean access$ensureTabSlot(com.milagrobrowser.app.BrowserActivity)
+org.chromium.support_lib_boundary.ProfileBoundaryInterface: java.lang.reflect.InvocationHandler getHttpCache()
+org.chromium.support_lib_boundary.WebViewClientBoundaryInterface: void onSafeBrowsingHit(android.webkit.WebView,android.webkit.WebResourceRequest,int,java.lang.reflect.InvocationHandler)
+org.chromium.support_lib_boundary.ProfileBoundaryInterface: java.util.List getOriginMatchedHeaders(java.lang.String,java.lang.String)
+org.chromium.support_lib_boundary.WebViewNavigationListenerBoundaryInterface: void onPageDOMContentLoadedEventFired(java.lang.reflect.InvocationHandler)
+org.chromium.support_lib_boundary.ProfileBoundaryInterface: void preconnect(java.lang.String)
+org.chromium.support_lib_boundary.WebMessageBoundaryInterface: java.lang.reflect.InvocationHandler getMessagePayload()
+org.chromium.support_lib_boundary.HttpCacheBoundaryInterface: long getDefaultQuotaBytes()
+org.chromium.support_lib_boundary.WebViewProviderFactoryBoundaryInterface: java.lang.reflect.InvocationHandler getDropDataProvider()
+org.chromium.support_lib_boundary.WebViewNavigationBoundaryInterface: java.lang.reflect.InvocationHandler getWebResourceError()
+com.milagrobrowser.app.BrowserActivity: com.milagrobrowser.app.Palette access$getPalette$p(com.milagrobrowser.app.BrowserActivity)
+org.chromium.support_lib_boundary.WebSettingsBoundaryInterface: void setSafeBrowsingEnabled(boolean)
+org.chromium.support_lib_boundary.WebViewProviderBoundaryInterface: java.lang.reflect.InvocationHandler addJavaScriptOnEvent(java.lang.String,java.lang.String[],int,java.lang.String)
+org.chromium.support_lib_boundary.StaticsBoundaryInterface: void initSafeBrowsing(android.content.Context,android.webkit.ValueCallback)
+org.chromium.support_lib_boundary.WebMessagePortBoundaryInterface: void close()
+org.chromium.support_lib_boundary.WebMessagePayloadBoundaryInterface: int getType()
+org.chromium.support_lib_boundary.WebSettingsBoundaryInterface: boolean getBackForwardCacheSettingsKeepForwardEntries()
+org.chromium.support_lib_boundary.WebSettingsBoundaryInterface: void setBackForwardCacheSettingsTimeout(long)
+org.chromium.support_lib_boundary.WebViewProviderFactoryBoundaryInterface: java.lang.reflect.InvocationHandler getProfileStore()
+org.chromium.support_lib_boundary.WebViewRendererClientBoundaryInterface: void onRendererUnresponsive(android.webkit.WebView,java.lang.reflect.InvocationHandler)
+org.chromium.support_lib_boundary.StaticsBoundaryInterface: android.net.Uri getSafeBrowsingPrivacyPolicyUrl()
+org.chromium.support_lib_boundary.WebViewNavigationBoundaryInterface: boolean wasInitiatedByPage()
+org.chromium.support_lib_boundary.ServiceWorkerWebSettingsBoundaryInterface: void setIncludeCookiesOnIntercept(boolean)
+org.chromium.support_lib_boundary.WebViewNavigationClientBoundaryInterface: void onPageDeleted(java.lang.reflect.InvocationHandler)
+org.chromium.support_lib_boundary.HttpCacheBoundaryInterface: void useDefaultQuota()
+com.milagrobrowser.app.BrowserActivity: androidx.webkit.WebViewAssetLoader access$getAssetLoader$p(com.milagrobrowser.app.BrowserActivity)

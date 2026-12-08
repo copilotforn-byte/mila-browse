@@ -1,0 +1,604 @@
+package com.milagrobrowser.app
+
+import androidx.core.graphics.drawable.toDrawable
+import androidx.core.content.edit
+import androidx.core.graphics.toColorInt
+import android.app.Activity
+import android.content.Context
+import android.content.res.Configuration
+import android.graphics.Color
+import android.graphics.Typeface
+import android.graphics.drawable.GradientDrawable
+import android.graphics.drawable.ColorDrawable
+import android.graphics.drawable.RippleDrawable
+import android.os.Build
+import android.view.View
+import android.view.ViewGroup
+import android.view.Gravity
+import android.widget.PopupWindow
+import android.widget.ScrollView
+import android.text.TextUtils
+import android.view.Window
+import android.widget.TextView
+import android.widget.ImageView
+import android.widget.LinearLayout
+import android.widget.FrameLayout
+import android.widget.GridLayout
+import android.content.res.ColorStateList
+
+/** Small native design system: immediate controls, no motion and no heavyweight UI runtime. */
+data class Palette(
+    val background: Int,
+    val surface: Int,
+    val elevated: Int,
+    val text: Int,
+    val muted: Int,
+    val outline: Int,
+    val accent: Int,
+    val accentSoft: Int,
+    val field: Int,
+    val danger: Int,
+    val isDark: Boolean,
+    val secondaryAccent: Int = accent,
+    val accentEnd: Int = secondaryAccent
+) {
+    companion object {
+        val ACCENTS = intArrayOf(
+            Color.rgb(8, 127, 111),    // Mint
+            Color.rgb(0, 105, 119),    // Ocean
+            Color.rgb(0, 121, 107),    // Teal
+            Color.rgb(0, 124, 145),    // Cyan
+            Color.rgb(2, 119, 189),    // Sky
+            Color.rgb(26, 115, 232),   // Blue
+            Color.rgb(36, 85, 197),    // Royal
+            Color.rgb(57, 73, 171),    // Indigo
+            Color.rgb(94, 53, 177),    // Violet
+            Color.rgb(123, 31, 162),   // Purple
+            Color.rgb(142, 36, 170),   // Orchid
+            Color.rgb(173, 20, 87),    // Magenta
+            Color.rgb(194, 24, 91),    // Rose
+            Color.rgb(197, 34, 31),    // Red
+            Color.rgb(216, 67, 21),    // Coral
+            Color.rgb(230, 81, 0),     // Orange
+            Color.rgb(154, 103, 0),    // Amber
+            Color.rgb(102, 124, 0),    // Olive
+            Color.rgb(46, 125, 50),    // Green
+            Color.rgb(69, 90, 100)     // Slate
+        )
+        val ACCENT_NAMES = arrayOf(
+            "Mint", "Ocean", "Teal", "Cyan", "Sky", "Blue", "Royal", "Indigo", "Violet", "Purple",
+            "Orchid", "Magenta", "Rose", "Red", "Coral", "Orange", "Amber", "Olive", "Green", "Slate"
+        )
+
+
+        // Four strength bands with four perceptible steps in each band. Existing
+        // four-option preferences are migrated once so Soft/Medium/Strong/Extra strong
+        // retain their previous relative meaning after the finer control is introduced.
+        val INTENSITY_LEVEL_NAMES = arrayOf(
+            "Soft 1", "Soft 2", "Soft 3", "Soft 4",
+            "Medium 1", "Medium 2", "Medium 3", "Medium 4",
+            "Strong 1", "Strong 2", "Strong 3", "Strong 4",
+            "Extra strong 1", "Extra strong 2", "Extra strong 3", "Extra strong 4"
+        )
+        private val INTENSITY_TINTS = floatArrayOf(
+            0.08f, 0.10f, 0.11f, 0.14f,
+            0.18f, 0.22f, 0.26f, 0.30f,
+            0.32f, 0.34f, 0.39f, 0.43f,
+            0.46f, 0.56f, 0.68f, 0.82f
+        )
+
+        fun tintIndex(context: Context): Int {
+            val prefs = context.getSharedPreferences("mila_browse_settings", Context.MODE_PRIVATE)
+            val current = prefs.getInt("accent_intensity_v2", -1)
+            if (current in INTENSITY_TINTS.indices) return current
+            val legacy = prefs.getInt("accent_intensity", 1).coerceIn(0, 3)
+            val migrated = intArrayOf(2, 5, 9, 12)[legacy]
+            prefs.edit { putInt("accent_intensity_v2", migrated) }
+            return migrated
+        }
+
+        fun tintStrength(context: Context): Float = INTENSITY_TINTS[tintIndex(context)]
+
+        fun from(context: Context, accentOverride: Int? = null): Palette {
+            val prefs = context.getSharedPreferences("mila_browse_settings", Context.MODE_PRIVATE)
+            val mode = prefs.getString("theme", "system") ?: "system"
+            val dark = isDarkMode(context, mode)
+            val accentIndex = (accentOverride ?: prefs.getInt("accent", 0)).coerceIn(ACCENTS.indices)
+            val accent = ACCENTS[accentIndex]
+            val hsv = FloatArray(3)
+            Color.colorToHSV(accent, hsv)
+            val middleHsv = hsv.copyOf().apply {
+                this[0] = (this[0] + 34f) % 360f
+                this[1] = (this[1] * 0.98f).coerceIn(0.68f, 1f)
+                this[2] = (this[2] * 1.06f).coerceIn(0.64f, 1f)
+            }
+            val endHsv = hsv.copyOf().apply {
+                this[0] = (this[0] + 76f) % 360f
+                this[1] = (this[1] * 0.94f).coerceIn(0.62f, 1f)
+                this[2] = (this[2] * 0.96f).coerceIn(0.56f, 1f)
+            }
+            val middle = Color.HSVToColor(middleHsv)
+            val end = Color.HSVToColor(endHsv)
+            val tint = tintStrength(context)
+            val amoled = mode == "amoled"
+            val soft = if (dark) blend(if (amoled) Color.rgb(5, 6, 8) else Color.rgb(27, 28, 33), accent, 0.15f + tint * 0.39f)
+                else blend(Color.WHITE, accent, 0.10f + tint * 0.42f)
+            val baseBackground = if (amoled) Color.BLACK else Color.rgb(17, 18, 22)
+            val baseSurface = if (amoled) Color.rgb(5, 6, 8) else Color.rgb(27, 28, 33)
+            val baseElevated = if (amoled) Color.rgb(10, 12, 15) else Color.rgb(36, 37, 43)
+            val baseField = if (amoled) Color.rgb(14, 16, 19) else Color.rgb(35, 36, 42)
+            return if (dark) Palette(
+                background = if (amoled) Color.BLACK else blend(baseBackground, accent, tint * 0.18f),
+                surface = blend(baseSurface, accent, 0.07f + tint * 0.30f),
+                elevated = blend(baseElevated, middle, 0.08f + tint * 0.34f),
+                text = Color.rgb(242, 241, 247),
+                muted = Color.rgb(184, 187, 198),
+                outline = blend(Color.rgb(63, 66, 77), middle, tint * 0.24f),
+                accent = accent, accentSoft = soft,
+                field = blend(baseField, accent, 0.08f + tint * 0.48f),
+                danger = Color.rgb(255, 117, 127), isDark = true,
+                secondaryAccent = middle, accentEnd = end
+            ) else Palette(
+                background = blend(Color.rgb(247, 248, 252), accent, 0.035f + tint * 0.20f),
+                surface = blend(Color.WHITE, accent, 0.045f + tint * 0.28f),
+                elevated = blend(Color.rgb(243, 245, 250), middle, 0.05f + tint * 0.31f),
+                text = Color.rgb(26, 27, 32),
+                muted = Color.rgb(95, 99, 104),
+                outline = blend(Color.rgb(225, 227, 234), middle, tint * 0.22f),
+                accent = accent, accentSoft = soft,
+                field = blend(Color.rgb(241, 243, 248), accent, 0.06f + tint * 0.44f),
+                danger = Color.rgb(190, 47, 66), isDark = false,
+                secondaryAccent = middle, accentEnd = end
+            )
+        }
+
+        fun isDarkMode(context: Context, modeOverride: String? = null): Boolean {
+            val mode = modeOverride ?: context.getSharedPreferences("mila_browse_settings", Context.MODE_PRIVATE).getString("theme", "system") ?: "system"
+            val systemDark = (context.resources.configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK) == Configuration.UI_MODE_NIGHT_YES
+            return when (mode) { "dark", "amoled" -> true; "light" -> false; else -> systemDark }
+        }
+
+        private fun blend(a: Int, b: Int, ratio: Float): Int {
+            val inverse = 1f - ratio
+            return Color.rgb(
+                (Color.red(a) * inverse + Color.red(b) * ratio).toInt(),
+                (Color.green(a) * inverse + Color.green(b) * ratio).toInt(),
+                (Color.blue(a) * inverse + Color.blue(b) * ratio).toInt()
+            )
+        }
+    }
+}
+
+object UiKit {
+    private val ACCENT_THEME_OVERLAYS = intArrayOf(
+        R.style.MilaAccentMint, R.style.MilaAccentOcean, R.style.MilaAccentTeal, R.style.MilaAccentCyan,
+        R.style.MilaAccentSky, R.style.MilaAccentBlue, R.style.MilaAccentRoyal, R.style.MilaAccentIndigo,
+        R.style.MilaAccentViolet, R.style.MilaAccentPurple, R.style.MilaAccentOrchid, R.style.MilaAccentMagenta,
+        R.style.MilaAccentRose, R.style.MilaAccentRed, R.style.MilaAccentCoral, R.style.MilaAccentOrange,
+        R.style.MilaAccentAmber, R.style.MilaAccentOlive, R.style.MilaAccentGreen, R.style.MilaAccentSlate
+    )
+
+    /** Apply the selected palette to platform widgets as well as Mila's custom controls. */
+    fun applyAccentTheme(activity: Activity, accentOverride: Int? = null) {
+        val selected = (accentOverride ?: activity.getSharedPreferences("mila_browse_settings", Context.MODE_PRIVATE)
+            .getInt("accent", 0)).coerceIn(ACCENT_THEME_OVERLAYS.indices)
+        activity.theme.applyStyle(ACCENT_THEME_OVERLAYS[selected], true)
+    }
+
+    fun dp(context: Context, value: Int): Int {
+        val densityMode = context.getSharedPreferences("mila_browse_settings", Context.MODE_PRIVATE).getInt("density", 1).coerceIn(0, 2)
+        val factor = when (densityMode) { 0 -> 0.90f; 2 -> 1.08f; else -> 1f }
+        return (value * factor * context.resources.displayMetrics.density).toInt()
+    }
+
+    fun shape(color: Int, radiusDp: Float, strokeColor: Int? = null, strokeDp: Int = 1, context: Context): GradientDrawable =
+        GradientDrawable().apply {
+            setColor(color)
+            cornerRadius = radiusDp * context.resources.displayMetrics.density
+            if (strokeColor != null) setStroke(dp(context, strokeDp), strokeColor)
+        }
+
+    fun gradientShape(start: Int, end: Int, radiusDp: Float, context: Context, strokeColor: Int? = null): GradientDrawable {
+        val middle = blend(start, end, 0.5f)
+        return gradientShape(intArrayOf(start, middle, end), radiusDp, context, strokeColor)
+    }
+
+    fun gradientShape(colors: IntArray, radiusDp: Float, context: Context, strokeColor: Int? = null): GradientDrawable =
+        GradientDrawable(GradientDrawable.Orientation.TL_BR, colors.copyOf()).apply {
+            cornerRadius = radiusDp * context.resources.displayMetrics.density
+            if (strokeColor != null) setStroke(dp(context, 1), strokeColor)
+        }
+
+    /** Transparent rounded-square mask for real website favicons; no tile, tint, or inset. */
+    fun faviconShape(context: Context, sizeDp: Int = 48): GradientDrawable =
+        shape(Color.TRANSPARENT, (sizeDp * 0.22f).coerceAtLeast(2f), null, context = context)
+
+    /** Consistent rounded-square tile for all native app and page illustrations. */
+    fun roundedSquareShape(context: Context, color: Int, sizeDp: Int = 40, strokeColor: Int? = null): GradientDrawable =
+        shape(color, (sizeDp * 0.22f).coerceAtLeast(8f), strokeColor, context = context)
+
+    fun accentGradient(context: Context, palette: Palette, radiusDp: Float, soft: Boolean = false): GradientDrawable {
+        val colors = if (soft) {
+            intArrayOf(
+                blend(palette.surface, palette.accent, 0.12f),
+                blend(palette.surface, palette.secondaryAccent, 0.16f),
+                blend(palette.surface, palette.accentEnd, 0.13f)
+            )
+        } else intArrayOf(palette.accent, palette.secondaryAccent, palette.accentEnd)
+        return gradientShape(colors, radiusDp, context)
+    }
+
+    private fun blend(first: Int, second: Int, ratio: Float): Int {
+        val inverse = 1f - ratio
+        return Color.rgb(
+            (Color.red(first) * inverse + Color.red(second) * ratio).toInt(),
+            (Color.green(first) * inverse + Color.green(second) * ratio).toInt(),
+            (Color.blue(first) * inverse + Color.blue(second) * ratio).toInt()
+        )
+    }
+
+    fun text(context: Context, value: CharSequence, size: Float, color: Int, bold: Boolean = false): TextView =
+        TextView(context).apply {
+            text = value
+            val scale = context.getSharedPreferences("mila_browse_settings", Context.MODE_PRIVATE).getInt("app_text_scale", 100).coerceIn(85, 120) / 100f
+            textSize = size * scale
+            setTextColor(color)
+            if (bold) setTypeface(typeface, Typeface.BOLD)
+            includeFontPadding = false
+        }
+
+    fun inputBackground(context: Context, palette: Palette, radiusDp: Float = 16f): GradientDrawable =
+        shape(palette.field, radiusDp, null, context = context)
+
+    fun brandLogo(context: Context, sizeDp: Int, radiusDp: Float = 12f): ImageView =
+        ImageView(context).apply {
+            setImageResource(R.drawable.mila_browse_logo)
+            scaleType = ImageView.ScaleType.FIT_CENTER
+            background = shape(Color.TRANSPARENT, radiusDp, context = context)
+            outlineProvider = android.view.ViewOutlineProvider.BACKGROUND
+            setPadding(0, 0, 0, 0)
+            clipToOutline = true
+            contentDescription = "Mila Browse"
+            layoutParams = android.widget.LinearLayout.LayoutParams(dp(context, sizeDp), dp(context, sizeDp))
+        }
+
+    fun iconButton(
+        context: Context,
+        drawableId: Int,
+        palette: Palette,
+        description: String,
+        sizeDp: Int = 42,
+        backgroundColor: Int = palette.field,
+        action: () -> Unit
+    ): ImageView = ImageView(context).apply {
+        setImageResource(drawableId)
+        imageTintList = ColorStateList.valueOf(palette.text)
+        contentDescription = description
+        scaleType = ImageView.ScaleType.FIT_CENTER
+        // Android vector assets have a 24dp intrinsic size. Keep that size intact
+        // inside the larger touch target instead of scaling to the button bounds.
+        val inset = ((sizeDp - 24).coerceAtLeast(0) / 2).coerceAtLeast(4)
+        setPadding(dp(context, inset), dp(context, inset), dp(context, inset), dp(context, inset))
+        background = roundedSquareShape(context, backgroundColor, sizeDp, palette.outline)
+        clipToOutline = true
+        layoutParams = android.widget.LinearLayout.LayoutParams(dp(context, sizeDp), dp(context, sizeDp))
+        isClickable = true
+        isFocusable = true
+        quiet(this)
+        setOnClickListener { action() }
+    }
+
+    data class FloatingMenuItem(
+        val title: String,
+        val icon: Int,
+        val action: () -> Unit,
+        val checked: Boolean = false,
+        val destructive: Boolean = false,
+        val section: String? = null
+    )
+
+    /** Consistent anchored profile-colour palette, with selected colour and accessible names. */
+    fun showColorPalette(
+        context: Context,
+        anchor: View,
+        palette: Palette,
+        selectedIndex: Int,
+        title: String = "Profile colour",
+        onSelect: (Int) -> Unit
+    ): PopupWindow {
+        val margin = dp(context, 12)
+        val visibleFrame = android.graphics.Rect()
+        anchor.getWindowVisibleDisplayFrame(visibleFrame)
+        if (visibleFrame.width() <= 0 || visibleFrame.height() <= 0) {
+            visibleFrame.set(0, 0, context.resources.displayMetrics.widthPixels, context.resources.displayMetrics.heightPixels)
+        }
+        val width = dp(context, 304).coerceAtMost((visibleFrame.width() - margin * 2).coerceAtLeast(dp(context, 200)))
+        val columns = when {
+            width >= dp(context, 286) -> 5
+            width >= dp(context, 240) -> 4
+            else -> 3
+        }
+        val cellWidth = ((width - dp(context, 24)) / columns).coerceAtLeast(dp(context, 42))
+        val swatchSize = (cellWidth - dp(context, 18)).coerceIn(dp(context, 22), dp(context, 30))
+        val rows = (Palette.ACCENTS.size + columns - 1) / columns
+        val grid = GridLayout(context).apply {
+            columnCount = columns
+            rowCount = rows
+            alignmentMode = GridLayout.ALIGN_BOUNDS
+            useDefaultMargins = false
+        }
+        lateinit var popup: PopupWindow
+        Palette.ACCENTS.forEachIndexed { index, color ->
+            val name = Palette.ACCENT_NAMES.getOrNull(index) ?: "Colour ${index + 1}"
+            val cell = LinearLayout(context).apply {
+                orientation = LinearLayout.VERTICAL
+                gravity = Gravity.CENTER
+                isClickable = true
+                isFocusable = true
+                contentDescription = "$name${if (index == selectedIndex) ", selected" else ""}"
+                setPadding(dp(context, 1), dp(context, 2), dp(context, 1), dp(context, 2))
+            }
+            val swatchPalette = Palette.from(context, index)
+            val swatch = FrameLayout(context).apply {
+                background = gradientShape(
+                    intArrayOf(swatchPalette.accent, swatchPalette.secondaryAccent, swatchPalette.accentEnd),
+                    10f,
+                    context,
+                    if (index == selectedIndex) Color.WHITE else null
+                )
+                clipToOutline = true
+            }
+            if (index == selectedIndex) {
+                swatch.addView(ImageView(context).apply {
+                    setImageResource(R.drawable.ic_check)
+                    imageTintList = ColorStateList.valueOf(Color.WHITE)
+                    scaleType = ImageView.ScaleType.FIT_CENTER
+                    setPadding(dp(context, 5), dp(context, 5), dp(context, 5), dp(context, 5))
+                }, FrameLayout.LayoutParams(-1, -1))
+            }
+            cell.addView(swatch, LinearLayout.LayoutParams(swatchSize, swatchSize).apply {
+                bottomMargin = dp(context, 3)
+            })
+            cell.addView(text(context, name, 9f, palette.text, index == selectedIndex).apply {
+                maxLines = 2
+                minLines = 1
+                ellipsize = TextUtils.TruncateAt.END
+                gravity = Gravity.CENTER
+                textAlignment = View.TEXT_ALIGNMENT_CENTER
+                includeFontPadding = false
+            }, LinearLayout.LayoutParams(cellWidth, dp(context, 25)))
+            cell.setOnClickListener {
+                popup.dismiss()
+                onSelect(index)
+            }
+            grid.addView(cell, GridLayout.LayoutParams(
+                GridLayout.spec(index / columns), GridLayout.spec(index % columns, 1f)
+            ).apply {
+                this.width = 0
+                height = dp(context, 58)
+                setMargins(dp(context, 1), dp(context, 1), dp(context, 1), dp(context, 1))
+            })
+        }
+        val panel = LinearLayout(context).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(dp(context, 10), dp(context, 9), dp(context, 10), dp(context, 9))
+            background = shape(palette.elevated, 20f, palette.outline, context = context)
+            clipToOutline = true
+            addView(text(context, title, 13f, palette.text, true).apply {
+                setPadding(dp(context, 2), 0, dp(context, 2), dp(context, 6))
+            })
+            addView(grid, LinearLayout.LayoutParams(-1, -2))
+        }
+        panel.measure(
+            View.MeasureSpec.makeMeasureSpec(width, View.MeasureSpec.EXACTLY),
+            View.MeasureSpec.makeMeasureSpec(0, View.MeasureSpec.UNSPECIFIED)
+        )
+        popup = PopupWindow(panel, width, panel.measuredHeight, true).apply {
+            setBackgroundDrawable(Color.TRANSPARENT.toDrawable())
+            isOutsideTouchable = true
+            isClippingEnabled = true
+            elevation = dp(context, 14).toFloat()
+        }
+        val anchorLocation = IntArray(2)
+        anchor.getLocationOnScreen(anchorLocation)
+        val left = (anchorLocation[0] + anchor.width - width)
+            .coerceIn(visibleFrame.left + margin, visibleFrame.right - width - margin)
+        val belowTop = anchorLocation[1] + anchor.height + dp(context, 6)
+        val aboveTop = anchorLocation[1] - panel.measuredHeight - dp(context, 6)
+        val belowSpace = visibleFrame.bottom - belowTop - margin
+        val aboveSpace = anchorLocation[1] - visibleFrame.top - margin
+        val top = if (panel.measuredHeight <= belowSpace || belowSpace >= aboveSpace) {
+            belowTop.coerceAtMost(visibleFrame.bottom - panel.measuredHeight - margin)
+        } else {
+            aboveTop.coerceAtLeast(visibleFrame.top + margin)
+        }
+        val rootPosition = IntArray(2)
+        anchor.rootView.getLocationOnScreen(rootPosition)
+        popup.showAtLocation(anchor.rootView, Gravity.TOP or Gravity.START,
+            left - rootPosition[0], top - rootPosition[1])
+        return popup
+    }
+
+    /** A compact, anchored menu with a fixed title row and a correctly bounded scroll region. */
+    fun showFloatingMenu(
+        context: Context,
+        anchor: View,
+        palette: Palette,
+        items: List<FloatingMenuItem>,
+        widthDp: Int = 248,
+        maxHeightDp: Int = 520,
+        heading: String? = null
+    ): PopupWindow {
+        val margin = dp(context, 12)
+        val screenWidth = context.resources.displayMetrics.widthPixels
+        val visibleFrame = android.graphics.Rect()
+        anchor.getWindowVisibleDisplayFrame(visibleFrame)
+        if (visibleFrame.width() <= 0 || visibleFrame.height() <= 0) {
+            visibleFrame.set(0, 0, screenWidth, context.resources.displayMetrics.heightPixels)
+        }
+        val availableWidth = (visibleFrame.width() - margin * 2).coerceAtLeast(dp(context, 180))
+        val widthPx = dp(context, widthDp.coerceIn(210, 320)).coerceAtMost(availableWidth)
+        val outer = LinearLayout(context).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(dp(context, 7), dp(context, 6), dp(context, 7), dp(context, 7))
+            background = shape(palette.elevated, 21f, palette.outline, context = context)
+            clipToOutline = true
+        }
+        var headingHeight = 0
+        if (!heading.isNullOrBlank()) {
+            val title = TextView(context).apply {
+                text = heading
+                textSize = 14f
+                setTextColor(palette.text)
+                typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
+                includeFontPadding = false
+                gravity = Gravity.CENTER_VERTICAL
+                setPadding(dp(context, 11), dp(context, 7), dp(context, 11), dp(context, 9))
+            }
+            outer.addView(title, LinearLayout.LayoutParams(-1, dp(context, 36)))
+            headingHeight = dp(context, 36)
+        }
+        val list = LinearLayout(context).apply {
+            orientation = LinearLayout.VERTICAL
+        }
+        val popupHolder = arrayOfNulls<PopupWindow>(1)
+        var previousSection: String? = null
+        items.forEachIndexed { index, item ->
+            val section = item.section
+            if (index > 0 && section != previousSection) {
+                list.addView(View(context).apply { setBackgroundColor(palette.outline) },
+                    LinearLayout.LayoutParams(-1, dp(context, 1)).apply {
+                        topMargin = dp(context, 5)
+                        bottomMargin = dp(context, 5)
+                        leftMargin = dp(context, 11)
+                        rightMargin = dp(context, 11)
+                    })
+            }
+            previousSection = section
+            val tint = if (item.destructive) palette.danger else palette.text
+            val row = LinearLayout(context).apply {
+                orientation = LinearLayout.HORIZONTAL
+                gravity = Gravity.CENTER_VERTICAL
+                minimumHeight = dp(context, 46)
+                setPadding(dp(context, 12), dp(context, 4), dp(context, 11), dp(context, 4))
+                background = RippleDrawable(
+                    ColorStateList.valueOf(palette.accentSoft),
+                    Color.TRANSPARENT.toDrawable(),
+                    shape(Color.WHITE, 13f, null, context = context)
+                )
+                isClickable = true
+                isFocusable = true
+                contentDescription = item.title
+            }
+            val icon = ImageView(context).apply {
+                setImageResource(item.icon)
+                imageTintList = ColorStateList.valueOf(tint)
+                scaleType = ImageView.ScaleType.FIT_CENTER
+            }
+            row.addView(icon, LinearLayout.LayoutParams(dp(context, 24), dp(context, 24)).apply {
+                rightMargin = dp(context, 13)
+            })
+            val label = TextView(context).apply {
+                text = item.title
+                textSize = 14f
+                setTextColor(tint)
+                maxLines = 1
+                ellipsize = TextUtils.TruncateAt.END
+                includeFontPadding = false
+            }
+            row.addView(label, LinearLayout.LayoutParams(0, -2, 1f))
+            if (item.checked) {
+                row.addView(ImageView(context).apply {
+                    setImageResource(R.drawable.ic_check)
+                    imageTintList = ColorStateList.valueOf(palette.accent)
+                    scaleType = ImageView.ScaleType.FIT_CENTER
+                }, LinearLayout.LayoutParams(dp(context, 18), dp(context, 18)).apply {
+                    leftMargin = dp(context, 8)
+                })
+            }
+            list.addView(row, LinearLayout.LayoutParams(-1, dp(context, 46)))
+            row.setOnClickListener {
+                popupHolder[0]?.dismiss()
+                item.action.invoke()
+            }
+        }
+        val scroll = ScrollView(context).apply {
+            isFillViewport = false
+            isVerticalScrollBarEnabled = false
+            overScrollMode = View.OVER_SCROLL_NEVER
+            addView(list, ViewGroup.LayoutParams(widthPx - dp(context, 14), -2))
+        }
+        list.measure(
+            View.MeasureSpec.makeMeasureSpec(widthPx - dp(context, 14), View.MeasureSpec.EXACTLY),
+            View.MeasureSpec.makeMeasureSpec(0, View.MeasureSpec.UNSPECIFIED)
+        )
+        val fullHeight = list.measuredHeight + headingHeight + dp(context, 13)
+        val maxScreenHeight = (visibleFrame.height() - margin * 2).coerceAtLeast(dp(context, 180))
+        val targetHeight = fullHeight.coerceAtMost(dp(context, maxHeightDp).coerceAtMost(maxScreenHeight))
+        val scrollHeight = (targetHeight - headingHeight - dp(context, 13)).coerceAtLeast(dp(context, 90))
+        outer.addView(scroll, LinearLayout.LayoutParams(-1, scrollHeight))
+        outer.measure(
+            View.MeasureSpec.makeMeasureSpec(widthPx, View.MeasureSpec.EXACTLY),
+            View.MeasureSpec.makeMeasureSpec(targetHeight, View.MeasureSpec.AT_MOST)
+        )
+        val popupHeight = outer.measuredHeight.coerceAtMost(maxScreenHeight)
+        val popup = PopupWindow(outer, widthPx, popupHeight, true).apply {
+            setBackgroundDrawable(Color.TRANSPARENT.toDrawable())
+            isOutsideTouchable = true
+            isClippingEnabled = true
+            elevation = dp(context, 14).toFloat()
+        }
+        popupHolder[0] = popup
+        // Let Android place the popup relative to the tapped control. This avoids
+        // incorrect screen/root offsets inside nested AlertDialogs and scroll lists.
+        if (anchor.isAttachedToWindow) {
+            popup.showAsDropDown(anchor, 0, dp(context, 6), Gravity.END)
+        } else {
+            popup.showAtLocation(anchor.rootView, Gravity.CENTER, 0, 0)
+        }
+        return popup
+    }
+
+    fun togglePill(context: Context, palette: Palette, initial: Boolean, label: String = "", onChange: (Boolean) -> Unit): TextView = TextView(context).apply {
+        var checked = initial
+        textSize = 11f
+        typeface = Typeface.DEFAULT_BOLD
+        gravity = android.view.Gravity.CENTER
+        minWidth = dp(context, 48)
+        minHeight = dp(context, 44)
+        setPadding(dp(context, 12), dp(context, 7), dp(context, 12), dp(context, 7))
+        fun paint() {
+            text = if (label.isBlank()) { if (checked) "On" else "Off" } else "$label · ${if (checked) "On" else "Off"}"
+            contentDescription = if (label.isBlank()) "${if (checked) "On" else "Off"}" else "$label, ${if (checked) "on" else "off"}"
+            setTextColor(if (checked) { if (palette.isDark) palette.background else Color.WHITE } else palette.muted)
+            background = if (checked) accentGradient(context, palette, 18f)
+                else shape(palette.field, 18f, palette.outline, context = context)
+        }
+        paint()
+        quiet(this)
+        setOnClickListener { checked = !checked; paint(); onChange(checked) }
+    }
+
+    fun quiet(view: View) {
+        view.stateListAnimator = null
+        view.isHapticFeedbackEnabled = false
+        view.setBackgroundTintList(null)
+    }
+
+    fun applyWindow(window: Window, palette: Palette) {
+        window.setWindowAnimations(0)
+        if (Build.VERSION.SDK_INT >= 30) window.setDecorFitsSystemWindows(false)
+        window.statusBarColor = palette.background
+        window.navigationBarColor = palette.background
+        @Suppress("DEPRECATION")
+        run {
+            var flags = View.SYSTEM_UI_FLAG_LAYOUT_STABLE
+            if (!palette.isDark) flags = flags or View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR or View.SYSTEM_UI_FLAG_LIGHT_NAVIGATION_BAR
+            window.decorView.systemUiVisibility = flags
+        }
+        if (Build.VERSION.SDK_INT >= 29) {
+            window.isNavigationBarContrastEnforced = false
+            window.isStatusBarContrastEnforced = false
+        }
+    }
+}

@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <item type="drawable" name="ic_back">@drawable/ic_arrow_back</item>
+    <item type="drawable" name="ic_clear">@drawable/ic_close</item>
+    <item type="drawable" name="ic_color_lens">@drawable/ic_palette</item>
+    <item type="drawable" name="ic_copy">@drawable/ic_content_copy</item>
+    <item type="drawable" name="ic_download">@drawable/ic_file_download</item>
+    <item type="drawable" name="ic_extensions">@drawable/ic_extension</item>
+    <item type="drawable" name="ic_forward">@drawable/ic_arrow_forward</item>
+    <item type="drawable" name="ic_globe">@drawable/ic_public</item>
+    <item type="drawable" name="ic_launch">@drawable/ic_open_in_new</item>
+    <item type="drawable" name="ic_more">@drawable/ic_more_vert</item>
+    <item type="drawable" name="ic_profile_layout">@drawable/ic_apps</item>
+    <item type="drawable" name="ic_reader">@drawable/ic_article</item>
+</resources>

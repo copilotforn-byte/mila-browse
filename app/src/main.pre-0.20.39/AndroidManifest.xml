@@ -1,0 +1,361 @@
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+    <uses-permission android:name="android.permission.INTERNET" />
+    <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
+    <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
+    <uses-permission android:name="android.permission.WRITE_EXTERNAL_STORAGE" android:maxSdkVersion="28" />
+    <uses-permission android:name="android.permission.CAMERA" />
+    <uses-permission android:name="android.permission.RECORD_AUDIO" />
+    <uses-permission android:name="android.permission.ACCESS_FINE_LOCATION" />
+    <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION" />
+    <uses-feature android:name="android.hardware.camera" android:required="false" />
+    <uses-feature android:name="android.hardware.microphone" android:required="false" />
+    <uses-feature android:name="android.hardware.location" android:required="false" />
+
+    <queries>
+        <intent>
+            <action android:name="android.intent.action.VIEW" />
+            <category android:name="android.intent.category.BROWSABLE" />
+            <data android:scheme="https" />
+        </intent>
+        <intent>
+            <action android:name="android.intent.action.VIEW" />
+            <category android:name="android.intent.category.BROWSABLE" />
+            <data android:scheme="http" />
+        </intent>
+        <intent><action android:name="android.media.action.IMAGE_CAPTURE" /></intent>
+        <intent><action android:name="android.media.action.VIDEO_CAPTURE" /></intent>
+    </queries>
+
+    <application
+        android:name=".MilaApplication"
+        android:allowBackup="false"
+        android:fullBackupContent="@xml/backup_rules"
+        android:dataExtractionRules="@xml/data_extraction_rules"
+        android:hardwareAccelerated="true"
+        android:icon="@mipmap/mila_launcher"
+        android:roundIcon="@mipmap/mila_launcher"
+        android:label="Mila Browse"
+        android:supportsRtl="true"
+        android:theme="@style/AppTheme.Light"
+        android:usesCleartextTraffic="false">
+        <receiver
+            android:name=".DownloadCompletedReceiver"
+            android:process=":download_manager"
+            android:exported="false">
+            <intent-filter>
+                <action android:name="android.intent.action.DOWNLOAD_COMPLETE" />
+            </intent-filter>
+        </receiver>
+        <provider
+            android:name="androidx.core.content.FileProvider"
+            android:authorities="${applicationId}.files"
+            android:exported="false"
+            android:grantUriPermissions="true">
+            <meta-data
+                android:name="android.support.FILE_PROVIDER_PATHS"
+                android:resource="@xml/file_paths" />
+        </provider>
+
+        <activity
+            android:name=".UserScriptsActivity"
+            android:theme="@style/AppTheme.Internal.Light"
+            android:exported="false"
+            android:windowSoftInputMode="adjustResize" />
+        <activity
+            android:name=".SettingsActivity"
+            android:theme="@style/AppTheme.Internal.Light"
+            android:exported="false"
+            android:windowSoftInputMode="adjustResize" />
+        <activity
+            android:name=".BrowserActivity"
+            android:theme="@style/AppTheme.Internal.Light"
+            android:taskAffinity="${applicationId}.profiles.legacy"
+            android:alwaysRetainTaskState="true"
+            android:configChanges="keyboard|keyboardHidden|orientation|screenSize|smallestScreenSize"
+            android:exported="false"
+            android:windowSoftInputMode="adjustResize" />
+        <activity
+            android:name=".DownloadsActivity"
+            android:theme="@style/AppTheme.Internal.Light"
+            android:exported="false"
+            android:windowSoftInputMode="adjustResize" />
+        <activity
+            android:name=".PrivateBrowserActivity"
+            android:process=":web_private"
+            android:theme="@style/AppTheme.Internal.Light"
+            android:taskAffinity="${applicationId}.private"
+            android:alwaysRetainTaskState="true"
+            android:configChanges="keyboard|keyboardHidden|orientation|screenSize|smallestScreenSize"
+            android:exported="false"
+            android:windowSoftInputMode="adjustResize" />
+        <activity
+            android:name=".ProfileBrowserSlot00Activity"
+            android:process=":web_profile_00"
+            android:theme="@style/AppTheme.Internal.Light"
+            android:taskAffinity="${applicationId}.profile.slot00"
+            android:alwaysRetainTaskState="true"
+            android:configChanges="keyboard|keyboardHidden|orientation|screenSize|smallestScreenSize"
+            android:exported="false"
+            android:windowSoftInputMode="adjustResize" />
+        <service
+            android:name=".ProfileStorageSlot00Service"
+            android:process=":web_profile_00"
+            android:exported="false" />
+        <activity
+            android:name=".ProfileBrowserSlot01Activity"
+            android:process=":web_profile_01"
+            android:theme="@style/AppTheme.Internal.Light"
+            android:taskAffinity="${applicationId}.profile.slot01"
+            android:alwaysRetainTaskState="true"
+            android:configChanges="keyboard|keyboardHidden|orientation|screenSize|smallestScreenSize"
+            android:exported="false"
+            android:windowSoftInputMode="adjustResize" />
+        <service
+            android:name=".ProfileStorageSlot01Service"
+            android:process=":web_profile_01"
+            android:exported="false" />
+        <activity
+            android:name=".ProfileBrowserSlot02Activity"
+            android:process=":web_profile_02"
+            android:theme="@style/AppTheme.Internal.Light"
+            android:taskAffinity="${applicationId}.profile.slot02"
+            android:alwaysRetainTaskState="true"
+            android:configChanges="keyboard|keyboardHidden|orientation|screenSize|smallestScreenSize"
+            android:exported="false"
+            android:windowSoftInputMode="adjustResize" />
+        <service
+            android:name=".ProfileStorageSlot02Service"
+            android:process=":web_profile_02"
+            android:exported="false" />
+        <activity
+            android:name=".ProfileBrowserSlot03Activity"
+            android:process=":web_profile_03"
+            android:theme="@style/AppTheme.Internal.Light"
+            android:taskAffinity="${applicationId}.profile.slot03"
+            android:alwaysRetainTaskState="true"
+            android:configChanges="keyboard|keyboardHidden|orientation|screenSize|smallestScreenSize"
+            android:exported="false"
+            android:windowSoftInputMode="adjustResize" />
+        <service
+            android:name=".ProfileStorageSlot03Service"
+            android:process=":web_profile_03"
+            android:exported="false" />
+        <activity
+            android:name=".ProfileBrowserSlot04Activity"
+            android:process=":web_profile_04"
+            android:theme="@style/AppTheme.Internal.Light"
+            android:taskAffinity="${applicationId}.profile.slot04"
+            android:alwaysRetainTaskState="true"
+            android:configChanges="keyboard|keyboardHidden|orientation|screenSize|smallestScreenSize"
+            android:exported="false"
+            android:windowSoftInputMode="adjustResize" />
+        <service
+            android:name=".ProfileStorageSlot04Service"
+            android:process=":web_profile_04"
+            android:exported="false" />
+        <activity
+            android:name=".ProfileBrowserSlot05Activity"
+            android:process=":web_profile_05"
+            android:theme="@style/AppTheme.Internal.Light"
+            android:taskAffinity="${applicationId}.profile.slot05"
+            android:alwaysRetainTaskState="true"
+            android:configChanges="keyboard|keyboardHidden|orientation|screenSize|smallestScreenSize"
+            android:exported="false"
+            android:windowSoftInputMode="adjustResize" />
+        <service
+            android:name=".ProfileStorageSlot05Service"
+            android:process=":web_profile_05"
+            android:exported="false" />
+        <activity
+            android:name=".ProfileBrowserSlot06Activity"
+            android:process=":web_profile_06"
+            android:theme="@style/AppTheme.Internal.Light"
+            android:taskAffinity="${applicationId}.profile.slot06"
+            android:alwaysRetainTaskState="true"
+            android:configChanges="keyboard|keyboardHidden|orientation|screenSize|smallestScreenSize"
+            android:exported="false"
+            android:windowSoftInputMode="adjustResize" />
+        <service
+            android:name=".ProfileStorageSlot06Service"
+            android:process=":web_profile_06"
+            android:exported="false" />
+        <activity
+            android:name=".ProfileBrowserSlot07Activity"
+            android:process=":web_profile_07"
+            android:theme="@style/AppTheme.Internal.Light"
+            android:taskAffinity="${applicationId}.profile.slot07"
+            android:alwaysRetainTaskState="true"
+            android:configChanges="keyboard|keyboardHidden|orientation|screenSize|smallestScreenSize"
+            android:exported="false"
+            android:windowSoftInputMode="adjustResize" />
+        <service
+            android:name=".ProfileStorageSlot07Service"
+            android:process=":web_profile_07"
+            android:exported="false" />
+        <activity
+            android:name=".ProfileBrowserSlot08Activity"
+            android:process=":web_profile_08"
+            android:theme="@style/AppTheme.Internal.Light"
+            android:taskAffinity="${applicationId}.profile.slot08"
+            android:alwaysRetainTaskState="true"
+            android:configChanges="keyboard|keyboardHidden|orientation|screenSize|smallestScreenSize"
+            android:exported="false"
+            android:windowSoftInputMode="adjustResize" />
+        <service
+            android:name=".ProfileStorageSlot08Service"
+            android:process=":web_profile_08"
+            android:exported="false" />
+        <activity
+            android:name=".ProfileBrowserSlot09Activity"
+            android:process=":web_profile_09"
+            android:theme="@style/AppTheme.Internal.Light"
+            android:taskAffinity="${applicationId}.profile.slot09"
+            android:alwaysRetainTaskState="true"
+            android:configChanges="keyboard|keyboardHidden|orientation|screenSize|smallestScreenSize"
+            android:exported="false"
+            android:windowSoftInputMode="adjustResize" />
+        <service
+            android:name=".ProfileStorageSlot09Service"
+            android:process=":web_profile_09"
+            android:exported="false" />
+        <activity
+            android:name=".ProfileBrowserSlot10Activity"
+            android:process=":web_profile_10"
+            android:theme="@style/AppTheme.Internal.Light"
+            android:taskAffinity="${applicationId}.profile.slot10"
+            android:alwaysRetainTaskState="true"
+            android:configChanges="keyboard|keyboardHidden|orientation|screenSize|smallestScreenSize"
+            android:exported="false"
+            android:windowSoftInputMode="adjustResize" />
+        <service
+            android:name=".ProfileStorageSlot10Service"
+            android:process=":web_profile_10"
+            android:exported="false" />
+        <activity
+            android:name=".ProfileBrowserSlot11Activity"
+            android:process=":web_profile_11"
+            android:theme="@style/AppTheme.Internal.Light"
+            android:taskAffinity="${applicationId}.profile.slot11"
+            android:alwaysRetainTaskState="true"
+            android:configChanges="keyboard|keyboardHidden|orientation|screenSize|smallestScreenSize"
+            android:exported="false"
+            android:windowSoftInputMode="adjustResize" />
+        <service
+            android:name=".ProfileStorageSlot11Service"
+            android:process=":web_profile_11"
+            android:exported="false" />
+        <activity
+            android:name=".ProfileBrowserSlot12Activity"
+            android:process=":web_profile_12"
+            android:theme="@style/AppTheme.Internal.Light"
+            android:taskAffinity="${applicationId}.profile.slot12"
+            android:alwaysRetainTaskState="true"
+            android:configChanges="keyboard|keyboardHidden|orientation|screenSize|smallestScreenSize"
+            android:exported="false"
+            android:windowSoftInputMode="adjustResize" />
+        <service
+            android:name=".ProfileStorageSlot12Service"
+            android:process=":web_profile_12"
+            android:exported="false" />
+        <activity
+            android:name=".ProfileBrowserSlot13Activity"
+            android:process=":web_profile_13"
+            android:theme="@style/AppTheme.Internal.Light"
+            android:taskAffinity="${applicationId}.profile.slot13"
+            android:alwaysRetainTaskState="true"
+            android:configChanges="keyboard|keyboardHidden|orientation|screenSize|smallestScreenSize"
+            android:exported="false"
+            android:windowSoftInputMode="adjustResize" />
+        <service
+            android:name=".ProfileStorageSlot13Service"
+            android:process=":web_profile_13"
+            android:exported="false" />
+        <activity
+            android:name=".ProfileBrowserSlot14Activity"
+            android:process=":web_profile_14"
+            android:theme="@style/AppTheme.Internal.Light"
+            android:taskAffinity="${applicationId}.profile.slot14"
+            android:alwaysRetainTaskState="true"
+            android:configChanges="keyboard|keyboardHidden|orientation|screenSize|smallestScreenSize"
+            android:exported="false"
+            android:windowSoftInputMode="adjustResize" />
+        <service
+            android:name=".ProfileStorageSlot14Service"
+            android:process=":web_profile_14"
+            android:exported="false" />
+        <activity
+            android:name=".ProfileBrowserSlot15Activity"
+            android:process=":web_profile_15"
+            android:theme="@style/AppTheme.Internal.Light"
+            android:taskAffinity="${applicationId}.profile.slot15"
+            android:alwaysRetainTaskState="true"
+            android:configChanges="keyboard|keyboardHidden|orientation|screenSize|smallestScreenSize"
+            android:exported="false"
+            android:windowSoftInputMode="adjustResize" />
+        <service
+            android:name=".ProfileStorageSlot15Service"
+            android:process=":web_profile_15"
+            android:exported="false" />
+        <activity
+            android:name=".ProfileBrowserSlot16Activity"
+            android:process=":web_profile_16"
+            android:theme="@style/AppTheme.Internal.Light"
+            android:taskAffinity="${applicationId}.profile.slot16"
+            android:alwaysRetainTaskState="true"
+            android:configChanges="keyboard|keyboardHidden|orientation|screenSize|smallestScreenSize"
+            android:exported="false"
+            android:windowSoftInputMode="adjustResize" />
+        <service
+            android:name=".ProfileStorageSlot16Service"
+            android:process=":web_profile_16"
+            android:exported="false" />
+        <activity
+            android:name=".ProfileBrowserSlot17Activity"
+            android:process=":web_profile_17"
+            android:theme="@style/AppTheme.Internal.Light"
+            android:taskAffinity="${applicationId}.profile.slot17"
+            android:alwaysRetainTaskState="true"
+            android:configChanges="keyboard|keyboardHidden|orientation|screenSize|smallestScreenSize"
+            android:exported="false"
+            android:windowSoftInputMode="adjustResize" />
+        <service
+            android:name=".ProfileStorageSlot17Service"
+            android:process=":web_profile_17"
+            android:exported="false" />
+        <activity
+            android:name=".ProfileBrowserSlot18Activity"
+            android:process=":web_profile_18"
+            android:theme="@style/AppTheme.Internal.Light"
+            android:taskAffinity="${applicationId}.profile.slot18"
+            android:alwaysRetainTaskState="true"
+            android:configChanges="keyboard|keyboardHidden|orientation|screenSize|smallestScreenSize"
+            android:exported="false"
+            android:windowSoftInputMode="adjustResize" />
+        <service
+            android:name=".ProfileStorageSlot18Service"
+            android:process=":web_profile_18"
+            android:exported="false" />
+        <activity
+            android:name=".ProfileBrowserSlot19Activity"
+            android:process=":web_profile_19"
+            android:theme="@style/AppTheme.Internal.Light"
+            android:taskAffinity="${applicationId}.profile.slot19"
+            android:alwaysRetainTaskState="true"
+            android:configChanges="keyboard|keyboardHidden|orientation|screenSize|smallestScreenSize"
+            android:exported="false"
+            android:windowSoftInputMode="adjustResize" />
+        <service
+            android:name=".ProfileStorageSlot19Service"
+            android:process=":web_profile_19"
+            android:exported="false" />
+        <activity
+            android:name=".MainActivity"
+            android:taskAffinity="${applicationId}.dashboard"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity>
+    </application>
+</manifest>
