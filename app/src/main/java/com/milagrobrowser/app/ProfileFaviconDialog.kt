@@ -78,6 +78,6 @@ object ProfileFaviconDialog {
             }
         }
         dialog.show()
-        UiKit.styleDialog(dialog, palette, activity, 440)
+        MilaSurfaceEngine.showDialog(dialog, palette, activity, 440)
     }
 }

@@ -328,6 +328,30 @@ fun main() {
         check(BrowserFontCatalog.label("serif") == "Serif")
     }
     run {
+        val narrow = MilaPopupGeometryPolicy.place(
+            frameLeft = 0, frameTop = 0, frameRight = 180, frameBottom = 220,
+            requestedWidth = 300, requestedHeight = 480,
+            anchorLeft = 150, anchorTop = 200, anchorWidth = 36, anchorHeight = 36,
+            margin = 12, spacing = 6
+        )
+        check(narrow.width == 156)
+        check(narrow.height == 196)
+        check(narrow.left >= 0 && narrow.left + narrow.width <= 180)
+        check(narrow.top >= 0 && narrow.top + narrow.height <= 220)
+        val tiny = MilaPopupGeometryPolicy.place(
+            frameLeft = 8, frameTop = 14, frameRight = 8, frameBottom = 14,
+            requestedWidth = 240, requestedHeight = 460,
+            anchorLeft = -200, anchorTop = -200, anchorWidth = 40, anchorHeight = 40,
+            margin = 12, spacing = 6
+        )
+        check(tiny.width == 1 && tiny.height == 1)
+        check(tiny.left == 8 && tiny.top == 14)
+        check(MilaPopupGeometryPolicy.availableWidth(120, 12, 280) == 96)
+        check(MilaPopupGeometryPolicy.availableHeight(90, 12, 400) == 66)
+        check(MilaPopupGeometryPolicy.availableWidth(0, 12, 280) == 1)
+        check(MilaPopupGeometryPolicy.availableHeight(-20, 10, 400) == 1)
+    }
+    run {
         val optimized = WebsiteOptimizationEngine.script(BrowserOptions(
             lightweightPages = true,
             reduceMotion = true,
@@ -342,5 +366,28 @@ fun main() {
         val standard = WebsiteOptimizationEngine.script(BrowserOptions())
         check("setSheets(false)" in standard)
     }
-    println("Browser core checks passed: address 19, suggestions 4, UI 7, navigation 22, recovery 7, renderer pool 5, popup 5, memory 6, search 6, profile route 17, tabs 9, adaptive 12, profile sort 13, slot-00 10, back engine 13, browser engine 13, profile resume 6, page optimization 5, font policy 6, history navigation 5, cache fallback 5")
+    run {
+        val enabled = setOf("back", "forward", "tabs", "home", "new_tab")
+        val top = BrowserToolbarEngine.resolve("top", enabled, "top", desktopInputMode = false)
+        check(top.mode == "top")
+        check(top.topButtons == listOf("back", "forward", "tabs", "home", "new_tab"))
+        check(top.bottomButtons.isEmpty() && !top.moreAtBottom)
+        val bottom = BrowserToolbarEngine.resolve("bottom", enabled, "bottom", desktopInputMode = false)
+        check(bottom.mode == "bottom" && bottom.topButtons.isEmpty())
+        check(bottom.bottomButtons == listOf("back", "forward", "tabs", "home", "new_tab"))
+        check(bottom.moreAtBottom)
+        val legacy = BrowserToolbarEngine.resolve("buttons", enabled, "top", desktopInputMode = false)
+        check(legacy.mode == "bottom" && legacy.bottomButtons == bottom.bottomButtons)
+        val split = BrowserToolbarEngine.resolve("split", enabled, "bottom", desktopInputMode = false)
+        check(split.topButtons == listOf("back", "tabs"))
+        check(split.bottomButtons == listOf("forward", "home", "new_tab"))
+        check(split.moreAtBottom)
+        val filtered = BrowserToolbarEngine.resolve("split", setOf("back", "tabs", "new_tab"), "top", false)
+        check(filtered.topButtons == listOf("back", "tabs"))
+        check(filtered.bottomButtons == listOf("new_tab"))
+        val desktop = BrowserToolbarEngine.resolve("bottom", enabled, "bottom", desktopInputMode = true)
+        check(desktop.mode == "desktop" && desktop.topButtons == enabled.toList().sortedBy { listOf("back", "forward", "tabs", "home", "new_tab").indexOf(it) })
+        check(desktop.bottomButtons.isEmpty())
+    }
+    println("Browser core checks passed: address 19, suggestions 4, UI 7, navigation 22, recovery 7, renderer pool 5, popup 5, memory 6, search 6, profile route 17, tabs 9, adaptive 12, profile sort 13, slot-00 10, back engine 13, browser engine 13, profile resume 6, page optimization 5, font policy 6, history navigation 5, cache fallback 5, popup geometry 10, toolbar engine 17")
 }

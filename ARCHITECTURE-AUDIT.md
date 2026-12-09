@@ -1,7 +1,7 @@
 # Mila Browse — Architecture Audit and Repair Plan
 
 **Baseline examined:** 0.20.52 source  
-**Status:** engineering repair in progress; not a release certification
+**Status:** source-level UI and toolbar repair now present in 0.20.62; physical-device behavior remains unverified
 
 ## Findings from the source
 
@@ -22,6 +22,16 @@
 - Extracted search-engine definitions and URL building into `SearchEngineCatalog`. Custom homepage and custom search-URL configuration are no longer presented or stored as active BrowserOptions; legacy preference keys are left harmlessly available for cleanup/migration.
 - Made `BrowserTabSession` generic over a small, Android-free tab identity interface, allowing the ordered-tab/session invariants to be tested without constructing WebViews.
 - Expanded standalone JVM checks to cover renderer budgeting, popup policy, memory trim policy, supported search engines, profile routing, and tab-session invariants.
+
+## Shared native surfaces and navigation toolbar — 0.20.62
+
+- Added `BrowserToolbarEngine` as the single layout resolver for Top, Bottom, Split and desktop toolbar modes. The address row no longer shares its width with every navigation button; an even-width dock is used for the action controls.
+- Browser Activity uses `SOFT_INPUT_ADJUST_NOTHING`, while ordinary form activities retain `ADJUST_RESIZE`. The shared inset installer no longer adds IME height a second time as bottom padding. This pins the browser dock to the window rather than resizing it with the on-screen keyboard.
+- Added `MilaSurfaceEngine` as the common entry point for dialogs, menus, selection surfaces, colour palettes and anchored panels. The settings/profile sort/style selectors and tab-group/bookmark selections use the same text-first selection surface.
+- Profile Apps mode now uses transparent icon-first tiles and independent sizing/column count; it is no longer the Grid card with a different label.
+- The tab switcher has a direct close action for each row, retains pin/group/clone/refresh actions, and avoids stretching low-resolution WebView favicons. High-resolution site touch icons are preferred and cached separately.
+- Replaced the previous teal swirl image with the December 8 gradient ribbon mark. The image is alpha-backed; the adaptive launcher uses the dark background colour, and the shared mark is used by header, profile mark and Recents task imagery.
+- Added an alphabetically ordered catalog of 97 Android vector resources from Google Material Icons, with Apache-2.0 licensing noted. Imported framework tint references use the Android framework attribute; compatibility aliases are limited to legacy drawable names.
 
 ## Verification performed
 

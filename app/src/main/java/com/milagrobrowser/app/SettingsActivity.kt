@@ -752,7 +752,7 @@ class SettingsActivity : MilaActivity() {
         maxHeightDp: Int = 540
     ): android.widget.PopupWindow {
         UiKit.quietTree(panel)
-        return UiKit.showAnchoredPanel(this, anchor, panel, widthDp, maxHeightDp)
+        return MilaSurfaceEngine.showPanel(this, anchor, panel, widthDp, maxHeightDp)
     }
 
     private fun selectionPanel(title: String, close: () -> Unit): LinearLayout = LinearLayout(this).apply {
@@ -773,7 +773,7 @@ class SettingsActivity : MilaActivity() {
     private fun chooseProfileColour(anchor: View) {
         val id = profileId ?: return
         val profile = Profiles.all(this).firstOrNull { it.id == id } ?: return
-        UiKit.showColorPalette(this, anchor, palette, profile.colorIndex) { index ->
+        MilaSurfaceEngine.showPalette(this, anchor, palette, profile.colorIndex) { index ->
             Profiles.setColor(this, id, index)
             palette = Palette.from(this, index)
             UiKit.applyAccentTheme(this, index)
@@ -995,9 +995,14 @@ class SettingsActivity : MilaActivity() {
     private fun wallpaperLabel(): String = AppPrefs.string(this, "home_wallpaper", "").let { id -> if (id.isBlank()) "Plain" else wallpaperName(id) }
 
     private fun chooseToolbarLayout() {
-        val labels = arrayOf("Top bar", "Button bar", "Split bar")
-        val values = arrayOf("top", "buttons", "split")
-        val current = AppPrefs.string(this, "toolbar_layout", "top")
+        val labels = arrayOf("Top bar", "Bottom bar", "Split bar")
+        val values = arrayOf("top", "bottom", "split")
+        val current = BrowserToolbarEngine.resolve(
+            AppPrefs.string(this, "toolbar_layout", "top"),
+            enabledButtons = emptySet(),
+            morePosition = AppPrefs.string(this, "more_position", "top"),
+            desktopInputMode = false
+        ).mode
         showChoices("Toolbar position", labels, values.indexOf(current).coerceAtLeast(0)) { index ->
             AppPrefs.putString(this, "toolbar_layout", values[index])
             buildScreen()
@@ -1017,7 +1022,7 @@ class SettingsActivity : MilaActivity() {
     private fun chooseAccent() {
         val selected = AppPrefs.int(this, "accent", 0).coerceIn(Palette.ACCENT_NAMES.indices)
         val anchor = selectionAnchor ?: root
-        UiKit.showColorPalette(this, anchor, palette, selected, title = "Accent colour") { index ->
+        MilaSurfaceEngine.showPalette(this, anchor, palette, selected, title = "Accent colour") { index ->
             AppPrefs.putInt(this, "accent", index)
             AppPrefs.putString(this, "accent_hex", "")
             AppPrefs.putBool(this, "dynamic_color", false)
@@ -1242,7 +1247,7 @@ class SettingsActivity : MilaActivity() {
         actions.addView(apply, LinearLayout.LayoutParams(0, -2, 1f))
         panel.addView(actions, LinearLayout.LayoutParams(-1, -2))
         val anchor = selectionAnchor?.takeIf { it.isAttachedToWindow } ?: root
-        popup = UiKit.showAnchoredPanel(this, anchor, panel, widthDp = 304, maxHeightDp = 540)
+        popup = MilaSurfaceEngine.showPanel(this, anchor, panel, widthDp = 304, maxHeightDp = 540)
     }
 
     private fun chooseMoreTrigger() {
@@ -1467,7 +1472,7 @@ class SettingsActivity : MilaActivity() {
                 section = title
             )
         }
-        UiKit.showFloatingMenu(this, anchor, palette, choices,
+        MilaSurfaceEngine.showMenu(this, anchor, palette, choices,
             widthDp = 270, maxHeightDp = 470, heading = title)
     }
 
@@ -1475,30 +1480,22 @@ class SettingsActivity : MilaActivity() {
         IconCatalog.forChoice(title, index, label)
 
     private fun showChoices(title: String, labels: Array<String>, selected: Int, onSelect: (Int) -> Unit) {
-        if (labels.isEmpty()) return
         val anchor = selectionAnchor ?: root
-        val items = labels.mapIndexed { index, label ->
-            UiKit.FloatingMenuItem(
-                title = label,
-                icon = selectionIconFor(title, index, label),
-                action = { onSelect(index) },
-                checked = index == selected
-            )
-        }
-        UiKit.showFloatingMenu(
-            this,
-            anchor,
-            palette,
-            items,
-            widthDp = 258,
-            maxHeightDp = 460,
-            heading = title
+        MilaSurfaceEngine.showSelection(
+            context = this,
+            anchor = anchor,
+            palette = palette,
+            title = title,
+            labels = labels.toList(),
+            selectedIndex = selected,
+            onSelect = onSelect,
+            maxHeightDp = 460
         )
     }
 
     private fun show(dialog: AlertDialog) {
         if (!dialog.isShowing) dialog.show()
-        UiKit.styleDialog(dialog, palette, this, 460)
+        MilaSurfaceEngine.showDialog(dialog, palette, this, 460)
     }
 
     private fun styleInput(input: EditText) {
@@ -1621,7 +1618,7 @@ class SettingsActivity : MilaActivity() {
 
     private fun searchLabel(value: String) = SearchEngineCatalog.label(value)
     private fun shortUrl(value: String): String = value.removePrefix("https://").removePrefix("http://").let { if (it.length > 28) it.take(25) + "…" else it }
-    private fun toolbarLayoutLabel() = when (AppPrefs.string(this, "toolbar_layout", "top")) { "buttons" -> "Button bar"; "split" -> "Split bar"; else -> "Top bar" }
+    private fun toolbarLayoutLabel() = when (AppPrefs.string(this, "toolbar_layout", "top")) { "buttons", "bottom", "bottom_bar" -> "Bottom bar"; "split", "split_bar" -> "Split bar"; else -> "Top bar" }
     private fun themeLabel() = when (AppPrefs.string(this, "theme", "system")) { "light" -> "Light"; "dark" -> "Dark"; "amoled" -> "AMOLED"; else -> "System" }
     private fun accentLabel() =
         Palette.ACCENT_NAMES[AppPrefs.int(this, "accent", 0).coerceIn(Palette.ACCENT_NAMES.indices)]

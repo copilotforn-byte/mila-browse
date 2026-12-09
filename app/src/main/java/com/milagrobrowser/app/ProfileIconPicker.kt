@@ -132,7 +132,7 @@ object ProfileIconPicker {
             override fun afterTextChanged(s: android.text.Editable?) = Unit
         })
         dialog.show()
-        UiKit.styleDialog(dialog, palette, activity, 440)
+        MilaSurfaceEngine.showDialog(dialog, palette, activity, 440)
         dialog.window?.setLayout(
             (activity.resources.displayMetrics.widthPixels - UiKit.dp(activity, 30)).coerceAtMost(UiKit.dp(activity, 440)),
             UiKit.dp(activity, 500).coerceAtMost(activity.resources.displayMetrics.heightPixels - UiKit.dp(activity, 100))

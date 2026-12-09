@@ -1,1 +1,1 @@
-<resources xmlns:tools="http://schemas.android.com/tools" tools:keep="@drawable/ic_*,@drawable/mila_app_mark,@drawable/mila_app_mark_mono,@mipmap/mila_launcher" />
+<resources xmlns:tools="http://schemas.android.com/tools" tools:keep="@drawable/ic_*,@drawable/mila_browse_logo,@mipmap/mila_launcher" />

@@ -227,7 +227,7 @@ open class SiteDataActivity : MilaActivity() {
             }
         }
         dialog.show()
-        UiKit.styleDialog(dialog, palette, this, 440)
+        MilaSurfaceEngine.showDialog(dialog, palette, this, 440)
     }
 
     private fun confirmDeleteSite(entry: OriginEntry) {
@@ -239,7 +239,7 @@ open class SiteDataActivity : MilaActivity() {
             .setPositiveButton("Delete") { _, _ -> deleteSite(entry.origin) }
             .create()
         dialog.show()
-        UiKit.styleDialog(dialog, palette, this, 460)
+        MilaSurfaceEngine.showDialog(dialog, palette, this, 460)
     }
 
     private fun deleteSite(origin: String) {

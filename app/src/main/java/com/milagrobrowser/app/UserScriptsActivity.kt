@@ -229,11 +229,11 @@ class UserScriptsActivity : MilaActivity() {
             }
         }
         dialog.show()
-        UiKit.styleDialog(dialog, palette, this, 460)
+        MilaSurfaceEngine.showDialog(dialog, palette, this, 460)
     }
 
     private fun styleDialogWindow(dialog: AlertDialog) {
-        UiKit.styleDialog(dialog, palette, this, 460)
+        MilaSurfaceEngine.showDialog(dialog, palette, this, 460)
         dialog.window?.setLayout((resources.displayMetrics.widthPixels - dp(28)).coerceAtMost(dp(460)), -2)
     }
 

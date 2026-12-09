@@ -1,0 +1,692 @@
+{
+  "source": "https://github.com/google/material-design-icons",
+  "style": "Material Icons baseline Android VectorDrawable (black, 24dp), tinted by Mila UI",
+  "license": "Apache-2.0",
+  "downloaded": {
+    "account_circle": "action",
+    "add": "content",
+    "add_box": "content",
+    "apps": "navigation",
+    "arrow_back": "navigation",
+    "arrow_forward": "navigation",
+    "arrow_upward": "navigation",
+    "article": "action",
+    "autorenew": "action",
+    "block": "content/block",
+    "bookmark": "action",
+    "bookmarks": "action",
+    "brightness_4": "image",
+    "brightness_7": "image",
+    "brightness_auto": "device",
+    "cached": "action",
+    "check": "navigation",
+    "check_circle": "action",
+    "chevron_right": "navigation",
+    "close": "navigation",
+    "cloud_download": "file",
+    "code": "action",
+    "content_copy": "content",
+    "contrast": "image",
+    "dashboard": "action/dashboard",
+    "delete": "action",
+    "delete_sweep": "content",
+    "desktop_windows": "hardware",
+    "devices": "device",
+    "drag_handle": "editor",
+    "edit": "image",
+    "email": "communication",
+    "error": "alert",
+    "event": "action",
+    "expand_more": "navigation",
+    "extension": "action",
+    "file_download": "file",
+    "find_in_page": "action",
+    "fit_screen": "action",
+    "folder": "file",
+    "folder_open": "file",
+    "format_size": "editor",
+    "grid_view": "file",
+    "history": "action",
+    "hold": "action/pan_tool",
+    "home": "action",
+    "image": "image",
+    "landscape": "image",
+    "language": "action",
+    "link": "content",
+    "list": "action",
+    "lock": "action",
+    "lock_open": "action",
+    "menu": "navigation",
+    "more_vert": "navigation",
+    "open_in_browser": "action",
+    "open_in_new": "action",
+    "pageview": "action",
+    "palette": "image",
+    "person": "social",
+    "print": "action",
+    "public": "social",
+    "radio_button_unchecked": "toggle/radio_button_unchecked",
+    "refresh": "navigation",
+    "remove": "content",
+    "save": "content",
+    "screen_lock_portrait": "device",
+    "search": "action",
+    "security": "hardware",
+    "send": "content",
+    "settings": "action",
+    "settings_applications": "action/settings_applications",
+    "share": "social",
+    "shield": "content",
+    "smartphone": "hardware",
+    "sort": "content",
+    "star": "toggle",
+    "stop": "av/stop",
+    "tab": "action",
+    "tab_unselected": "action/tab_unselected",
+    "touch": "action/touch_app",
+    "translate": "action",
+    "tune": "image",
+    "verified_user": "action",
+    "view_agenda": "action",
+    "view_list": "action",
+    "wallpaper": "device",
+    "water": "device",
+    "web": "av",
+    "work": "action"
+  },
+  "custom_retained": [
+    "bolt",
+    "flower",
+    "incognito",
+    "multi_touch",
+    "splash_empty",
+    "tab_counter",
+    "tabs"
+  ],
+  "ordering": "Alphabetical by Android drawable resource name",
+  "vector_resources": [
+    {
+      "resource": "@drawable/ic_account_circle",
+      "file": "ic_account_circle.xml",
+      "category": "action",
+      "source": "Google Material Icons"
+    },
+    {
+      "resource": "@drawable/ic_add",
+      "file": "ic_add.xml",
+      "category": "content",
+      "source": "Google Material Icons"
+    },
+    {
+      "resource": "@drawable/ic_add_box",
+      "file": "ic_add_box.xml",
+      "category": "content",
+      "source": "Google Material Icons"
+    },
+    {
+      "resource": "@drawable/ic_apps",
+      "file": "ic_apps.xml",
+      "category": "navigation",
+      "source": "Google Material Icons"
+    },
+    {
+      "resource": "@drawable/ic_arrow_back",
+      "file": "ic_arrow_back.xml",
+      "category": "navigation",
+      "source": "Google Material Icons"
+    },
+    {
+      "resource": "@drawable/ic_arrow_forward",
+      "file": "ic_arrow_forward.xml",
+      "category": "navigation",
+      "source": "Google Material Icons"
+    },
+    {
+      "resource": "@drawable/ic_arrow_upward",
+      "file": "ic_arrow_upward.xml",
+      "category": "navigation",
+      "source": "Google Material Icons"
+    },
+    {
+      "resource": "@drawable/ic_article",
+      "file": "ic_article.xml",
+      "category": "action",
+      "source": "Google Material Icons"
+    },
+    {
+      "resource": "@drawable/ic_autorenew",
+      "file": "ic_autorenew.xml",
+      "category": "action",
+      "source": "Google Material Icons"
+    },
+    {
+      "resource": "@drawable/ic_block",
+      "file": "ic_block.xml",
+      "category": "content/block",
+      "source": "Google Material Icons"
+    },
+    {
+      "resource": "@drawable/ic_bolt",
+      "file": "ic_bolt.xml",
+      "category": "custom",
+      "source": "Mila retained"
+    },
+    {
+      "resource": "@drawable/ic_bookmark",
+      "file": "ic_bookmark.xml",
+      "category": "action",
+      "source": "Google Material Icons"
+    },
+    {
+      "resource": "@drawable/ic_bookmarks",
+      "file": "ic_bookmarks.xml",
+      "category": "action",
+      "source": "Google Material Icons"
+    },
+    {
+      "resource": "@drawable/ic_brightness_4",
+      "file": "ic_brightness_4.xml",
+      "category": "image",
+      "source": "Google Material Icons"
+    },
+    {
+      "resource": "@drawable/ic_brightness_7",
+      "file": "ic_brightness_7.xml",
+      "category": "image",
+      "source": "Google Material Icons"
+    },
+    {
+      "resource": "@drawable/ic_brightness_auto",
+      "file": "ic_brightness_auto.xml",
+      "category": "device",
+      "source": "Google Material Icons"
+    },
+    {
+      "resource": "@drawable/ic_cached",
+      "file": "ic_cached.xml",
+      "category": "action",
+      "source": "Google Material Icons"
+    },
+    {
+      "resource": "@drawable/ic_check",
+      "file": "ic_check.xml",
+      "category": "navigation",
+      "source": "Google Material Icons"
+    },
+    {
+      "resource": "@drawable/ic_check_circle",
+      "file": "ic_check_circle.xml",
+      "category": "action",
+      "source": "Google Material Icons"
+    },
+    {
+      "resource": "@drawable/ic_chevron_right",
+      "file": "ic_chevron_right.xml",
+      "category": "navigation",
+      "source": "Google Material Icons"
+    },
+    {
+      "resource": "@drawable/ic_close",
+      "file": "ic_close.xml",
+      "category": "navigation",
+      "source": "Google Material Icons"
+    },
+    {
+      "resource": "@drawable/ic_cloud_download",
+      "file": "ic_cloud_download.xml",
+      "category": "file",
+      "source": "Google Material Icons"
+    },
+    {
+      "resource": "@drawable/ic_code",
+      "file": "ic_code.xml",
+      "category": "action",
+      "source": "Google Material Icons"
+    },
+    {
+      "resource": "@drawable/ic_content_copy",
+      "file": "ic_content_copy.xml",
+      "category": "content",
+      "source": "Google Material Icons"
+    },
+    {
+      "resource": "@drawable/ic_contrast",
+      "file": "ic_contrast.xml",
+      "category": "image",
+      "source": "Google Material Icons"
+    },
+    {
+      "resource": "@drawable/ic_dashboard",
+      "file": "ic_dashboard.xml",
+      "category": "action/dashboard",
+      "source": "Google Material Icons"
+    },
+    {
+      "resource": "@drawable/ic_delete",
+      "file": "ic_delete.xml",
+      "category": "action",
+      "source": "Google Material Icons"
+    },
+    {
+      "resource": "@drawable/ic_delete_sweep",
+      "file": "ic_delete_sweep.xml",
+      "category": "content",
+      "source": "Google Material Icons"
+    },
+    {
+      "resource": "@drawable/ic_desktop_windows",
+      "file": "ic_desktop_windows.xml",
+      "category": "hardware",
+      "source": "Google Material Icons"
+    },
+    {
+      "resource": "@drawable/ic_devices",
+      "file": "ic_devices.xml",
+      "category": "device",
+      "source": "Google Material Icons"
+    },
+    {
+      "resource": "@drawable/ic_drag_handle",
+      "file": "ic_drag_handle.xml",
+      "category": "editor",
+      "source": "Google Material Icons"
+    },
+    {
+      "resource": "@drawable/ic_edit",
+      "file": "ic_edit.xml",
+      "category": "image",
+      "source": "Google Material Icons"
+    },
+    {
+      "resource": "@drawable/ic_email",
+      "file": "ic_email.xml",
+      "category": "communication",
+      "source": "Google Material Icons"
+    },
+    {
+      "resource": "@drawable/ic_error",
+      "file": "ic_error.xml",
+      "category": "alert",
+      "source": "Google Material Icons"
+    },
+    {
+      "resource": "@drawable/ic_event",
+      "file": "ic_event.xml",
+      "category": "action",
+      "source": "Google Material Icons"
+    },
+    {
+      "resource": "@drawable/ic_expand_more",
+      "file": "ic_expand_more.xml",
+      "category": "navigation",
+      "source": "Google Material Icons"
+    },
+    {
+      "resource": "@drawable/ic_extension",
+      "file": "ic_extension.xml",
+      "category": "action",
+      "source": "Google Material Icons"
+    },
+    {
+      "resource": "@drawable/ic_file_download",
+      "file": "ic_file_download.xml",
+      "category": "file",
+      "source": "Google Material Icons"
+    },
+    {
+      "resource": "@drawable/ic_find_in_page",
+      "file": "ic_find_in_page.xml",
+      "category": "action",
+      "source": "Google Material Icons"
+    },
+    {
+      "resource": "@drawable/ic_fit_screen",
+      "file": "ic_fit_screen.xml",
+      "category": "action",
+      "source": "Google Material Icons"
+    },
+    {
+      "resource": "@drawable/ic_flower",
+      "file": "ic_flower.xml",
+      "category": "custom",
+      "source": "Mila retained"
+    },
+    {
+      "resource": "@drawable/ic_folder",
+      "file": "ic_folder.xml",
+      "category": "file",
+      "source": "Google Material Icons"
+    },
+    {
+      "resource": "@drawable/ic_folder_open",
+      "file": "ic_folder_open.xml",
+      "category": "file",
+      "source": "Google Material Icons"
+    },
+    {
+      "resource": "@drawable/ic_format_size",
+      "file": "ic_format_size.xml",
+      "category": "editor",
+      "source": "Google Material Icons"
+    },
+    {
+      "resource": "@drawable/ic_grid_view",
+      "file": "ic_grid_view.xml",
+      "category": "file",
+      "source": "Google Material Icons"
+    },
+    {
+      "resource": "@drawable/ic_history",
+      "file": "ic_history.xml",
+      "category": "action",
+      "source": "Google Material Icons"
+    },
+    {
+      "resource": "@drawable/ic_hold",
+      "file": "ic_hold.xml",
+      "category": "action/pan_tool",
+      "source": "Google Material Icons"
+    },
+    {
+      "resource": "@drawable/ic_home",
+      "file": "ic_home.xml",
+      "category": "action",
+      "source": "Google Material Icons"
+    },
+    {
+      "resource": "@drawable/ic_image",
+      "file": "ic_image.xml",
+      "category": "image",
+      "source": "Google Material Icons"
+    },
+    {
+      "resource": "@drawable/ic_incognito",
+      "file": "ic_incognito.xml",
+      "category": "custom",
+      "source": "Mila retained"
+    },
+    {
+      "resource": "@drawable/ic_landscape",
+      "file": "ic_landscape.xml",
+      "category": "image",
+      "source": "Google Material Icons"
+    },
+    {
+      "resource": "@drawable/ic_language",
+      "file": "ic_language.xml",
+      "category": "action",
+      "source": "Google Material Icons"
+    },
+    {
+      "resource": "@drawable/ic_link",
+      "file": "ic_link.xml",
+      "category": "content",
+      "source": "Google Material Icons"
+    },
+    {
+      "resource": "@drawable/ic_list",
+      "file": "ic_list.xml",
+      "category": "action",
+      "source": "Google Material Icons"
+    },
+    {
+      "resource": "@drawable/ic_lock",
+      "file": "ic_lock.xml",
+      "category": "action",
+      "source": "Google Material Icons"
+    },
+    {
+      "resource": "@drawable/ic_lock_open",
+      "file": "ic_lock_open.xml",
+      "category": "action",
+      "source": "Google Material Icons"
+    },
+    {
+      "resource": "@drawable/ic_menu",
+      "file": "ic_menu.xml",
+      "category": "navigation",
+      "source": "Google Material Icons"
+    },
+    {
+      "resource": "@drawable/ic_more_vert",
+      "file": "ic_more_vert.xml",
+      "category": "navigation",
+      "source": "Google Material Icons"
+    },
+    {
+      "resource": "@drawable/ic_multi_touch",
+      "file": "ic_multi_touch.xml",
+      "category": "custom",
+      "source": "Mila retained"
+    },
+    {
+      "resource": "@drawable/ic_open_in_browser",
+      "file": "ic_open_in_browser.xml",
+      "category": "action",
+      "source": "Google Material Icons"
+    },
+    {
+      "resource": "@drawable/ic_open_in_new",
+      "file": "ic_open_in_new.xml",
+      "category": "action",
+      "source": "Google Material Icons"
+    },
+    {
+      "resource": "@drawable/ic_pageview",
+      "file": "ic_pageview.xml",
+      "category": "action",
+      "source": "Google Material Icons"
+    },
+    {
+      "resource": "@drawable/ic_palette",
+      "file": "ic_palette.xml",
+      "category": "image",
+      "source": "Google Material Icons"
+    },
+    {
+      "resource": "@drawable/ic_person",
+      "file": "ic_person.xml",
+      "category": "social",
+      "source": "Google Material Icons"
+    },
+    {
+      "resource": "@drawable/ic_print",
+      "file": "ic_print.xml",
+      "category": "action",
+      "source": "Google Material Icons"
+    },
+    {
+      "resource": "@drawable/ic_public",
+      "file": "ic_public.xml",
+      "category": "social",
+      "source": "Google Material Icons"
+    },
+    {
+      "resource": "@drawable/ic_radio_button_unchecked",
+      "file": "ic_radio_button_unchecked.xml",
+      "category": "toggle/radio_button_unchecked",
+      "source": "Google Material Icons"
+    },
+    {
+      "resource": "@drawable/ic_refresh",
+      "file": "ic_refresh.xml",
+      "category": "navigation",
+      "source": "Google Material Icons"
+    },
+    {
+      "resource": "@drawable/ic_remove",
+      "file": "ic_remove.xml",
+      "category": "content",
+      "source": "Google Material Icons"
+    },
+    {
+      "resource": "@drawable/ic_save",
+      "file": "ic_save.xml",
+      "category": "content",
+      "source": "Google Material Icons"
+    },
+    {
+      "resource": "@drawable/ic_screen_lock_portrait",
+      "file": "ic_screen_lock_portrait.xml",
+      "category": "device",
+      "source": "Google Material Icons"
+    },
+    {
+      "resource": "@drawable/ic_search",
+      "file": "ic_search.xml",
+      "category": "action",
+      "source": "Google Material Icons"
+    },
+    {
+      "resource": "@drawable/ic_security",
+      "file": "ic_security.xml",
+      "category": "hardware",
+      "source": "Google Material Icons"
+    },
+    {
+      "resource": "@drawable/ic_send",
+      "file": "ic_send.xml",
+      "category": "content",
+      "source": "Google Material Icons"
+    },
+    {
+      "resource": "@drawable/ic_settings",
+      "file": "ic_settings.xml",
+      "category": "action",
+      "source": "Google Material Icons"
+    },
+    {
+      "resource": "@drawable/ic_settings_applications",
+      "file": "ic_settings_applications.xml",
+      "category": "action/settings_applications",
+      "source": "Google Material Icons"
+    },
+    {
+      "resource": "@drawable/ic_share",
+      "file": "ic_share.xml",
+      "category": "social",
+      "source": "Google Material Icons"
+    },
+    {
+      "resource": "@drawable/ic_shield",
+      "file": "ic_shield.xml",
+      "category": "content",
+      "source": "Google Material Icons"
+    },
+    {
+      "resource": "@drawable/ic_smartphone",
+      "file": "ic_smartphone.xml",
+      "category": "hardware",
+      "source": "Google Material Icons"
+    },
+    {
+      "resource": "@drawable/ic_sort",
+      "file": "ic_sort.xml",
+      "category": "content",
+      "source": "Google Material Icons"
+    },
+    {
+      "resource": "@drawable/ic_splash_empty",
+      "file": "ic_splash_empty.xml",
+      "category": "custom",
+      "source": "Mila retained"
+    },
+    {
+      "resource": "@drawable/ic_star",
+      "file": "ic_star.xml",
+      "category": "toggle",
+      "source": "Google Material Icons"
+    },
+    {
+      "resource": "@drawable/ic_stop",
+      "file": "ic_stop.xml",
+      "category": "av/stop",
+      "source": "Google Material Icons"
+    },
+    {
+      "resource": "@drawable/ic_tab",
+      "file": "ic_tab.xml",
+      "category": "action",
+      "source": "Google Material Icons"
+    },
+    {
+      "resource": "@drawable/ic_tab_counter",
+      "file": "ic_tab_counter.xml",
+      "category": "custom",
+      "source": "Mila retained"
+    },
+    {
+      "resource": "@drawable/ic_tab_unselected",
+      "file": "ic_tab_unselected.xml",
+      "category": "action/tab_unselected",
+      "source": "Google Material Icons"
+    },
+    {
+      "resource": "@drawable/ic_tabs",
+      "file": "ic_tabs.xml",
+      "category": "custom",
+      "source": "Mila retained"
+    },
+    {
+      "resource": "@drawable/ic_touch",
+      "file": "ic_touch.xml",
+      "category": "action/touch_app",
+      "source": "Google Material Icons"
+    },
+    {
+      "resource": "@drawable/ic_translate",
+      "file": "ic_translate.xml",
+      "category": "action",
+      "source": "Google Material Icons"
+    },
+    {
+      "resource": "@drawable/ic_tune",
+      "file": "ic_tune.xml",
+      "category": "image",
+      "source": "Google Material Icons"
+    },
+    {
+      "resource": "@drawable/ic_verified_user",
+      "file": "ic_verified_user.xml",
+      "category": "action",
+      "source": "Google Material Icons"
+    },
+    {
+      "resource": "@drawable/ic_view_agenda",
+      "file": "ic_view_agenda.xml",
+      "category": "action",
+      "source": "Google Material Icons"
+    },
+    {
+      "resource": "@drawable/ic_view_list",
+      "file": "ic_view_list.xml",
+      "category": "action",
+      "source": "Google Material Icons"
+    },
+    {
+      "resource": "@drawable/ic_wallpaper",
+      "file": "ic_wallpaper.xml",
+      "category": "device",
+      "source": "Google Material Icons"
+    },
+    {
+      "resource": "@drawable/ic_water",
+      "file": "ic_water.xml",
+      "category": "device",
+      "source": "Google Material Icons"
+    },
+    {
+      "resource": "@drawable/ic_web",
+      "file": "ic_web.xml",
+      "category": "av",
+      "source": "Google Material Icons"
+    },
+    {
+      "resource": "@drawable/ic_work",
+      "file": "ic_work.xml",
+      "category": "action",
+      "source": "Google Material Icons"
+    }
+  ],
+  "resource_count": 97
+}

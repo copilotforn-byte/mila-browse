@@ -134,6 +134,6 @@ class SitePermissionsActivity : MilaActivity() {
             }
             .create()
         dialog.show()
-        UiKit.styleDialog(dialog, palette, this, 440)
+        MilaSurfaceEngine.showDialog(dialog, palette, this, 440)
     }
 }

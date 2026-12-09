@@ -103,6 +103,9 @@ internal object MilaComponents {
             LinearLayout.LayoutParams(backSize, backSize).apply {
                 rightMargin = UiKit.dp(context, 8)
             })
+        addView(UiKit.brandLogo(context, 30), LinearLayout.LayoutParams(
+            UiKit.dp(context, 30), UiKit.dp(context, 30)
+        ).apply { rightMargin = UiKit.dp(context, 9) })
         val heading = LinearLayout(context).apply {
             orientation = LinearLayout.VERTICAL
             gravity = Gravity.CENTER_VERTICAL

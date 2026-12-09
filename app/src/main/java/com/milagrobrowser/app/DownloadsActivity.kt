@@ -344,7 +344,7 @@ class DownloadsActivity : MilaActivity() {
         if (!active || failed || item.status == DownloadManager.STATUS_PAUSED) actions += UiKit.FloatingMenuItem("Remove from downloads", R.drawable.ic_delete,
             action = { confirmRemove(item, "Remove download?") },
             destructive = true, section = "Manage")
-        UiKit.showFloatingMenu(this, anchor, palette, actions, widthDp = 246, maxHeightDp = 360, heading = "Download options")
+        MilaSurfaceEngine.showMenu(this, anchor, palette, actions, widthDp = 246, maxHeightDp = 360, heading = "Download options")
     }
 
     private fun action(row: LinearLayout, label: String, iconRes: Int, color: Int, onClick: () -> Unit) {
@@ -468,7 +468,7 @@ class DownloadsActivity : MilaActivity() {
 
     private fun showStyledDialog(dialog: AlertDialog, widthDp: Int = 460) {
         dialog.show()
-        UiKit.styleDialog(dialog, palette, this, widthDp)
+        MilaSurfaceEngine.showDialog(dialog, palette, this, widthDp)
     }
 
     private fun confirmRemove(item: MilaDownload, title: String) {
@@ -508,7 +508,7 @@ class DownloadsActivity : MilaActivity() {
                     }
                 }, destructive = true, section = "Manage")
         )
-        UiKit.showFloatingMenu(this, moreActionsAnchor ?: window.decorView, palette, actions,
+        MilaSurfaceEngine.showMenu(this, moreActionsAnchor ?: window.decorView, palette, actions,
             widthDp = 254, maxHeightDp = 250, heading = "Downloads")
     }
 

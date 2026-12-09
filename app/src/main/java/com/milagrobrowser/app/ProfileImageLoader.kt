@@ -22,7 +22,7 @@ import java.util.concurrent.Executors
 
 /** Original-resolution PNG/WebP icon loader with request coalescing and a versioned disk cache. */
 object ProfileImageLoader {
-    private const val CACHE_DIR = "profile-favicons-original-v7"
+    private const val CACHE_DIR = "profile-favicons-hires-v8"
     private const val MAX_IMAGE_BYTES = 2 * 1024 * 1024
     private const val MAX_HTML_BYTES = 256 * 1024
     private const val CONNECT_TIMEOUT_MS = 2_200
@@ -174,44 +174,81 @@ object ProfileImageLoader {
         }
 
         val candidates = linkedSetOf<String>()
-        // Preserve an explicit URL first (custom artwork or the already-sized Google
-        // favicon response). The previous implementation stripped its path and fetched
-        // the site's generic favicon instead, so chosen images often never appeared.
-        candidates += primaryUrl
+        // A user-selected artwork URL is authoritative, but the origin's larger
+        // touch icons are also evaluated before accepting a tiny favicon proxy result.
+        if (hasExplicitImagePath) candidates += primaryUrl
         if (!host.isNullOrBlank()) {
-            val proxy = ProfileIconCatalog.faviconUrlForHost(host)
-            candidates += proxy
             candidates += "https://$host/apple-touch-icon.png"
+            candidates += "https://$host/apple-touch-icon-precomposed.png"
             candidates += "https://$host/android-chrome-512x512.png"
+            candidates += "https://$host/favicon-192x192.png"
+            candidates += "https://$host/favicon-128x128.png"
             candidates += "https://$host/favicon.png"
             candidates += "https://$host/favicon.webp"
-            candidates += "https://$host/favicon.ico"
         }
+        candidates += primaryUrl
+        if (!host.isNullOrBlank()) candidates += ProfileIconCatalog.faviconUrlForHost(host)
+        if (!host.isNullOrBlank()) candidates += "https://$host/favicon.ico"
 
-        // A valid favicon is better than a blank tile. In particular, the S2 endpoint
-        // returns real PNG artwork for sites whose own /favicon.ico is missing or blocks
-        // embedded requests. Accept 16px/32px favicons immediately instead of waiting
-        // behind several slow 404 requests; the requested endpoint is already size=256.
+        var bestBitmap: Bitmap? = null
+        var bestBytes: ByteArray? = null
+        var bestScore = Int.MIN_VALUE
         for (candidate in candidates) {
             val bytes = fetchBytes(candidate, "image/png,image/webp,image/*;q=0.8,*/*;q=0.2", MAX_IMAGE_BYTES)
                 ?: continue
             val bitmap = decodeOriginalImage(bytes) ?: continue
-            if (bitmap.width > 0 && bitmap.height > 0) {
-                runCatching { cacheFile.writeBytes(bytes) }
-                return bitmap
+            val shortSide = minOf(bitmap.width, bitmap.height)
+            val longSide = maxOf(bitmap.width, bitmap.height)
+            if (shortSide < 48 || longSide <= 0) {
+                bitmap.recycle()
+                continue
             }
+            val ratioPenalty = (kotlin.math.abs(bitmap.width - bitmap.height) * 2).coerceAtMost(2048)
+            val formatBonus = when (candidate.substringBefore('?').substringAfterLast('.', "").lowercase(Locale.ROOT)) {
+                "png" -> 5
+                "webp" -> 4
+                else -> 0
+            }
+            val score = shortSide * 100 - ratioPenalty + formatBonus
+            if (score > bestScore) {
+                bestBitmap?.takeUnless { it.isRecycled }?.recycle()
+                bestBitmap = bitmap
+                bestBytes = bytes
+                bestScore = score
+            } else bitmap.recycle()
+            // A square icon at 128px or above is already crisp at native app-icon sizes.
+            if (shortSide >= 128 && kotlin.math.abs(bitmap.width - bitmap.height) <= 12) break
         }
-        // Metadata-discovered icons are a last resort for sites with no conventional
-        // endpoint. Keep the count low so a missing favicon never blocks a screen.
+        if (bestBitmap != null && bestBytes != null) {
+            runCatching { cacheFile.writeBytes(bestBytes!!) }
+            return bestBitmap
+        }
+        // Inspect metadata only after common high-resolution endpoints fail. Return
+        // the highest-resolution valid candidate; never stretch a 16px micro-icon.
         if (!host.isNullOrBlank()) {
-            discoverPageIcons(pageUrl).take(2).forEach { candidate ->
+            var discoveredBitmap: Bitmap? = null
+            var discoveredBytes: ByteArray? = null
+            var discoveredScore = Int.MIN_VALUE
+            discoverPageIcons(pageUrl).take(4).forEach { candidate ->
                 val bytes = fetchBytes(candidate.url, "image/png,image/webp,image/*;q=0.8,*/*;q=0.2", MAX_IMAGE_BYTES)
                     ?: return@forEach
                 val bitmap = decodeOriginalImage(bytes) ?: return@forEach
-                if (bitmap.width > 0 && bitmap.height > 0) {
-                    runCatching { cacheFile.writeBytes(bytes) }
-                    return bitmap
+                val shortSide = minOf(bitmap.width, bitmap.height)
+                if (shortSide < 48) {
+                    bitmap.recycle()
+                    return@forEach
                 }
+                val score = shortSide * 100 - kotlin.math.abs(bitmap.width - bitmap.height) * 2 + candidate.score / 100
+                if (score > discoveredScore) {
+                    discoveredBitmap?.takeUnless { it.isRecycled }?.recycle()
+                    discoveredBitmap = bitmap
+                    discoveredBytes = bytes
+                    discoveredScore = score
+                } else bitmap.recycle()
+            }
+            if (discoveredBitmap != null && discoveredBytes != null) {
+                runCatching { cacheFile.writeBytes(discoveredBytes!!) }
+                return discoveredBitmap
             }
         }
         return null

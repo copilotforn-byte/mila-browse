@@ -313,12 +313,13 @@ object UiKit {
     @Suppress("UNUSED_PARAMETER")
     fun brandLogo(context: Context, sizeDp: Int, radiusDp: Float = 12f): ImageView =
         ImageView(context).apply {
-            setImageResource(R.drawable.mila_app_mark)
+            setImageResource(R.drawable.mila_browse_logo)
             imageTintList = null
             scaleType = ImageView.ScaleType.FIT_CENTER
-            background = Color.TRANSPARENT.toDrawable()
-            setPadding(0, 0, 0, 0)
-            clipToOutline = false
+            background = shape(Color.WHITE, radiusDp, null, context = context)
+            setPadding(dp(context, 4), dp(context, 4), dp(context, 4), dp(context, 4))
+            outlineProvider = android.view.ViewOutlineProvider.BACKGROUND
+            clipToOutline = true
             contentDescription = "Mila Browse"
             layoutParams = android.widget.LinearLayout.LayoutParams(dp(context, sizeDp), dp(context, sizeDp))
         }
@@ -364,11 +365,14 @@ object UiKit {
             addFlags(android.view.WindowManager.LayoutParams.FLAG_DIM_BEHIND)
             attributes = attributes.apply { dimAmount = 0.34f }
             setBackgroundDrawable(shape(palette.elevated, 23f, palette.outline, context = context))
-            val available = (context.resources.displayMetrics.widthPixels - dp(context, 32)).coerceAtLeast(dp(context, 240))
+            val visibleFrame = android.graphics.Rect()
+            decorView.getWindowVisibleDisplayFrame(visibleFrame)
+            val frameWidth = visibleFrame.width().takeIf { it > 0 } ?: context.resources.displayMetrics.widthPixels
+            val available = MilaPopupGeometryPolicy.availableWidth(frameWidth, dp(context, 16), dp(context, maxWidthDp))
             // A few content-heavy dialogs intentionally set a bounded positive height.
             // Keep that height rather than silently forcing them back to wrap-content.
             val requestedHeight = attributes.height.takeIf { it != 0 } ?: -2
-            setLayout(available.coerceAtMost(dp(context, maxWidthDp)), requestedHeight)
+            setLayout(available, requestedHeight)
             setSoftInputMode(android.view.WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE)
         }
         dialog.findViewById<TextView>(android.R.id.title)?.apply {
@@ -447,7 +451,8 @@ object UiKit {
         val action: () -> Unit,
         val checked: Boolean = false,
         val destructive: Boolean = false,
-        val section: String? = null
+        val section: String? = null,
+        val showIcon: Boolean = true
     )
 
     /** Consistent anchored profile-colour palette, with selected colour and accessible names. */
@@ -465,13 +470,14 @@ object UiKit {
         if (visibleFrame.width() <= 0 || visibleFrame.height() <= 0) {
             visibleFrame.set(0, 0, context.resources.displayMetrics.widthPixels, context.resources.displayMetrics.heightPixels)
         }
-        val width = dp(context, 304).coerceAtMost((visibleFrame.width() - margin * 2).coerceAtLeast(dp(context, 200)))
+        val width = MilaPopupGeometryPolicy.availableWidth(visibleFrame.width(), margin, dp(context, 304))
         val columns = when {
             width >= dp(context, 286) -> 5
             width >= dp(context, 240) -> 4
-            else -> 3
+            width >= dp(context, 170) -> 3
+            else -> 2
         }
-        val cellWidth = ((width - dp(context, 24)) / columns).coerceAtLeast(dp(context, 42))
+        val cellWidth = ((width - dp(context, 20)) / columns).coerceAtLeast(dp(context, 30))
         val swatchSize = (cellWidth - dp(context, 18)).coerceIn(dp(context, 22), dp(context, 30))
         val rows = (Palette.ACCENT_NAMES.size + columns - 1) / columns
         val grid = GridLayout(context).apply {
@@ -531,6 +537,11 @@ object UiKit {
                 setMargins(dp(context, 1), dp(context, 1), dp(context, 1), dp(context, 1))
             })
         }
+        val scroll = ScrollView(context).apply {
+            isVerticalScrollBarEnabled = false
+            overScrollMode = View.OVER_SCROLL_NEVER
+            addView(grid, ViewGroup.LayoutParams(-1, -2))
+        }
         val panel = LinearLayout(context).apply {
             orientation = LinearLayout.VERTICAL
             setPadding(dp(context, 10), dp(context, 9), dp(context, 10), dp(context, 9))
@@ -538,36 +549,35 @@ object UiKit {
             clipToOutline = true
             addView(text(context, title, 13f, palette.text, true).apply {
                 setPadding(dp(context, 2), 0, dp(context, 2), dp(context, 6))
-            })
-            addView(grid, LinearLayout.LayoutParams(-1, -2))
+            }, LinearLayout.LayoutParams(-1, -2))
+            addView(scroll, LinearLayout.LayoutParams(-1, -2))
         }
+        val maximumPanelHeight = MilaPopupGeometryPolicy.availableHeight(
+            visibleFrame.height(), margin, dp(context, 430)
+        )
         panel.measure(
             View.MeasureSpec.makeMeasureSpec(width, View.MeasureSpec.EXACTLY),
-            View.MeasureSpec.makeMeasureSpec(0, View.MeasureSpec.UNSPECIFIED)
+            View.MeasureSpec.makeMeasureSpec(maximumPanelHeight, View.MeasureSpec.AT_MOST)
         )
-        popup = PopupWindow(panel, width, panel.measuredHeight, true).apply {
+        popup = PopupWindow(panel, width, panel.measuredHeight.coerceAtMost(maximumPanelHeight).coerceAtLeast(1), true).apply {
             setBackgroundDrawable(Color.TRANSPARENT.toDrawable())
             isOutsideTouchable = true
             isClippingEnabled = true
             elevation = dp(context, 14).toFloat()
+            inputMethodMode = PopupWindow.INPUT_METHOD_NOT_NEEDED
+            animationStyle = if (AppPrefs.bool(context, "app_animations_enabled", true)) R.style.MilaPopupAnimations else 0
         }
         val anchorLocation = IntArray(2)
         anchor.getLocationOnScreen(anchorLocation)
-        val left = (anchorLocation[0] + anchor.width - width)
-            .coerceIn(visibleFrame.left + margin, visibleFrame.right - width - margin)
-        val belowTop = anchorLocation[1] + anchor.height + dp(context, 6)
-        val aboveTop = anchorLocation[1] - panel.measuredHeight - dp(context, 6)
-        val belowSpace = visibleFrame.bottom - belowTop - margin
-        val aboveSpace = anchorLocation[1] - visibleFrame.top - margin
-        val top = if (panel.measuredHeight <= belowSpace || belowSpace >= aboveSpace) {
-            belowTop.coerceAtMost(visibleFrame.bottom - panel.measuredHeight - margin)
-        } else {
-            aboveTop.coerceAtLeast(visibleFrame.top + margin)
-        }
+        val bounds = MilaPopupGeometryPolicy.place(
+            visibleFrame.left, visibleFrame.top, visibleFrame.right, visibleFrame.bottom,
+            width, panel.measuredHeight, anchorLocation[0], anchorLocation[1], anchor.width,
+            anchor.height, margin, dp(context, 6)
+        )
         val rootPosition = IntArray(2)
         anchor.rootView.getLocationOnScreen(rootPosition)
         popup.showAtLocation(anchor.rootView, Gravity.TOP or Gravity.START,
-            left - rootPosition[0], top - rootPosition[1])
+            bounds.left - rootPosition[0], bounds.top - rootPosition[1])
         return popup
     }
 
@@ -586,10 +596,8 @@ object UiKit {
             visibleFrame.set(0, 0, context.resources.displayMetrics.widthPixels,
                 context.resources.displayMetrics.heightPixels)
         }
-        val availableWidth = (visibleFrame.width() - margin * 2).coerceAtLeast(dp(context, 220))
-        val width = dp(context, widthDp).coerceAtMost(availableWidth)
-        val availableHeight = (visibleFrame.height() - margin * 2).coerceAtLeast(dp(context, 160))
-        val maxHeight = dp(context, maxHeightDp).coerceAtMost(availableHeight)
+        val width = MilaPopupGeometryPolicy.availableWidth(visibleFrame.width(), margin, dp(context, widthDp))
+        val maxHeight = MilaPopupGeometryPolicy.availableHeight(visibleFrame.height(), margin, dp(context, maxHeightDp))
         panel.measure(
             View.MeasureSpec.makeMeasureSpec(width, View.MeasureSpec.EXACTLY),
             View.MeasureSpec.makeMeasureSpec(maxHeight, View.MeasureSpec.AT_MOST)
@@ -609,23 +617,14 @@ object UiKit {
         }
         val location = IntArray(2)
         anchor.getLocationOnScreen(location)
-        val below = location[1] + anchor.height + dp(context, 6)
-        val above = location[1] - height - dp(context, 6)
-        val belowSpace = (visibleFrame.bottom - below - margin).coerceAtLeast(0)
-        val aboveSpace = (location[1] - visibleFrame.top - margin).coerceAtLeast(0)
-        val top = when {
-            height <= belowSpace -> below
-            height <= aboveSpace -> above
-            belowSpace >= aboveSpace -> (visibleFrame.bottom - height - margin).coerceAtLeast(visibleFrame.top + margin)
-            else -> (visibleFrame.top + margin)
-        }
-        val minLeft = visibleFrame.left + margin
-        val maxLeft = (visibleFrame.right - width - margin).coerceAtLeast(minLeft)
-        val left = (location[0] + anchor.width - width).coerceIn(minLeft, maxLeft)
+        val bounds = MilaPopupGeometryPolicy.place(
+            visibleFrame.left, visibleFrame.top, visibleFrame.right, visibleFrame.bottom,
+            width, height, location[0], location[1], anchor.width, anchor.height, margin, dp(context, 6)
+        )
         val rootLocation = IntArray(2)
         anchor.rootView.getLocationOnScreen(rootLocation)
         popup.showAtLocation(anchor.rootView, Gravity.TOP or Gravity.START,
-            left - rootLocation[0], top - rootLocation[1])
+            bounds.left - rootLocation[0], bounds.top - rootLocation[1])
         return popup
     }
 
@@ -646,8 +645,9 @@ object UiKit {
         if (visibleFrame.width() <= 0 || visibleFrame.height() <= 0) {
             visibleFrame.set(0, 0, screenWidth, context.resources.displayMetrics.heightPixels)
         }
-        val availableWidth = (visibleFrame.width() - margin * 2).coerceAtLeast(dp(context, 180))
-        val widthPx = dp(context, widthDp.coerceIn(210, 320)).coerceAtMost(availableWidth)
+        val widthPx = MilaPopupGeometryPolicy.availableWidth(
+            visibleFrame.width(), margin, dp(context, widthDp.coerceIn(150, 320))
+        )
         val outer = LinearLayout(context).apply {
             orientation = LinearLayout.VERTICAL
             setPadding(dp(context, 7), dp(context, 6), dp(context, 7), dp(context, 7))
@@ -716,20 +716,22 @@ object UiKit {
                 isFocusable = true
                 contentDescription = item.title
             }
-            val iconTile = FrameLayout(context).apply {
-                background = shape(
-                    if (item.checked) palette.accentSoft else palette.field,
-                    10f, null, context = context
-                )
-                addView(ImageView(context).apply {
-                    setImageResource(item.icon)
-                    imageTintList = ColorStateList.valueOf(if (item.destructive) palette.danger else if (item.checked) palette.accent else palette.muted)
-                    scaleType = ImageView.ScaleType.FIT_CENTER
-                }, FrameLayout.LayoutParams(dp(context, 18), dp(context, 18), Gravity.CENTER))
+            if (item.showIcon) {
+                val iconTile = FrameLayout(context).apply {
+                    background = shape(
+                        if (item.checked) palette.accentSoft else palette.field,
+                        10f, null, context = context
+                    )
+                    addView(ImageView(context).apply {
+                        setImageResource(item.icon)
+                        imageTintList = ColorStateList.valueOf(if (item.destructive) palette.danger else if (item.checked) palette.accent else palette.muted)
+                        scaleType = ImageView.ScaleType.FIT_CENTER
+                    }, FrameLayout.LayoutParams(dp(context, 18), dp(context, 18), Gravity.CENTER))
+                }
+                row.addView(iconTile, LinearLayout.LayoutParams(dp(context, 32), dp(context, 32)).apply {
+                    rightMargin = dp(context, 10)
+                })
             }
-            row.addView(iconTile, LinearLayout.LayoutParams(dp(context, 32), dp(context, 32)).apply {
-                rightMargin = dp(context, 10)
-            })
             val label = TextView(context).apply {
                 text = item.title
                 textSize = 13.5f
@@ -765,16 +767,18 @@ object UiKit {
             View.MeasureSpec.makeMeasureSpec(0, View.MeasureSpec.UNSPECIFIED)
         )
         val fullHeight = list.measuredHeight + headingHeight + dp(context, 13)
-        val maxScreenHeight = (visibleFrame.height() - margin * 2).coerceAtLeast(dp(context, 180))
-        val maximumHeight = dp(context, maxHeightDp).coerceAtMost(maxScreenHeight)
+        val maxScreenHeight = MilaPopupGeometryPolicy.availableHeight(
+            visibleFrame.height(), margin, dp(context, maxHeightDp)
+        )
+        val maximumHeight = maxScreenHeight
         val desiredHeight = fullHeight.coerceAtMost(maximumHeight)
-        val scrollHeight = (desiredHeight - headingHeight - dp(context, 13)).coerceAtLeast(dp(context, 90))
+        val scrollHeight = (desiredHeight - headingHeight - dp(context, 13)).coerceAtLeast(1)
         outer.addView(scroll, LinearLayout.LayoutParams(-1, scrollHeight))
         outer.measure(
             View.MeasureSpec.makeMeasureSpec(widthPx, View.MeasureSpec.EXACTLY),
             View.MeasureSpec.makeMeasureSpec(desiredHeight, View.MeasureSpec.AT_MOST)
         )
-        val popupHeight = outer.measuredHeight.coerceAtMost(maxScreenHeight)
+        val popupHeight = outer.measuredHeight.coerceAtMost(maxScreenHeight).coerceAtLeast(1)
         val popup = PopupWindow(outer, widthPx, popupHeight, true).apply {
             setBackgroundDrawable(Color.TRANSPARENT.toDrawable())
             isOutsideTouchable = true
@@ -790,27 +794,15 @@ object UiKit {
         }
         val anchorLocation = IntArray(2)
         anchor.getLocationOnScreen(anchorLocation)
-        val belowTop = anchorLocation[1] + anchor.height + dp(context, 6)
-        val aboveTop = anchorLocation[1] - popupHeight - dp(context, 6)
-        val belowSpace = (visibleFrame.bottom - belowTop - margin).coerceAtLeast(0)
-        val aboveSpace = (anchorLocation[1] - visibleFrame.top - margin).coerceAtLeast(0)
-        val placeBelow = when {
-            popupHeight <= belowSpace -> true
-            popupHeight <= aboveSpace -> false
-            else -> belowSpace >= aboveSpace
-        }
-        val top = if (placeBelow) {
-            belowTop.coerceAtMost(visibleFrame.bottom - popupHeight - margin)
-        } else {
-            aboveTop.coerceAtLeast(visibleFrame.top + margin)
-        }
-        val minLeft = visibleFrame.left + margin
-        val maxLeft = (visibleFrame.right - widthPx - margin).coerceAtLeast(minLeft)
-        val left = (anchorLocation[0] + anchor.width - widthPx).coerceIn(minLeft, maxLeft)
+        val bounds = MilaPopupGeometryPolicy.place(
+            visibleFrame.left, visibleFrame.top, visibleFrame.right, visibleFrame.bottom,
+            widthPx, popupHeight, anchorLocation[0], anchorLocation[1], anchor.width, anchor.height,
+            margin, dp(context, 6)
+        )
         val rootPosition = IntArray(2)
         anchor.rootView.getLocationOnScreen(rootPosition)
         popup.showAtLocation(anchor.rootView, Gravity.TOP or Gravity.START,
-            left - rootPosition[0], top - rootPosition[1])
+            bounds.left - rootPosition[0], bounds.top - rootPosition[1])
         return popup
     }
 
@@ -842,7 +834,6 @@ object UiKit {
 
     fun applyWindow(window: Window, palette: Palette) {
         window.setWindowAnimations(if (AppPrefs.bool(window.context, "app_animations_enabled", true)) R.style.MilaWindowAnimations else 0)
-        window.setSoftInputMode(android.view.WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE)
         if (Build.VERSION.SDK_INT >= 30) window.setDecorFitsSystemWindows(false)
         window.statusBarColor = palette.background
         window.navigationBarColor = palette.background

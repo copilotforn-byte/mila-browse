@@ -68,6 +68,9 @@ private class MilaBrowserWebView(context: Context) : WebView(context) {
 }
 
 open class BrowserActivity : MilaActivity(), ProfileSessionOwner {
+    override fun softInputAdjustment(): Int =
+        android.view.WindowManager.LayoutParams.SOFT_INPUT_ADJUST_NOTHING
+
     companion object {
         const val EXTRA_PROFILE_ID = "profile_id"
         const val EXTRA_PROFILE_NAME = "profile_name"
@@ -311,11 +314,13 @@ open class BrowserActivity : MilaActivity(), ProfileSessionOwner {
         window.setBackgroundDrawable(Color.TRANSPARENT.toDrawable())
         val root = FrameLayout(this).apply { setBackgroundColor(Color.TRANSPARENT) }
         val mark = ImageView(this).apply {
-            setImageResource(R.drawable.mila_app_mark)
+            setImageResource(R.drawable.mila_browse_logo)
             imageTintList = null
-            background = Color.TRANSPARENT.toDrawable()
+            background = UiKit.roundedSquareShape(this@BrowserActivity, Color.WHITE, 14)
+            outlineProvider = android.view.ViewOutlineProvider.BACKGROUND
+            clipToOutline = true
             scaleType = ImageView.ScaleType.FIT_CENTER
-            setPadding(0, 0, 0, 0)
+            setPadding(dp(5), dp(5), dp(5), dp(5))
             contentDescription = ""
         }
         root.addView(mark, FrameLayout.LayoutParams(dp(78), dp(78), Gravity.CENTER))
@@ -328,11 +333,13 @@ open class BrowserActivity : MilaActivity(), ProfileSessionOwner {
         isClickable = true
         isFocusable = true
         addView(ImageView(this@BrowserActivity).apply {
-            setImageResource(R.drawable.mila_app_mark)
+            setImageResource(R.drawable.mila_browse_logo)
             imageTintList = null
-            background = Color.TRANSPARENT.toDrawable()
+            background = UiKit.roundedSquareShape(this@BrowserActivity, Color.WHITE, 14)
+            outlineProvider = android.view.ViewOutlineProvider.BACKGROUND
+            clipToOutline = true
             scaleType = ImageView.ScaleType.FIT_CENTER
-            setPadding(0, 0, 0, 0)
+            setPadding(dp(5), dp(5), dp(5), dp(5))
             contentDescription = ""
         }, FrameLayout.LayoutParams(dp(78), dp(78), Gravity.CENTER))
     }
@@ -392,9 +399,15 @@ open class BrowserActivity : MilaActivity(), ProfileSessionOwner {
             orientation = LinearLayout.VERTICAL
             setBackgroundColor(palette.background)
         }
-        val layoutMode = if (adaptiveLayoutSpec.desktopInputMode) "desktop"
-            else AppPrefs.string(this, "toolbar_layout", "top").ifBlank { "top" }
-        toolbarLayoutApplied = layoutMode
+        val enabledToolbarButtons = listOf("back", "forward", "tabs", "home", "new_tab")
+            .filter { AppPrefs.bool(this, "toolbar_button_$it", true) }.toSet()
+        val toolbarPlan = BrowserToolbarEngine.resolve(
+            requestedMode = AppPrefs.string(this, "toolbar_layout", "top"),
+            enabledButtons = enabledToolbarButtons,
+            morePosition = AppPrefs.string(this, "more_position", "top"),
+            desktopInputMode = adaptiveLayoutSpec.desktopInputMode
+        )
+        toolbarLayoutApplied = AppPrefs.string(this, "toolbar_layout", "top").ifBlank { "top" }
         morePositionApplied = AppPrefs.string(this, "more_position", "top")
         toolbarButtonsApplied = toolbarButtonsPreferenceSignature()
         accessibilityUiApplied = accessibilityUiSignature()
@@ -479,68 +492,61 @@ open class BrowserActivity : MilaActivity(), ProfileSessionOwner {
         moreButton.setOnLongClickListener {
             if (moreTrigger() == "long_press" || moreTrigger() == "both") { showBrowserMenu(moreButton); true } else false
         }
-        val toolbarButtonSize = UiKit.touchTargetDp(this, 36)
-        val moreAtBottom = !adaptiveLayoutSpec.desktopInputMode &&
-            AppPrefs.string(this, "more_position", "top") == "bottom"
+        val toolbarButtonSize = dp(40)
+        val moreAtBottom = toolbarPlan.moreAtBottom
 
         fun barButton(button: ImageView): View {
-            // The tab counter keeps its own Chrome outline; global button shape is
-            // only applied to ordinary toolbar actions and the More control.
             button.background = if (button === tabsButton) Color.TRANSPARENT.toDrawable()
-                else UiKit.roundedSquareShape(this, palette.surface, 38)
+                else UiKit.roundedSquareShape(this, palette.surface, 34)
+            button.scaleType = ImageView.ScaleType.FIT_CENTER
             return button
         }
-        val topRow = LinearLayout(this).apply {
-            orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL
-            setPadding(dp(8), dp(7), dp(8), dp(7))
-            addView(profileMark, LinearLayout.LayoutParams(toolbarButtonSize, toolbarButtonSize).apply { rightMargin = dp(5) })
-            if (layoutMode != "buttons" && (adaptiveLayoutSpec.desktopInputMode || AppPrefs.bool(this@BrowserActivity, "toolbar_button_back", true))) {
-                addView(barButton(backButton), LinearLayout.LayoutParams(toolbarButtonSize, toolbarButtonSize).apply { rightMargin = dp(3) })
-            }
-            if (adaptiveLayoutSpec.desktopInputMode) {
-                addView(barButton(forward), LinearLayout.LayoutParams(toolbarButtonSize, toolbarButtonSize).apply { rightMargin = dp(3) })
-                addView(barButton(home), LinearLayout.LayoutParams(toolbarButtonSize, toolbarButtonSize).apply { rightMargin = dp(5) })
-            }
-            addView(address, LinearLayout.LayoutParams(0, dp(40), 1f).apply { rightMargin = dp(5) })
-            if (layoutMode != "buttons" && (adaptiveLayoutSpec.desktopInputMode || AppPrefs.bool(this@BrowserActivity, "toolbar_button_tabs", true))) {
-                addView(tabsButton, LinearLayout.LayoutParams(toolbarButtonSize, toolbarButtonSize).apply { rightMargin = dp(3) })
-            }
-            if (adaptiveLayoutSpec.desktopInputMode) {
-                addView(barButton(newTab), LinearLayout.LayoutParams(toolbarButtonSize, toolbarButtonSize).apply { rightMargin = dp(3) })
-            }
-            if (!moreAtBottom) addView(barButton(moreButton), LinearLayout.LayoutParams(toolbarButtonSize, toolbarButtonSize))
-        }
-
-        val buttonBar = LinearLayout(this).apply {
-            orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER
-            setPadding(dp(5), dp(5), dp(5), dp(5))
-            background = UiKit.shape(palette.surface, 16f, palette.outline, context = this@BrowserActivity)
-        }
-        val selectedToolbarButtons = listOf(
+        val buttonByKey = mapOf(
             "back" to backButton,
             "forward" to forward,
             "tabs" to tabsButton,
             "home" to home,
             "new_tab" to newTab
-        ).filter { (key, _) -> AppPrefs.bool(this, "toolbar_button_$key", true) }
-            .map { it.second }
-        val barItems: List<View> = if (adaptiveLayoutSpec.desktopInputMode) emptyList() else when (layoutMode) {
-            // Button bar mode moves all selected navigation actions below the address field.
-            "buttons" -> selectedToolbarButtons + if (moreAtBottom) listOf(moreButton) else emptyList()
-            // Split mode keeps Back and Tabs in the top row; other selected actions live below.
-            "split" -> selectedToolbarButtons.filterNot { it === backButton || it === tabsButton } +
-                if (moreAtBottom) listOf(moreButton) else emptyList()
-            else -> if (moreAtBottom) listOf(moreButton) else emptyList()
-        }
-        barItems.forEach { item ->
-            if (item is ImageView) barButton(item)
-            else item.background = UiKit.rippleBackground(this, palette, palette.field, 12f)
-            buttonBar.addView(item, LinearLayout.LayoutParams(0, UiKit.touchTargetDp(this, 42), 1f).apply {
-                leftMargin = dp(2); rightMargin = dp(2)
+        )
+        val topRow = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+            setPadding(dp(7), dp(5), dp(7), dp(5))
+            addView(profileMark, LinearLayout.LayoutParams(toolbarButtonSize, toolbarButtonSize).apply { rightMargin = dp(6) })
+            addView(address, LinearLayout.LayoutParams(0, dp(40), 1f).apply {
+                leftMargin = dp(1)
+                rightMargin = dp(3)
+                width = 0
             })
+            if (!moreAtBottom) addView(barButton(moreButton), LinearLayout.LayoutParams(toolbarButtonSize, toolbarButtonSize).apply { leftMargin = dp(2) })
         }
 
-        root.addView(topRow)
+        fun buildToolbarDock(items: List<View>): LinearLayout = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER
+            setPadding(dp(5), dp(3), dp(5), dp(3))
+            background = UiKit.shape(palette.surface, 16f, palette.outline, context = this@BrowserActivity)
+            items.forEach { item ->
+                if (item is ImageView) barButton(item)
+                addView(item, LinearLayout.LayoutParams(0, UiKit.touchTargetDp(this@BrowserActivity, 42, 44), 1f).apply {
+                    leftMargin = dp(2)
+                    rightMargin = dp(2)
+                })
+            }
+        }
+        // Top mode gets an address row and a separate, evenly distributed action dock.
+        // Split mode uses the same dock for Back/Tabs and reserves the bottom dock for
+        // Forward/Home/New tab. No controls are squeezed out of the URL field.
+        val topToolbarItems = toolbarPlan.topButtons.mapNotNull(buttonByKey::get)
+        val topButtonBar = if (topToolbarItems.isNotEmpty()) buildToolbarDock(topToolbarItems) else null
+        val bottomToolbarItems: List<View> = toolbarPlan.bottomButtons.mapNotNull(buttonByKey::get) +
+            if (moreAtBottom) listOf(moreButton) else emptyList()
+        val bottomButtonBar = if (bottomToolbarItems.isNotEmpty()) buildToolbarDock(bottomToolbarItems) else null
+
+        root.addView(topRow, LinearLayout.LayoutParams(-1, UiKit.touchTargetDp(this, 48)))
+        topButtonBar?.let { dock -> root.addView(dock, LinearLayout.LayoutParams(-1, UiKit.touchTargetDp(this, 50)).apply {
+            leftMargin = dp(8); rightMargin = dp(8); topMargin = dp(2); bottomMargin = dp(3)
+        }) }
         desktopTabsHost = if (adaptiveLayoutSpec.showHorizontalTabStrip) {
             val host = LinearLayout(this).apply {
                 orientation = LinearLayout.HORIZONTAL
@@ -564,9 +570,9 @@ open class BrowserActivity : MilaActivity(), ProfileSessionOwner {
         root.addView(progress, LinearLayout.LayoutParams(-1, dp(2)))
         webContainer = FrameLayout(this).apply { setBackgroundColor(palette.background) }
         root.addView(webContainer, LinearLayout.LayoutParams(-1, 0, 1f))
-        if (barItems.isNotEmpty()) root.addView(buttonBar, LinearLayout.LayoutParams(-1, UiKit.touchTargetDp(this, 52)).apply {
+        bottomButtonBar?.let { dock -> root.addView(dock, LinearLayout.LayoutParams(-1, UiKit.touchTargetDp(this, 50)).apply {
             leftMargin = dp(8); rightMargin = dp(8); topMargin = dp(4); bottomMargin = dp(5)
-        })
+        }) }
         val loading = !firstProfileDocumentVisible
         val shell = FrameLayout(this).apply {
             setBackgroundColor(if (loading) Color.TRANSPARENT else palette.background)
@@ -1494,7 +1500,7 @@ open class BrowserActivity : MilaActivity(), ProfileSessionOwner {
 
     private fun showBrowserDialog(dialog: AlertDialog) {
         if (!dialog.isShowing) dialog.show()
-        UiKit.styleDialog(dialog, palette, this, 460)
+        MilaSurfaceEngine.showDialog(dialog, palette, this, 460)
     }
 
     private fun navigateFromHome(tab: BrowserTab, raw: String) {
@@ -1935,7 +1941,7 @@ open class BrowserActivity : MilaActivity(), ProfileSessionOwner {
             }
 
             override fun onReceivedIcon(view: WebView, icon: android.graphics.Bitmap?) {
-                if (icon != null && !icon.isRecycled) tab.favicon = icon
+                if (icon != null && !icon.isRecycled && minOf(icon.width, icon.height) >= 48) tab.favicon = icon
             }
 
             override fun onCreateWindow(view: WebView, isDialog: Boolean, isUserGesture: Boolean, resultMsg: android.os.Message): Boolean {
@@ -2560,16 +2566,22 @@ open class BrowserActivity : MilaActivity(), ProfileSessionOwner {
                     val shownUrl = tab.pendingUrl ?: tab.url
                     val isHome = shownUrl == HOME_ALIAS || isHomeAsset(shownUrl)
                     if (isHome) {
-                        setImageResource(R.drawable.mila_app_mark)
-                        background = Color.TRANSPARENT.toDrawable()
+                        setImageResource(R.drawable.mila_browse_logo)
+                        background = UiKit.roundedSquareShape(this@BrowserActivity, Color.WHITE, 12)
+                        outlineProvider = android.view.ViewOutlineProvider.BACKGROUND
+                        clipToOutline = true
+                        setPadding(dp(4), dp(4), dp(4), dp(4))
                     } else {
-                        setImageBitmap(tab.favicon)
+                        tab.favicon?.takeIf { !it.isRecycled && minOf(it.width, it.height) >= 48 }?.let(::setImageBitmap)
                         background = UiKit.faviconShape(this@BrowserActivity, 42)
                         outlineProvider = android.view.ViewOutlineProvider.BACKGROUND
                         clipToOutline = true
                         ProfileIconCatalog.faviconUrlForPage(shownUrl)?.let { source ->
                             ProfileImageLoader.load(this@BrowserActivity, source, this, placeholderTint = palette.accent) { loaded ->
-                                if (!loaded && tab.favicon != null && !tab.favicon!!.isRecycled) setImageBitmap(tab.favicon)
+                                if (!loaded) {
+                                    tab.favicon?.takeIf { !it.isRecycled && minOf(it.width, it.height) >= 48 }?.let(::setImageBitmap)
+                                        ?: run { setImageResource(R.drawable.ic_public); imageTintList = android.content.res.ColorStateList.valueOf(palette.muted) }
+                                }
                             }
                         }
                     }
@@ -2625,6 +2637,15 @@ open class BrowserActivity : MilaActivity(), ProfileSessionOwner {
                     layoutParams = LinearLayout.LayoutParams(dp(42), dp(42)).apply { leftMargin = dp(5) }
                 }
                 addView(tabMore)
+                val close = UiKit.iconButton(
+                    this@BrowserActivity, R.drawable.ic_close, palette,
+                    "Close ${rowTitle.ifBlank { "tab" }}", 38
+                ) {
+                    closeTab(tab)
+                    dialog.dismiss()
+                    window.decorView.post { if (!isFinishing && !isDestroyed) showTabs() }
+                }.apply { layoutParams = LinearLayout.LayoutParams(dp(38), dp(38)).apply { leftMargin = dp(2) } }
+                addView(close)
                 setOnClickListener {
                     dialog.dismiss()
                     window.decorView.post { if (!isFinishing && !isDestroyed && tabs.any { it === tab }) selectTab(tab) }
@@ -2676,9 +2697,18 @@ open class BrowserActivity : MilaActivity(), ProfileSessionOwner {
         if (isPrivateSession) return
         val groups = BrowserTabLibrary.groups(this, profileId)
         val choices = listOf("No group") + groups + "Create new group…"
-        val dialog = AlertDialog.Builder(this)
-            .setTitle("Tab group")
-            .setItems(choices.toTypedArray()) { _, index ->
+        val selected = when {
+            BrowserTabLibrary.features(this, profileId, tab.sessionId).group.isBlank() -> 0
+            else -> groups.indexOf(BrowserTabLibrary.features(this, profileId, tab.sessionId).group).let { (it + 1).coerceAtLeast(0) }
+        }
+        MilaSurfaceEngine.showSelection(
+            context = this,
+            anchor = moreButtonView ?: tabsButton,
+            palette = palette,
+            title = "Tab group",
+            labels = choices,
+            selectedIndex = selected,
+            onSelect = { index ->
                 when (index) {
                     0 -> {
                         BrowserTabLibrary.setGroup(this, profileId, tab.sessionId, "")
@@ -2690,10 +2720,9 @@ open class BrowserActivity : MilaActivity(), ProfileSessionOwner {
                         refreshTabList()
                     }
                 }
-            }
-            .setNegativeButton("Cancel", null)
-            .create()
-        showBrowserDialog(dialog)
+            },
+            maxHeightDp = 360
+        )
     }
 
     private fun createTabGroup(tab: BrowserTab, refreshTabList: () -> Unit) {
@@ -2961,7 +2990,7 @@ open class BrowserActivity : MilaActivity(), ProfileSessionOwner {
     private fun showAnchoredMenu(anchor: View, items: List<BrowserMenuItem>, heading: String = "More") {
         if (items.isEmpty() || isFinishing || isDestroyed) return
         activeFloatingMenu?.dismiss()
-        val popup = UiKit.showFloatingMenu(
+        val popup = MilaSurfaceEngine.showMenu(
             this, anchor, palette,
             items.map { item -> UiKit.FloatingMenuItem(item.title, item.icon, action = { item.action.invoke() }, section = item.section) },
             widthDp = 264,
@@ -3277,8 +3306,15 @@ open class BrowserActivity : MilaActivity(), ProfileSessionOwner {
     }
 
     private fun showBookmarkTools() {
-        val dialog = AlertDialog.Builder(this).setTitle("Bookmarks")
-            .setItems(arrayOf("New folder", "Manage folders", "Import bookmarks", "Export bookmarks")) { _, index ->
+        val choices = listOf("New folder", "Manage folders", "Import bookmarks", "Export bookmarks")
+        MilaSurfaceEngine.showSelection(
+            context = this,
+            anchor = moreButtonView ?: tabsButton,
+            palette = palette,
+            title = "Bookmarks",
+            labels = choices,
+            selectedIndex = -1,
+            onSelect = { index ->
                 when (index) {
                     0 -> createBookmarkFolder()
                     1 -> showBookmarkFoldersManager()
@@ -3298,8 +3334,9 @@ open class BrowserActivity : MilaActivity(), ProfileSessionOwner {
                         startActivityForResult(intent, BOOKMARK_EXPORT_REQUEST)
                     }
                 }
-            }.setNegativeButton("Close", null).create()
-        showBrowserDialog(dialog)
+            },
+            maxHeightDp = 300
+        )
     }
 
     private fun createBookmarkFolder(onCreated: ((String) -> Unit)? = null) {
@@ -3420,28 +3457,28 @@ open class BrowserActivity : MilaActivity(), ProfileSessionOwner {
 
     private fun showBookmarkFolderPicker(url: String, onDone: () -> Unit) {
         val folders = BookmarkFoldersStore.folders(this, profileId)
-        lateinit var dialog: AlertDialog
-        dialog = AlertDialog.Builder(this).setTitle("Move bookmark")
-            .setItems(folders.toTypedArray()) { _, index ->
-                BookmarkFoldersStore.move(this, profileId, url, folders[index])
-                dialog.dismiss()
+        if (folders.isEmpty()) {
+            createBookmarkFolder { folder ->
+                BookmarkFoldersStore.move(this, profileId, url, folder)
                 onDone()
             }
-            .setNeutralButton("New folder", null)
-            .setNegativeButton("Cancel", null)
-            .create()
-        dialog.setOnShowListener {
-            dialog.getButton(AlertDialog.BUTTON_NEUTRAL).setTextColor(palette.accent)
-            dialog.getButton(AlertDialog.BUTTON_NEGATIVE).setTextColor(palette.muted)
-            dialog.getButton(AlertDialog.BUTTON_NEUTRAL).setOnClickListener {
-                dialog.dismiss()
-                createBookmarkFolder { folder ->
+            return
+        }
+        MilaSurfaceEngine.showSelection(
+            context = this,
+            anchor = moreButtonView ?: tabsButton,
+            palette = palette,
+            title = "Move bookmark",
+            labels = folders,
+            selectedIndex = -1,
+            onSelect = { index ->
+                folders.getOrNull(index)?.let { folder ->
                     BookmarkFoldersStore.move(this, profileId, url, folder)
                     onDone()
                 }
-            }
-        }
-        showBrowserDialog(dialog)
+            },
+            maxHeightDp = 360
+        )
     }
 
     private fun importBookmarks(uri: Uri) {

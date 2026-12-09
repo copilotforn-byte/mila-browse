@@ -36,6 +36,9 @@ open class MilaActivity : Activity() {
     private var systemBackDispatcher: MilaBackDispatcher? = null
     private var recentsIconBitmap: Bitmap? = null
 
+    /** Screen-owned IME policy: browser controls stay fixed; ordinary forms resize. */
+    protected open fun softInputAdjustment(): Int = android.view.WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE
+
     protected fun setBackHandler(handler: () -> Unit, dismissImeFirst: Boolean = true) {
         systemBackDispatcher?.unregister()
         systemBackDispatcher = MilaBackDispatcher(this) {
@@ -62,13 +65,18 @@ open class MilaActivity : Activity() {
         val bitmap = recentsIconBitmap ?: run {
             val dimension = (56f * resources.displayMetrics.density).toInt().coerceAtLeast(56)
             val created = createBitmap(dimension, dimension)
-            val mark = getDrawable(R.drawable.mila_app_mark)
+            val canvas = Canvas(created)
+            val backing = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply { color = Color.WHITE }
+            val corner = dimension * 0.22f
+            canvas.drawRoundRect(0f, 0f, dimension.toFloat(), dimension.toFloat(), corner, corner, backing)
+            val mark = getDrawable(R.drawable.mila_browse_logo)
             if (mark == null) {
                 created.recycle()
                 return
             }
-            mark.setBounds(0, 0, dimension, dimension)
-            mark.draw(Canvas(created))
+            val inset = (dimension * 0.09f).toInt()
+            mark.setBounds(inset, inset, dimension - inset, dimension - inset)
+            mark.draw(canvas)
             created.also { recentsIconBitmap = it }
         }
         @Suppress("DEPRECATION")
@@ -81,7 +89,7 @@ open class MilaActivity : Activity() {
         window.setWindowAnimations(
             if (AppPrefs.bool(this, "app_animations_enabled", true)) R.style.MilaWindowAnimations else 0
         )
-        window.setSoftInputMode(android.view.WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE)
+        window.setSoftInputMode(softInputAdjustment())
         setTaskBrand(title?.toString()?.takeIf { it.isNotBlank() } ?: "Mila Browse")
     }
 
@@ -208,12 +216,11 @@ internal object MilaWindowInsets {
                 val system = insets.getInsets(
                     WindowInsets.Type.systemBars() or WindowInsets.Type.displayCutout()
                 )
-                val ime = insets.getInsets(WindowInsets.Type.ime())
                 view.setPadding(
                     baseLeft + system.left,
                     baseTop + system.top,
                     baseRight + system.right,
-                    baseBottom + maxOf(system.bottom, ime.bottom)
+                    baseBottom + system.bottom
                 )
             } else {
                 @Suppress("DEPRECATION")

@@ -1,4 +1,4 @@
 <resources>
-    <!-- The launch screen stays AMOLED black; the launcher icon uses a separate white canvas. -->
+    <!-- Shared short-lived splash surface used while the branded activity artwork is drawn. -->
     <color name="mila_launch_dark">#000000</color>
 </resources>
