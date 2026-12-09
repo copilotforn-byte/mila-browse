@@ -466,7 +466,7 @@ open class BrowserActivity : MilaActivity(), ProfileSessionOwner {
             handleBackGesture()
         }
         val forward = UiKit.iconButton(this, R.drawable.ic_forward, palette, "Forward", 38) {
-            activeTab?.let { if (it.view.canGoForward()) it.view.goForward() }
+            activeTab?.let { traverseHistory(it, forward = true) }
         }
         val home = UiKit.iconButton(this, R.drawable.ic_home, palette, "Home", 38) { loadHome() }
         val newTab = UiKit.iconButton(this, R.drawable.ic_add, palette, "New tab", 38) { newTab() }
@@ -724,6 +724,30 @@ open class BrowserActivity : MilaActivity(), ProfileSessionOwner {
 
     private fun toolbarButtonsPreferenceSignature(): String = listOf("back", "forward", "tabs", "home", "new_tab")
         .joinToString("|") { key -> "$key:${AppPrefs.bool(this, "toolbar_button_$key", true)}" }
+
+    private fun traverseHistory(tab: BrowserTab, forward: Boolean) {
+        if (!browserEngine.contains(tab) || isFinishing || isDestroyed) return
+        if (!forward && tab.clearBackStackAfterLoad) return
+        val view = tab.existingView ?: return
+        val available = if (forward) view.canGoForward() else view.canGoBack()
+        if (!available) return
+
+        navigationState.beginHistoryNavigation(tab)
+        if (activeTab === tab) {
+            hideOfflineOverlay()
+            updateReloadButton(tab)
+        }
+        val result = runCatching {
+            if (forward) view.goForward() else view.goBack()
+        }
+        if (result.isFailure) {
+            tab.isLoading = false
+            tab.rendererUnresponsive = false
+            tab.progressPercent = 100
+            if (activeTab === tab) updateReloadButton(tab)
+            android.util.Log.w("MilaNavigation", "History traversal failed for ${tab.sessionId}", result.exceptionOrNull())
+        }
+    }
 
     private fun stopTabLoading(tab: BrowserTab) {
         if (!navigationState.requestStop(tab)) return
@@ -1217,7 +1241,7 @@ open class BrowserActivity : MilaActivity(), ProfileSessionOwner {
                 when (event.keyCode) {
                     KeyEvent.KEYCODE_DPAD_LEFT -> { handleBackGesture(); return true }
                     KeyEvent.KEYCODE_DPAD_RIGHT -> {
-                        activeTab?.let { tab -> if (tab.view.canGoForward()) tab.view.goForward() }
+                        activeTab?.let { tab -> traverseHistory(tab, forward = true) }
                         return true
                     }
                 }
@@ -1829,8 +1853,7 @@ open class BrowserActivity : MilaActivity(), ProfileSessionOwner {
                 )
                 if (transientNetworkFailure && !isAuthenticationOrVerificationPage(request.url.toString()) &&
                     useSavedWebsiteCache() && !tab.cacheFallbackTried) {
-                    tab.cacheFallbackTried = true
-                    tab.cacheFallbackLoad = true
+                    navigationState.beginCacheFallback(tab, request.url.toString())
                     view.settings.cacheMode = WebSettings.LOAD_CACHE_ELSE_NETWORK
                     view.loadUrl(request.url.toString())
                     return
@@ -2448,8 +2471,10 @@ open class BrowserActivity : MilaActivity(), ProfileSessionOwner {
                         if (!isFinishing && !isDestroyed) {
                             if (!ensureTabSlot()) return@post
                             else {
-                                val tab = createTab(); browserEngine.add(tab); selectTab(tab)
-                                tab.view.loadUrl("https://appassets.androidplatform.net/offline/${Uri.encode(file.name)}")
+                                val tab = createTab()
+                                browserEngine.add(tab)
+                                selectTab(tab)
+                                navigateTo(tab, "https://appassets.androidplatform.net/offline/${Uri.encode(file.name)}")
                                 persistSession()
                             }
                         }
@@ -2877,10 +2902,10 @@ open class BrowserActivity : MilaActivity(), ProfileSessionOwner {
             else Toast.makeText(this, "No page address", Toast.LENGTH_SHORT).show()
         }
         current?.takeIf { !it.clearBackStackAfterLoad && it.view.canGoBack() }?.let { tab ->
-            items += BrowserMenuItem("Back", R.drawable.ic_back) { if (!tab.clearBackStackAfterLoad && tab.view.canGoBack()) tab.view.goBack() }
+            items += BrowserMenuItem("Back", R.drawable.ic_back) { traverseHistory(tab, forward = false) }
         }
         current?.takeIf { it.view.canGoForward() }?.let { tab ->
-            items += BrowserMenuItem("Forward", R.drawable.ic_forward) { if (tab.view.canGoForward()) tab.view.goForward() }
+            items += BrowserMenuItem("Forward", R.drawable.ic_forward) { traverseHistory(tab, forward = true) }
         }
         if (!isPrivateSession) items += BrowserMenuItem("Add bookmark", R.drawable.ic_bookmark) {
             if (isWebsite && !isLocalHome) {
@@ -3580,8 +3605,7 @@ open class BrowserActivity : MilaActivity(), ProfileSessionOwner {
                 tab.clearHistoryOnLoad = true
                 navigateTo(tab, HOME_ALIAS)
             } else if (tab.url == HOME_ALIAS || isHomeAsset(tab.url)) {
-                tab.view.clearHistory()
-                tab.view.reload()
+                reloadWithSmartCache(tab)
             } else navigateTo(tab, startPage())
         }
     }
@@ -3903,7 +3927,7 @@ open class BrowserActivity : MilaActivity(), ProfileSessionOwner {
             MilaBackPolicy.Action.CLEAR_HOME_HISTORY -> tab?.existingView?.let { view ->
                 runCatching { view.clearHistory() }
             }
-            MilaBackPolicy.Action.GO_BACK -> tab?.existingView?.takeIf { it.canGoBack() }?.goBack()
+            MilaBackPolicy.Action.GO_BACK -> tab?.let { traverseHistory(it, forward = false) }
             MilaBackPolicy.Action.STOP_LOADING -> tab?.let(::stopTabLoading)
             MilaBackPolicy.Action.CLOSE_TAB -> tab?.let(::closeTab)
             MilaBackPolicy.Action.FINISH_PRIVATE -> finish()

@@ -212,6 +212,17 @@ fun main() {
         check(record.navigationEpoch == 6L && record.isLoading && !record.stopRequested)
         check(!record.rendererUnresponsive && record.progressPercent == 0)
         check(!record.cacheFallbackTried && !record.cacheFallbackLoad)
+        machine.beginHistoryNavigation(record)
+        check(record.navigationEpoch == 7L)
+        check(record.isLoading && !record.stopRequested)
+        check(!record.rendererUnresponsive && record.progressPercent == 0)
+        check(!record.cacheFallbackTried && !record.cacheFallbackLoad)
+        machine.beginCacheFallback(record, "https://new.example/path")
+        check(record.navigationEpoch == 8L)
+        check(record.pendingUrl == "https://new.example/path")
+        check(record.isLoading && !record.stopRequested && record.progressPercent == 0)
+        check(record.cacheFallbackTried && record.cacheFallbackLoad)
+        check(record.offlineFailedUrl == null && record.offlineFailedDescription == null)
         check(!machine.pageFinished(record))
         check(!record.isLoading && !record.stopRequested && record.progressPercent == 100)
         check(machine.begin(record, "") == BrowserNavigationDestination.HOME)
@@ -309,6 +320,14 @@ fun main() {
         check(engine.tabs.activeTab == null)
     }
     run {
+        check(BrowserFontCatalog.normalize("system") == "system")
+        check(BrowserFontCatalog.normalize("sans") == "sans")
+        check(BrowserFontCatalog.normalize("serif") == "serif")
+        check(BrowserFontCatalog.normalize("monospace") == "monospace")
+        check(BrowserFontCatalog.normalize("unknown") == "system")
+        check(BrowserFontCatalog.label("serif") == "Serif")
+    }
+    run {
         val optimized = WebsiteOptimizationEngine.script(BrowserOptions(
             lightweightPages = true,
             reduceMotion = true,
@@ -323,5 +342,5 @@ fun main() {
         val standard = WebsiteOptimizationEngine.script(BrowserOptions())
         check("setSheets(false)" in standard)
     }
-    println("Browser core checks passed: address 19, suggestions 4, UI 7, navigation 22, recovery 7, renderer pool 5, popup 5, memory 6, search 6, profile route 17, tabs 9, adaptive 12, profile sort 13, slot-00 10, back engine 13, browser engine 13, profile resume 6, page optimization 5")
+    println("Browser core checks passed: address 19, suggestions 4, UI 7, navigation 22, recovery 7, renderer pool 5, popup 5, memory 6, search 6, profile route 17, tabs 9, adaptive 12, profile sort 13, slot-00 10, back engine 13, browser engine 13, profile resume 6, page optimization 5, font policy 6, history navigation 5, cache fallback 5")
 }

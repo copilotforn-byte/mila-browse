@@ -77,6 +77,25 @@ internal class BrowserNavigationStateMachine(
         tab.cacheFallbackLoad = false
     }
 
+    /** A history traversal is a new document transition, not a passive WebView button call. */
+    fun beginHistoryNavigation(tab: BrowserNavigationRecord) = beginReload(tab)
+
+    /** Retry the same failed URL from cache without reopening the fallback retry gate. */
+    fun beginCacheFallback(tab: BrowserNavigationRecord, url: String) {
+        tab.navigationEpoch += 1
+        tab.lastSnapshotUrl = null
+        tab.lastSnapshotEpoch = -1L
+        tab.pendingUrl = url
+        tab.stopRequested = false
+        tab.isLoading = true
+        tab.progressPercent = 0
+        tab.rendererUnresponsive = false
+        tab.cacheFallbackTried = true
+        tab.cacheFallbackLoad = true
+        tab.offlineFailedUrl = null
+        tab.offlineFailedDescription = null
+    }
+
     /** Returns whether the navigation was explicitly stopped by the user. */
     fun pageFinished(tab: BrowserNavigationRecord): Boolean {
         val stoppedByUser = tab.stopRequested

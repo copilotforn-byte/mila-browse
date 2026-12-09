@@ -151,3 +151,16 @@ The renderer recovery timer change addresses a specific callback starvation defe
 - APK: 768,148 bytes; package `com.milagrobrowser.app`; versionCode 90 / versionName `0.20.60`; minSdk 28; targetSdk 37. APK ZIP alignment and v3 signature passed. SHA-256: `06b94e6979a9ef1f6a2ed8fa629c5041103a36fa5fbd3d818de8ffe2f3a64e9f`; MD5: `a3e9e61678c4d1d615f47148434ada4d`.
 - Public [GoFile download](https://gofile.io/d/XYeD52ia) was opened in Chrome, downloaded and compared byte-for-byte with the local signed APK. Its hashes, signature, package and version all match.
 - No physical device is attached, so system IME behavior, actual Recents task rendering, profile-slot switching, WebView cookies and OAuth still need handset validation.
+
+
+## Tab transition and profile backup consistency — 0.20.61
+
+- Centralized browser history traversal through `BrowserActivity.traverseHistory`; toolbar Forward, keyboard Forward, menu Back/Forward and ordered system Back now all advance navigation epoch before calling WebView history traversal. The state machine clears stale pending/loading/recovery flags consistently.
+- Added `BrowserNavigationStateMachine.beginCacheFallback`. The one-time cached retry advances navigation epoch, preserves the retry-attempt gate and clears the stale offline failure overlay before the same URL is retried from WebView cache. This prevents late callbacks from the failed network attempt being accepted as the active page.
+- Offline-archive tab creation now calls `navigateTo`, not `WebView.loadUrl` directly, and thus passes through the same profile settings and navigation state. Home-on-home refresh now uses `reloadWithSmartCache`.
+- Removed duplicate Pin/Unpin list refresh and an extra Profile settings divider.
+- Added missing `fontFamilyPreset` to profile backup JSON export/import. Existing version-1 backups without the optional key remain valid; the import keeps the destination profile's current font when the field is absent and normalizes unknown values to System default.
+- `verifyBrowserCorePolicies` passed **195 deterministic assertions**. The clean `clean verifyBrowserCorePolicies :app:lintRelease :app:assembleRelease` build passed and Android lint reports `No issues found.`
+- APK: 768,148 bytes; package `com.milagrobrowser.app`; versionCode 91 / versionName 0.20.61; minSdk 28; targetSdk 37. ZIP alignment and APK Signature Scheme v3 passed. SHA-256: `b5324b4f2437a777bd19b47eeddedf3445835408d5b61538e2bb2c690ef0c971`; MD5: `ad63044d46e7b07e359f53ba00992c08`.
+- Public [GoFile download](https://gofile.io/d/RSLzPtGB) was opened in Chrome, downloaded and compared byte-for-byte; its hashes, signature, package and version match the local APK.
+- No physical Android device is attached. These checks do not validate real WebView back-stack behavior, OEM IME behavior, multi-profile cookie separation or Google login on a handset.

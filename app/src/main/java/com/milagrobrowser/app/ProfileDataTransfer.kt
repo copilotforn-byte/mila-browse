@@ -43,6 +43,7 @@ object ProfileDataTransfer {
             put("allowAutoplay", options.allowAutoplay)
             put("zoomControls", options.zoomControls)
             put("textZoom", options.textZoom)
+            put("fontFamilyPreset", BrowserFontCatalog.normalize(options.fontFamilyPreset))
             put("customUserAgent", options.customUserAgent.take(512))
             put("userAgentPreset", options.userAgentPreset)
             put("cacheMode", options.cacheMode)
@@ -221,6 +222,7 @@ object ProfileDataTransfer {
         val preset = boundedString("userAgentPreset", current.userAgentPreset, 64)
             .takeIf { it == "custom" || UserAgentCatalog.presets.any { preset -> preset.id == it } }
             ?: current.userAgentPreset
+        val fontFamily = BrowserFontCatalog.normalize(boundedString("fontFamilyPreset", current.fontFamilyPreset, 32))
         val cache = boundedString("cacheMode", current.cacheMode, 32)
             .takeIf { it in setOf("default", "disabled") } ?: current.cacheMode
         val wallpaper = boundedString("homeWallpaper", current.homeWallpaper, 64)
@@ -239,6 +241,7 @@ object ProfileDataTransfer {
             allowAutoplay = bool("allowAutoplay", current.allowAutoplay),
             zoomControls = bool("zoomControls", current.zoomControls),
             textZoom = boundedInt("textZoom", current.textZoom, 50, 200),
+            fontFamilyPreset = fontFamily,
             customUserAgent = boundedString("customUserAgent", current.customUserAgent, 512),
             userAgentPreset = preset,
             cacheMode = cache,

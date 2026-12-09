@@ -1,4 +1,4 @@
-# Mila Browse 0.20.60
+# Mila Browse 0.20.61
 
 Mila Browse is a native Android browser built on the device's Android System WebView. The engine is supplied by Android / the installed WebView provider; Mila Browse does not bundle a second Chromium engine.
 
@@ -45,14 +45,14 @@ Some identity providers reject OAuth requests inside embedded WebViews. In parti
 ```
 
 - Application ID: `com.milagrobrowser.app`
-- Version: `0.20.60` (versionCode 90)
+- Version: `0.20.61` (versionCode 91)
 - Minimum Android: 9 (API 28)
 
 ## Verification
 
-For **0.20.60**, the clean JVM policy runner passed **179 deterministic assertions**. Android release lint reports **No issues found**. The checks cover address policy, suggestions, navigation, renderer recovery and budgeting, popup/memory policy, search, profile-storage routing, tab-session identity, adaptive layouts, profile sorting, slot-00 routing, the shared Back decision engine, the shared browser engine and lightweight-page policy. The start page was also opened in Chrome at desktop and constrained-window sizes; native app actions were exercised using a bridge stub, including quick access, search, collapse/expand, and View all. The Private state hides profile-only sections and actions.
+For **0.20.61**, the clean JVM policy runner passed **195 deterministic assertions**. Android release lint reports **No issues found**. The checks include profile sorting/order, slot-00 routing, shared Back and tab-session engines, profile resume recovery, font presets, history traversal and offline cache fallback. The start page and bridge actions were also exercised in desktop Chrome at constrained and desktop widths.
 
-The signed release APK is **768,148 bytes**, package `com.milagrobrowser.app`, versionCode 90 / versionName `0.20.60`, minSdk 28 and targetSdk 37. APK ZIP alignment and APK Signature Scheme v3 verification passed. The public [GoFile download](https://gofile.io/d/XYeD52ia) was opened in Chrome, downloaded, and compared byte-for-byte with the locally signed APK. SHA-256: `06b94e6979a9ef1f6a2ed8fa629c5041103a36fa5fbd3d818de8ffe2f3a64e9f`. MD5: `a3e9e61678c4d1d615f47148434ada4d`. The APK uses the same Android Debug keystore certificate as prior development releases, preserving update-signature continuity. This is not a production-managed signing certificate. No physical Android installation, Android System WebView provider matrix, multi-profile cookie isolation, Google sign-in, keyboard interaction on Android 10, renderer stress test or native screenshot QA was run. JVM policy and desktop-browser checks do not replace real-device regression testing. Kotlin compiler deprecation/unused-result notices remain separate from the clean Android lint report.
+The signed **0.20.61 APK is 768,148 bytes**, package `com.milagrobrowser.app`, versionCode 91, minSdk 28 and targetSdk 37. ZIP alignment and APK Signature Scheme v3 verification passed. The public [GoFile download](https://gofile.io/d/RSLzPtGB) was opened in Chrome, downloaded and compared byte-for-byte with the locally signed APK. SHA-256: `b5324b4f2437a777bd19b47eeddedf3445835408d5b61538e2bb2c690ef0c971`. MD5: `ad63044d46e7b07e359f53ba00992c08`. The APK uses the same Android Debug keystore certificate as prior development releases. This is not a production-managed signing certificate. No physical Android installation, Android System WebView provider matrix, multi-profile cookie isolation, Google sign-in, Android 10 keyboard interaction, renderer stress test or native screenshot QA was run. JVM policy and desktop-browser checks do not replace real-device regression testing. Kotlin compiler deprecation/unused-result notices remain separate from Android lint findings.
 
 
 ## Icon assets
@@ -190,3 +190,14 @@ Release APK: **763,774 bytes**, package `com.milagrobrowser.app`, versionCode 88
 - Reorder instructions and the contact subtitle were removed in favour of short labels.
 - Deterministic checks now cover global IME-first decisions and profile resume fallback: **179 total assertions**.
 - The source remains built around installed Android System WebView. This build was compiled and statically checked but has no attached physical Android device for native IME, Recents, profile-slot or WebView runtime validation.
+
+
+## Tab navigation and profile backup consistency — 0.20.61
+
+- Routed every browser Back/Forward entry point (toolbar, hardware keyboard, browser menu and system Back) through `traverseHistory` and `BrowserNavigationStateMachine.beginHistoryNavigation`. History traversal now advances the tab navigation epoch, resets loading/recovery flags and prevents stale document-start/idle callbacks from crossing into the history destination.
+- The one-time cached-page retry now uses `beginCacheFallback` before reloading the failed URL. It advances the navigation epoch and retains the retry gate so a second failure cannot loop.
+- Opening a saved offline archive now uses `navigateTo`, so it goes through the same per-tab state, JavaScript, cache and WebView setup as other destinations. Reloading the already-open start page uses the normal reload policy.
+- Removed the duplicate Pin/Unpin tab-list refresh. Removed an extra divider in Profile font settings.
+- Added `fontFamilyPreset` to profile backup export/import with validation through `BrowserFontCatalog.normalize`; backups created before this field existed remain compatible and preserve the receiving profile's current/default font.
+- Expanded `verifyBrowserCorePolicies` to **195 deterministic JVM assertions**, including font-preset normalization, history-navigation transitions and cache-fallback state.
+- Android release lint and final APK signature/alignment/GoFile validation are recorded below. Physical Android/WebView testing remains outstanding.
