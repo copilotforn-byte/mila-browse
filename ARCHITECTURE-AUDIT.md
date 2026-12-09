@@ -226,3 +226,9 @@ The renderer recovery timer change addresses a specific callback starvation defe
 ## 0.20.67 UI/runtime audit
 
 The browser toolbar layout plan now exposes all Top-mode buttons and supports the top dock in both Button and Split modes. The BrowserActivity forces the native system IME with no window resize and the shared inset policy excludes IME dimensions. General defaults and per-profile overrides are read/written through BrowserSettingsEngine. The profile tile owns its rounded foreground ripple. The tab switcher is a common one-column task list. The common dialog helper applies its rounded window before returning. The 97-resource AndroidVectorCatalog is grouped and sorted for the profile icon picker.
+
+## Crash-path and dialog repair — 0.20.68 candidate
+
+- Guarded profile storage-slot lookup during `BrowserActivity.onCreate`. A stale or conflicting saved owner/index now logs a route error, preserves the existing WebView data directory, reports the problem, and exits that Activity instead of throwing before the normal startup error handler.
+- Removed the final `decorView.setBackgroundColor(Color.TRANSPARENT)` in `MilaSurfaceEngine.showDialog`; it replaced the rounded window drawable that `styleDialog` had just applied. Dialog styling now has one owner and the rounded background remains intact.
+- The handset crash has not yet been reproduced in this environment: no Android device/emulator or `adb` is available. The release candidate therefore still needs the user's crash screen/stack trace and on-device validation before the original crash can be called resolved.

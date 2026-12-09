@@ -190,7 +190,21 @@ open class BrowserActivity : MilaActivity(), ProfileSessionOwner {
         val expectedPrivate = launchingPrivate
         val app = application as MilaApplication
         val requestedSlot = intent.getIntExtra(ProfileProcessSlots.EXTRA_PROFILE_SLOT, -1)
-        val existingSlot = if (expectedPrivate) null else ProfileProcessSlots.existingSlot(this, launchProfileId)
+        // A stale/corrupt slot index must not crash Activity creation before the
+        // normal browser-startup error path can report it. Never repair or move the
+        // stored assignment here: the dashboard owns the guarded routing decision.
+        val existingSlot = if (expectedPrivate) null else runCatching {
+            ProfileProcessSlots.existingSlot(this, launchProfileId)
+        }.getOrElse { error ->
+            android.util.Log.e("MilaProfileRoute", "Profile storage assignment is inconsistent for $launchProfileId", error)
+            Toast.makeText(
+                this,
+                error.message?.takeIf(String::isNotBlank) ?: "Profile storage is unavailable. Website data was left untouched.",
+                Toast.LENGTH_LONG
+            ).show()
+            finish()
+            return
+        }
         val nativeProfilesAvailable = ProfileStorageRoutingPolicy.browserShouldUseNamedProfile(
             nativeAvailable = app.supportsWebViewProfiles(),
             privateSession = expectedPrivate,

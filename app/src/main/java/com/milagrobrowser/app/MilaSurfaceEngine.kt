@@ -589,9 +589,10 @@ internal object MilaSurfaceEngine {
         if (!dialog.isShowing) dialog.show()
         styleDialog(dialog, palette, context, maxWidthDp)
         dialog.window?.let { window ->
-            window.setBackgroundDrawable(roundedSurface(context, palette.surface, RADIUS_DIALOG_DP, palette.outline, 1))
+            // styleDialog() has already installed the rounded Window background.
+            // Setting a background colour on decorView here would replace that
+            // drawable with a flat rectangle and undo the shared dialog styling.
             window.setDimAmount(0.34f)
-            window.decorView.setBackgroundColor(Color.TRANSPARENT)
         }
         return dialog
     }
