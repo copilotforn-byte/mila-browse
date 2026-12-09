@@ -232,3 +232,10 @@ The browser toolbar layout plan now exposes all Top-mode buttons and supports th
 - Guarded profile storage-slot lookup during `BrowserActivity.onCreate`. A stale or conflicting saved owner/index now logs a route error, preserves the existing WebView data directory, reports the problem, and exits that Activity instead of throwing before the normal startup error handler.
 - Removed the final `decorView.setBackgroundColor(Color.TRANSPARENT)` in `MilaSurfaceEngine.showDialog`; it replaced the rounded window drawable that `styleDialog` had just applied. Dialog styling now has one owner and the rounded background remains intact.
 - The handset crash has not yet been reproduced in this environment: no Android device/emulator or `adb` is available. The release candidate therefore still needs the user's crash screen/stack trace and on-device validation before the original crash can be called resolved.
+
+## Brand asset corruption repair — 0.20.69 candidate
+
+- Root cause confirmed: the `mila_browse_logo.webp` introduced in 0.20.67 is not decodable. ImageMagick reports `insufficient image data`; the WebP chunk parser showed an extended `VP8X` + `ALPH` + `VP8` file that the decoder rejects. This asset was shared by the adaptive launcher icon, Android 12+ splash icon, launch background, browser bootstrap and in-app logo views.
+- Restored the prior valid 384×384 transparent gradient infinity/ribbon artwork from Git history, converted it to lossless RGBA PNG, and removed the malformed WebP. All consumers retain the same `mila_browse_logo` resource ID/name, so no UI or icon call site had to be rewritten.
+- Verified the restored artwork decodes in ImageMagick; a standard-library PNG checker validates chunk CRCs, dimensions, alpha channel and the full decompressed pixel-row length.
+- This directly addresses the identified logo decode failure. The APK still needs real-device launch testing to verify OEM-specific splash/launcher behavior.
