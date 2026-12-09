@@ -1,7 +1,7 @@
 # Mila Browse — Architecture Audit and Repair Plan
 
 **Baseline examined:** 0.20.52 source  
-**Status:** source-level UI and toolbar repair now present in 0.20.62; physical-device behavior remains unverified
+**Status:** source-level UI and toolbar repair now present in 0.20.63; physical-device behavior remains unverified
 
 ## Findings from the source
 
@@ -32,6 +32,15 @@
 - The tab switcher has a direct close action for each row, retains pin/group/clone/refresh actions, and avoids stretching low-resolution WebView favicons. High-resolution site touch icons are preferred and cached separately.
 - Replaced the previous teal swirl image with the December 8 gradient ribbon mark. The image is alpha-backed; the adaptive launcher uses the dark background colour, and the shared mark is used by header, profile mark and Recents task imagery.
 - Added an alphabetically ordered catalog of 97 Android vector resources from Google Material Icons, with Apache-2.0 licensing noted. Imported framework tint references use the Android framework attribute; compatibility aliases are limited to legacy drawable names.
+
+## Single native surface engine and corrected toolbar — 0.20.63
+
+- Corrected Top mode to keep only Back/Tabs on the top address row; it no longer creates a second navigation dock above the page. Button-bar moves the selected actions to the bottom dock, and Split distributes Back/Tabs above with Forward/Home/New tab below. More-button position is independent. Desktop input mode does not create a mobile bottom dock.
+- The browser window uses `SOFT_INPUT_ADJUST_NOTHING`; API 30+ only applies system bars/display cutout insets and Android 9/10 applies the stable bottom navigation inset. Keyboard height is excluded from browser bottom padding.
+- Expanded `MilaSurfaceEngine` into the single owner of common native UI rendering: dialog styling, floating menus, anchored panels, selection/multi-select popups, color palette, wallpaper gallery, address suggestions, surface/ripple/gradient shapes, cards, settings rows, toggles, headers, chips, editor fields and action controls.
+- `UiKit` and `MilaComponents` are now compatibility facades for shared primitives and screen components. Their previous popup and component renderers have been moved into the shared engine; popup constructors exist only in `MilaSurfaceEngine`.
+- The shared engine also applies system window surfaces/activity transitions and owns the edge-to-edge inset installation policy. The legacy `MilaWindowInsets.install` entry point is a compatibility facade; it no longer has a second inset implementation.
+- Fixed primitive helper ownership so the central engine constructs its own drawable shapes/gradients directly rather than calling back into its compatibility facade. This avoids recursion when opening menus or rendering cards.
 
 ## Verification performed
 

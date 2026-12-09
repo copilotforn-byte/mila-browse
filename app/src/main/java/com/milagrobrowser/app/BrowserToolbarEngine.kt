@@ -1,8 +1,11 @@
 package com.milagrobrowser.app
 
 /**
- * Canonical navigation-bar layout contract shared by all browser profiles.
- * Layout aliases are retained so existing preferences continue to open.
+ * One source of truth for browser chrome placement.
+ *
+ * Top mode keeps Back/Tabs on the address row and has no button dock.
+ * Button mode moves every enabled navigation action into the bottom dock.
+ * Split mode keeps Back/Tabs above and moves the remaining actions below.
  */
 internal object BrowserToolbarEngine {
     data class Plan(
@@ -20,33 +23,32 @@ internal object BrowserToolbarEngine {
         morePosition: String?,
         desktopInputMode: Boolean
     ): Plan {
-        val mode = when (requestedMode?.lowercase()) {
-            "buttons", "bottom", "bottom_bar" -> "bottom"
+        val requested = when (requestedMode?.lowercase()) {
+            "buttons", "button", "bottom", "bottom_bar" -> "buttons"
             "split", "split_bar" -> "split"
-            "desktop" -> "desktop"
             else -> "top"
         }
         val enabled = ordered.filter { it in enabledButtons }
         val moreAtBottom = morePosition == "bottom"
-        if (desktopInputMode || mode == "desktop") {
-            return Plan("desktop", enabled, emptyList(), moreAtBottom)
+        if (desktopInputMode) {
+            return Plan("desktop", enabled, emptyList(), false)
         }
-        return when (mode) {
-            "bottom" -> Plan(
-                mode = mode,
+        return when (requested) {
+            "buttons" -> Plan(
+                mode = "buttons",
                 topButtons = emptyList(),
                 bottomButtons = enabled,
                 moreAtBottom = moreAtBottom
             )
             "split" -> Plan(
-                mode = mode,
+                mode = "split",
                 topButtons = enabled.filter { it == "back" || it == "tabs" },
                 bottomButtons = enabled.filterNot { it == "back" || it == "tabs" },
                 moreAtBottom = moreAtBottom
             )
             else -> Plan(
                 mode = "top",
-                topButtons = enabled,
+                topButtons = enabled.filter { it == "back" || it == "tabs" },
                 bottomButtons = emptyList(),
                 moreAtBottom = moreAtBottom
             )

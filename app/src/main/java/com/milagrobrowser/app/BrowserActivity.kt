@@ -511,13 +511,19 @@ open class BrowserActivity : MilaActivity(), ProfileSessionOwner {
         val topRow = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
-            setPadding(dp(7), dp(5), dp(7), dp(5))
-            addView(profileMark, LinearLayout.LayoutParams(toolbarButtonSize, toolbarButtonSize).apply { rightMargin = dp(6) })
+            setPadding(dp(8), dp(5), dp(8), dp(5))
+            addView(profileMark, LinearLayout.LayoutParams(toolbarButtonSize, toolbarButtonSize).apply { rightMargin = dp(4) })
+            toolbarPlan.topButtons.filter { it == "back" || it == "forward" || it == "home" }.forEach { key ->
+                addView(barButton(buttonByKey.getValue(key)), LinearLayout.LayoutParams(toolbarButtonSize, toolbarButtonSize).apply { rightMargin = dp(2) })
+            }
             addView(address, LinearLayout.LayoutParams(0, dp(40), 1f).apply {
                 leftMargin = dp(1)
                 rightMargin = dp(3)
                 width = 0
             })
+            toolbarPlan.topButtons.filter { it == "tabs" || it == "new_tab" }.forEach { key ->
+                addView(barButton(buttonByKey.getValue(key)), LinearLayout.LayoutParams(toolbarButtonSize, toolbarButtonSize).apply { leftMargin = dp(2) })
+            }
             if (!moreAtBottom) addView(barButton(moreButton), LinearLayout.LayoutParams(toolbarButtonSize, toolbarButtonSize).apply { leftMargin = dp(2) })
         }
 
@@ -534,19 +540,14 @@ open class BrowserActivity : MilaActivity(), ProfileSessionOwner {
                 })
             }
         }
-        // Top mode gets an address row and a separate, evenly distributed action dock.
-        // Split mode uses the same dock for Back/Tabs and reserves the bottom dock for
-        // Forward/Home/New tab. No controls are squeezed out of the URL field.
-        val topToolbarItems = toolbarPlan.topButtons.mapNotNull(buttonByKey::get)
-        val topButtonBar = if (topToolbarItems.isNotEmpty()) buildToolbarDock(topToolbarItems) else null
+
+        // Top mode must not create a button dock. The optional dock belongs to
+        // Button-bar and Split modes and is added only after the WebView container.
         val bottomToolbarItems: List<View> = toolbarPlan.bottomButtons.mapNotNull(buttonByKey::get) +
             if (moreAtBottom) listOf(moreButton) else emptyList()
         val bottomButtonBar = if (bottomToolbarItems.isNotEmpty()) buildToolbarDock(bottomToolbarItems) else null
 
         root.addView(topRow, LinearLayout.LayoutParams(-1, UiKit.touchTargetDp(this, 48)))
-        topButtonBar?.let { dock -> root.addView(dock, LinearLayout.LayoutParams(-1, UiKit.touchTargetDp(this, 50)).apply {
-            leftMargin = dp(8); rightMargin = dp(8); topMargin = dp(2); bottomMargin = dp(3)
-        }) }
         desktopTabsHost = if (adaptiveLayoutSpec.showHorizontalTabStrip) {
             val host = LinearLayout(this).apply {
                 orientation = LinearLayout.HORIZONTAL
@@ -3744,13 +3745,8 @@ open class BrowserActivity : MilaActivity(), ProfileSessionOwner {
         }
         panel.addView(searchRow, LinearLayout.LayoutParams(-1, -2))
         hideAddressSuggestions()
-        addressSuggestionPopup = PopupWindow(panel, address.width.coerceAtLeast(dp(220)), -2, false).apply {
-            isOutsideTouchable = true
-            isFocusable = false
-            setBackgroundDrawable(UiKit.shape(Color.TRANSPARENT, 17f, context = this@BrowserActivity))
-            elevation = dp(8).toFloat()
+        addressSuggestionPopup = MilaSurfaceEngine.showInputSuggestions(this, address, panel).apply {
             setOnDismissListener { if (addressSuggestionPopup === this) addressSuggestionPopup = null }
-            showAsDropDown(address, 0, dp(4))
         }
     }
 

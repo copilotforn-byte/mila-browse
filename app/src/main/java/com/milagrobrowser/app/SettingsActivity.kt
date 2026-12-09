@@ -745,31 +745,6 @@ class SettingsActivity : MilaActivity() {
         WallpaperItem("wp_07", "Orchid"), WallpaperItem("wp_08", "Sandstone")
     ) + MilaWallpapers.gradients.map { WallpaperItem(it.id, it.title) }
 
-    private fun showSelectionPopup(
-        panel: View,
-        anchor: View,
-        widthDp: Int = 340,
-        maxHeightDp: Int = 540
-    ): android.widget.PopupWindow {
-        UiKit.quietTree(panel)
-        return MilaSurfaceEngine.showPanel(this, anchor, panel, widthDp, maxHeightDp)
-    }
-
-    private fun selectionPanel(title: String, close: () -> Unit): LinearLayout = LinearLayout(this).apply {
-        orientation = LinearLayout.VERTICAL
-        setPadding(dp(10), dp(8), dp(10), dp(10))
-        background = UiKit.shape(palette.elevated, 22f, palette.outline, context = this@SettingsActivity)
-        clipToOutline = true
-        addView(LinearLayout(this@SettingsActivity).apply {
-            orientation = LinearLayout.HORIZONTAL
-            gravity = Gravity.CENTER_VERTICAL
-            setPadding(dp(8), dp(2), dp(2), dp(9))
-            addView(UiKit.text(this@SettingsActivity, title, 14f, palette.text, false),
-                LinearLayout.LayoutParams(0, -2, 1f))
-            addView(UiKit.iconButton(this@SettingsActivity, R.drawable.ic_close, palette, "Close", 34) { close() })
-        }, LinearLayout.LayoutParams(-1, dp(42)))
-    }
-
     private fun chooseProfileColour(anchor: View) {
         val id = profileId ?: return
         val profile = Profiles.all(this).firstOrNull { it.id == id } ?: return
@@ -892,87 +867,30 @@ class SettingsActivity : MilaActivity() {
         } else listOf(WallpaperItem("", "Plain")) + wallpapers
         val uploaded = if (isProfileMode) {
             profileWallpaperDirectory().listFiles()?.filter { file ->
-                file.isFile && file.extension.equals("webp", true) && file.name.matches(Regex("wallpaper_[A-Za-z0-9_-]+\\.webp"))
+                file.isFile && file.extension.equals("webp", true) &&
+                    file.name.matches(Regex("wallpaper_[A-Za-z0-9_-]+\\.webp"))
             }?.sortedByDescending { it.lastModified() }?.map { file ->
                 WallpaperItem("custom:${file.name}", file.nameWithoutExtension.removePrefix("wallpaper_").take(8).let { "Uploaded · $it" })
             }.orEmpty()
         } else emptyList()
-        val items = builtIns + uploaded
-        val grid = GridView(this).apply {
-            numColumns = 3
-            horizontalSpacing = dp(8); verticalSpacing = dp(8)
-            columnWidth = dp(100); stretchMode = GridView.STRETCH_COLUMN_WIDTH
-            setPadding(dp(12), dp(12), dp(12), dp(12))
-            overScrollMode = View.OVER_SCROLL_NEVER
-        }
-        grid.adapter = object : BaseAdapter() {
-            override fun getCount() = items.size
-            override fun getItem(position: Int) = items[position]
-            override fun getItemId(position: Int) = position.toLong()
-            override fun getView(position: Int, convertView: View?, parent: android.view.ViewGroup): View {
-                val item = items[position]
-                val frame = (convertView as? FrameLayout) ?: FrameLayout(this@SettingsActivity).apply {
-                    layoutParams = FrameLayout.LayoutParams(-1, dp(132))
-                    background = UiKit.shape(palette.elevated, 15f, palette.outline, context = this@SettingsActivity)
-                    clipToOutline = true
-                    addView(ImageView(this@SettingsActivity).apply { scaleType = ImageView.ScaleType.CENTER_CROP; tag = "wall" }, FrameLayout.LayoutParams(-1, -1))
-                    addView(View(this@SettingsActivity).apply { setBackgroundColor(0x55000000); tag = "shade" }, FrameLayout.LayoutParams(-1, -1))
-                    addView(TextView(this@SettingsActivity).apply {
-                        tag = "label"; setTextColor(Color.WHITE); textSize = 11f; gravity = Gravity.BOTTOM or Gravity.CENTER_HORIZONTAL
-                        setPadding(dp(4), 0, dp(4), dp(9)); maxLines = 2
-                    }, FrameLayout.LayoutParams(-1, -1))
-                }
-                val image = frame.findViewWithTag<ImageView>("wall")
-                val gradient = MilaWallpapers.find(item.id)
-                if (gradient != null) {
-                    image.setImageBitmap(null)
-                    image.background = android.graphics.drawable.GradientDrawable(
-                        android.graphics.drawable.GradientDrawable.Orientation.TL_BR,
-                        intArrayOf(gradient.start.toColorInt(), gradient.middle.toColorInt(), gradient.end.toColorInt())
-                    )
-                } else if (item.id.isNotBlank()) {
-                    image.background = null
-                    image.setImageBitmap(loadWallpaperThumb(item.id))
-                } else {
-                    image.setImageDrawable(null)
-                    image.background = null
-                    image.setBackgroundColor(palette.field)
-                }
-                frame.findViewWithTag<TextView>("label").text = if (item.id == current) "✓  ${item.title}" else item.title
-                frame.foreground = if (item.id == current) UiKit.shape(Color.TRANSPARENT, 15f, palette.accent, 2, this@SettingsActivity) else null
-                return frame
-            }
-        }
-        var wallpaperPopup: android.widget.PopupWindow? = null
-        val panel = selectionPanel("Home wallpaper") { wallpaperPopup?.dismiss() }
-        if (isProfileMode) {
-            val upload = TextView(this).apply {
-                text = getString(R.string.upload_wallpaper)
-                textSize = 13f
-                gravity = Gravity.CENTER
-                setTypeface(typeface, Typeface.BOLD)
-                setTextColor(palette.accent)
-                background = UiKit.shape(palette.accentSoft, 15f, null, context = this@SettingsActivity)
-                setPadding(dp(14), dp(12), dp(14), dp(12))
-                UiKit.quiet(this)
-                setOnClickListener {
-                    wallpaperPopup?.dismiss()
-                    chooseProfileWallpaper()
-                }
-            }
-            panel.addView(upload, LinearLayout.LayoutParams(-1, dp(46)).apply {
-                leftMargin = dp(12); rightMargin = dp(12); topMargin = dp(10)
-            })
-        }
-        panel.addView(grid, LinearLayout.LayoutParams(-1, dp(if (isProfileMode) 350 else 330)))
-        grid.setOnItemClickListener { _, _, position, _ ->
-            val item = items[position]
-            if (isProfileMode) updateProfile { copy(homeWallpaper = item.id) }
-            else AppPrefs.putString(this, "home_wallpaper", item.id)
-            wallpaperPopup?.dismiss()
-            buildScreen()
-        }
-        wallpaperPopup = showSelectionPopup(panel, selectionAnchor ?: root, widthDp = 348, maxHeightDp = 540)
+        val choices = (builtIns + uploaded).map { MilaSurfaceEngine.WallpaperChoice(it.id, it.title) }
+        MilaSurfaceEngine.showWallpaperPicker(
+            context = this,
+            anchor = selectionAnchor?.takeIf { it.isAttachedToWindow } ?: root,
+            palette = palette,
+            title = "Home wallpaper",
+            choices = choices,
+            selectedId = current,
+            loadThumbnail = ::loadWallpaperThumb,
+            onChoose = { id ->
+                if (isProfileMode) updateProfile { copy(homeWallpaper = id) }
+                else AppPrefs.putString(this, "home_wallpaper", id)
+                buildScreen()
+            },
+            uploadLabel = if (isProfileMode) getString(R.string.upload_wallpaper) else null,
+            onUpload = if (isProfileMode) ::chooseProfileWallpaper else null,
+            maxHeightDp = 540
+        )
     }
 
     private fun loadWallpaperThumb(id: String): Bitmap? = runCatching {
@@ -995,8 +913,8 @@ class SettingsActivity : MilaActivity() {
     private fun wallpaperLabel(): String = AppPrefs.string(this, "home_wallpaper", "").let { id -> if (id.isBlank()) "Plain" else wallpaperName(id) }
 
     private fun chooseToolbarLayout() {
-        val labels = arrayOf("Top bar", "Bottom bar", "Split bar")
-        val values = arrayOf("top", "bottom", "split")
+        val labels = arrayOf("Top bar", "Button bar", "Split bar")
+        val values = arrayOf("top", "buttons", "split")
         val current = BrowserToolbarEngine.resolve(
             AppPrefs.string(this, "toolbar_layout", "top"),
             enabledButtons = emptySet(),
@@ -1147,107 +1065,16 @@ class SettingsActivity : MilaActivity() {
         initial: BooleanArray,
         onApply: (BooleanArray) -> Unit
     ) {
-        if (labels.isEmpty()) return
-        val checked = initial.copyOf()
-        val panel = LinearLayout(this).apply {
-            orientation = LinearLayout.VERTICAL
-            setPadding(dp(9), dp(8), dp(9), dp(9))
-            background = UiKit.shape(palette.elevated, 22f, palette.outline, context = this@SettingsActivity)
-            clipToOutline = true
-        }
-        panel.addView(UiKit.text(this, title, 14f, palette.text, true).apply {
-            setPadding(dp(11), dp(7), dp(11), dp(10))
-        })
-        val rows = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
-        val rowViews = ArrayList<LinearLayout>(labels.size)
-        val checkViews = ArrayList<ImageView>(labels.size)
-        labels.forEachIndexed { index, label ->
-            val row = LinearLayout(this).apply {
-                orientation = LinearLayout.HORIZONTAL
-                gravity = Gravity.CENTER_VERTICAL
-                minimumHeight = dp(44)
-                setPadding(dp(11), dp(5), dp(10), dp(5))
-                isClickable = true
-                isFocusable = true
-                UiKit.quiet(this)
-            }
-            val optionIcon = ImageView(this).apply {
-                setImageResource(selectionIconFor(title, index, label))
-                imageTintList = android.content.res.ColorStateList.valueOf(palette.muted)
-                scaleType = ImageView.ScaleType.FIT_CENTER
-            }
-            row.addView(optionIcon, LinearLayout.LayoutParams(dp(19), dp(19)).apply { rightMargin = dp(11) })
-            row.addView(UiKit.text(this, label, 13f, palette.text, false), LinearLayout.LayoutParams(0, -2, 1f))
-            val check = ImageView(this).apply {
-                setImageResource(if (checked[index]) R.drawable.ic_check_circle else R.drawable.ic_radio_button_unchecked)
-                imageTintList = android.content.res.ColorStateList.valueOf(if (checked[index]) palette.accent else palette.muted)
-                scaleType = ImageView.ScaleType.FIT_CENTER
-            }
-            row.addView(check, LinearLayout.LayoutParams(dp(21), dp(21)))
-            row.setOnClickListener {
-                checked[index] = !checked[index]
-                check.setImageResource(if (checked[index]) R.drawable.ic_check_circle else R.drawable.ic_radio_button_unchecked)
-                check.imageTintList = android.content.res.ColorStateList.valueOf(if (checked[index]) palette.accent else palette.muted)
-                row.background = if (checked[index]) UiKit.selectedBackground(this, palette, 13f)
-                    else UiKit.shape(Color.TRANSPARENT, 13f, null, context = this@SettingsActivity)
-            }
-            row.background = if (checked[index]) UiKit.selectedBackground(this, palette, 13f)
-                else UiKit.shape(Color.TRANSPARENT, 13f, null, context = this@SettingsActivity)
-            rows.addView(row, LinearLayout.LayoutParams(-1, dp(44)))
-            rowViews += row
-            checkViews += check
-        }
-        val scroll = ScrollView(this).apply {
-            overScrollMode = View.OVER_SCROLL_NEVER
-            isVerticalScrollBarEnabled = false
-            addView(rows, ViewGroup.LayoutParams(-1, -2))
-        }
-        val maxListHeight = dp(390).coerceAtMost(resources.displayMetrics.heightPixels - dp(220))
-        panel.addView(scroll, LinearLayout.LayoutParams(-1, maxListHeight.coerceAtLeast(dp(150))))
-        val actions = LinearLayout(this).apply {
-            orientation = LinearLayout.HORIZONTAL
-            gravity = Gravity.CENTER_VERTICAL
-            setPadding(dp(2), dp(9), dp(2), 0)
-        }
-        fun actionButton(label: String, emphasized: Boolean, action: () -> Unit): TextView = UiKit.text(
-            this, label, 12f, if (emphasized) UiKit.onAccent(palette) else palette.accent, true
-        ).apply {
-            gravity = Gravity.CENTER
-            minHeight = dp(40)
-            background = UiKit.rippleBackground(
-                this@SettingsActivity, palette,
-                if (emphasized) palette.accent else palette.accentSoft, 13f
-            )
-            setPadding(dp(10), dp(6), dp(10), dp(6))
-            UiKit.quiet(this)
-            setOnClickListener { action() }
-        }
-        val selectAll = actionButton("All", false) {
-            checked.fill(true)
-            labels.indices.forEach { index ->
-                checkViews[index].setImageResource(R.drawable.ic_check_circle)
-                checkViews[index].imageTintList = android.content.res.ColorStateList.valueOf(palette.accent)
-                rowViews[index].background = UiKit.selectedBackground(this, palette, 13f)
-            }
-        }
-        val clear = actionButton("None", false) {
-            checked.fill(false)
-            labels.indices.forEach { index ->
-                checkViews[index].setImageResource(R.drawable.ic_radio_button_unchecked)
-                checkViews[index].imageTintList = android.content.res.ColorStateList.valueOf(palette.muted)
-                rowViews[index].background = UiKit.shape(Color.TRANSPARENT, 13f, null, context = this@SettingsActivity)
-            }
-        }
-        lateinit var popup: android.widget.PopupWindow
-        val cancel = actionButton("Cancel", false) { popup.dismiss() }
-        val apply = actionButton("Apply", true) { popup.dismiss(); onApply(checked.copyOf()) }
-        actions.addView(selectAll, LinearLayout.LayoutParams(0, -2, 1f).apply { rightMargin = dp(5) })
-        actions.addView(clear, LinearLayout.LayoutParams(0, -2, 1f).apply { rightMargin = dp(5) })
-        actions.addView(cancel, LinearLayout.LayoutParams(0, -2, 1f).apply { rightMargin = dp(5) })
-        actions.addView(apply, LinearLayout.LayoutParams(0, -2, 1f))
-        panel.addView(actions, LinearLayout.LayoutParams(-1, -2))
-        val anchor = selectionAnchor?.takeIf { it.isAttachedToWindow } ?: root
-        popup = MilaSurfaceEngine.showPanel(this, anchor, panel, widthDp = 304, maxHeightDp = 540)
+        MilaSurfaceEngine.showMultiSelect(
+            context = this,
+            anchor = selectionAnchor?.takeIf { it.isAttachedToWindow } ?: root,
+            palette = palette,
+            title = title,
+            labels = labels,
+            initial = initial,
+            onApply = onApply,
+            maxHeightDp = 540
+        )
     }
 
     private fun chooseMoreTrigger() {
@@ -1618,7 +1445,7 @@ class SettingsActivity : MilaActivity() {
 
     private fun searchLabel(value: String) = SearchEngineCatalog.label(value)
     private fun shortUrl(value: String): String = value.removePrefix("https://").removePrefix("http://").let { if (it.length > 28) it.take(25) + "…" else it }
-    private fun toolbarLayoutLabel() = when (AppPrefs.string(this, "toolbar_layout", "top")) { "buttons", "bottom", "bottom_bar" -> "Bottom bar"; "split", "split_bar" -> "Split bar"; else -> "Top bar" }
+    private fun toolbarLayoutLabel() = when (BrowserToolbarEngine.resolve(AppPrefs.string(this, "toolbar_layout", "top"), emptySet(), "top", false).mode) { "buttons" -> "Button bar"; "split" -> "Split bar"; else -> "Top bar" }
     private fun themeLabel() = when (AppPrefs.string(this, "theme", "system")) { "light" -> "Light"; "dark" -> "Dark"; "amoled" -> "AMOLED"; else -> "System" }
     private fun accentLabel() =
         Palette.ACCENT_NAMES[AppPrefs.int(this, "accent", 0).coerceIn(Palette.ACCENT_NAMES.indices)]

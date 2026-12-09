@@ -202,7 +202,7 @@ internal class MilaBackDispatcher(
     }
 }
 
-/** Edge-to-edge layout with IME-aware resize; the system keyboard owns its own position. */
+/** Compatibility facade for the shared edge-to-edge and stable-IME-inset policy. */
 internal object MilaWindowInsets {
     fun install(
         root: View,
@@ -210,31 +210,7 @@ internal object MilaWindowInsets {
         baseTop: Int = 0,
         baseRight: Int = 0,
         baseBottom: Int = 0
-    ) {
-        root.setOnApplyWindowInsetsListener { view, insets ->
-            if (Build.VERSION.SDK_INT >= 30) {
-                val system = insets.getInsets(
-                    WindowInsets.Type.systemBars() or WindowInsets.Type.displayCutout()
-                )
-                view.setPadding(
-                    baseLeft + system.left,
-                    baseTop + system.top,
-                    baseRight + system.right,
-                    baseBottom + system.bottom
-                )
-            } else {
-                @Suppress("DEPRECATION")
-                view.setPadding(
-                    baseLeft + insets.systemWindowInsetLeft,
-                    baseTop + insets.systemWindowInsetTop,
-                    baseRight + insets.systemWindowInsetRight,
-                    baseBottom + insets.systemWindowInsetBottom
-                )
-            }
-            insets
-        }
-        root.requestApplyInsets()
-    }
+    ) = MilaSurfaceEngine.installWindowInsets(root, baseLeft, baseTop, baseRight, baseBottom)
 
     fun isVisible(window: Window): Boolean {
         if (Build.VERSION.SDK_INT >= 30) {

@@ -1,4 +1,4 @@
-# Mila Browse 0.20.62
+# Mila Browse 0.20.63
 
 Mila Browse is a native Android browser built on the device's Android System WebView. The engine is supplied by Android / the installed WebView provider; Mila Browse does not bundle a second Chromium engine.
 
@@ -28,10 +28,16 @@ Blob URLs are not advertised as supported by the HTTP DownloadManager path.
 
 The profile dashboard supports Grid, Apps and List views with the website favicon as the only icon artwork, clipped to a rounded square without a coloured tile. Website favicons appear throughout profile cards, tabs, bookmarks, recent pages and Quick Access, using cached PNG/WebP sources. The profile icon picker includes a searchable site catalog and custom website favicon entry. The start page uses each profile’s live accent palette and removes its section arrows. App tint has three ordered strengths: Soft, Medium and Strong (maximum). The launcher, profile bootstrap, Recents task card and app header use the December 8 glossy gradient ribbon mark as a transparent foreground with no baked-in tile. Android applies the rounded adaptive-icon mask over the AMOLED dark launcher background; the OS app-launch splash remains dark. The Android Material VectorDrawable pack contains 97 alphabetically catalogued resources with its Apache-2.0 attribution retained.
 
+## Shared native UI engine — 0.20.63
+
+- `MilaSurfaceEngine` owns the native visual primitives and component renderers: shapes, gradients, ripples, cards, settings headers/rows/toggles, chips, editor fields, action buttons, dialogs, floating menus, selections, multi-selects, colour palettes, wallpaper galleries, and anchored/input popups.
+- `MilaComponents` and `UiKit` are compatibility facades for older call sites. They delegate rendering and geometry into the same engine; they do not maintain separate card, dialog or popup implementations.
+- The shared engine also applies the app window surface, edge-to-edge system bars, activity transitions and stable system-bar insets. Android 9/10 bottom padding uses the stable navigation inset rather than an IME-sensitive bottom inset.
+
 ## Native interface and navigation
 
-- Top, Bottom and Split toolbar layouts now share one layout policy. Top uses a dedicated evenly spaced navigation dock beneath the address row; Bottom docks the controls below the WebView; Split reserves Back/Tabs above and Forward/Home/New tab below. The legacy `buttons` preference migrates to Bottom.
-- Browser windows use the OS input method without an in-app keyboard. The browser window uses a fixed IME adjustment policy so the bottom dock is not resized into the keyboard area; form-based screens retain normal resize behavior.
+- Top, Button and Split toolbar layouts share one layout policy. Top has only the normal address row with Back/Tabs; it never adds a second button dock. Button-bar places the selected navigation controls in a dock below the WebView, while Split keeps Back/Tabs above and Forward/Home/New tab below. More-button placement remains an independent preference. Legacy `bottom` values are accepted as Button-bar aliases.
+- Browser windows use the OS input method without an in-app keyboard. The browser window uses a fixed IME adjustment policy; system-bar insets never add keyboard height to the bottom dock on Android 9/10 or newer. Form dialogs retain normal resize behavior.
 - Native dialogs, anchored menus, selections, colour pickers and panels route through one palette/geometry surface engine. Profile Grid, Apps and List layouts have separate rendering modes; Apps is an icon-first transparent launcher grid.
 - WebView-provided 16px favicons are not enlarged as app icons. The loader checks high-resolution touch icons and PNG/WebP alternatives, rejects undersized images and retains a host-specific cache.
 
@@ -52,7 +58,7 @@ Some identity providers reject OAuth requests inside embedded WebViews. In parti
 ```
 
 - Application ID: `com.milagrobrowser.app`
-- Version: `0.20.62` (versionCode 92)
+- Version: `0.20.63` (versionCode 93)
 - Minimum Android: 9 (API 28)
 
 ## Verification
