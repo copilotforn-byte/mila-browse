@@ -26,175 +26,6 @@ import android.widget.FrameLayout
 import android.widget.GridLayout
 import android.content.res.ColorStateList
 
-/** Small native design system: immediate controls, no motion and no heavyweight UI runtime. */
-data class Palette(
-    val background: Int,
-    val surface: Int,
-    val elevated: Int,
-    val text: Int,
-    val muted: Int,
-    val outline: Int,
-    val accent: Int,
-    val accentSoft: Int,
-    val field: Int,
-    val danger: Int,
-    val isDark: Boolean,
-    val secondaryAccent: Int = accent,
-    val accentEnd: Int = secondaryAccent
-) {
-    companion object {
-        val ACCENTS = intArrayOf(
-            Color.rgb(8, 127, 111),    // Mint
-            Color.rgb(0, 105, 119),    // Ocean
-            Color.rgb(0, 121, 107),    // Teal
-            Color.rgb(0, 124, 145),    // Cyan
-            Color.rgb(2, 119, 189),    // Sky
-            Color.rgb(26, 115, 232),   // Blue
-            Color.rgb(36, 85, 197),    // Royal
-            Color.rgb(57, 73, 171),    // Indigo
-            Color.rgb(94, 53, 177),    // Violet
-            Color.rgb(123, 31, 162),   // Purple
-            Color.rgb(142, 36, 170),   // Orchid
-            Color.rgb(173, 20, 87),    // Magenta
-            Color.rgb(194, 24, 91),    // Rose
-            Color.rgb(197, 34, 31),    // Red
-            Color.rgb(216, 67, 21),    // Coral
-            Color.rgb(230, 81, 0),     // Orange
-            Color.rgb(154, 103, 0),    // Amber
-            Color.rgb(102, 124, 0),    // Olive
-            Color.rgb(46, 125, 50),    // Green
-            Color.rgb(69, 90, 100)     // Slate
-        )
-        val ACCENT_NAMES = arrayOf(
-            "Mint", "Ocean", "Teal", "Cyan", "Sky", "Blue", "Royal", "Indigo", "Violet", "Purple",
-            "Orchid", "Magenta", "Rose", "Red", "Coral", "Orange", "Amber", "Olive", "Green", "Slate", "System"
-        )
-        val DYNAMIC_ACCENT_INDEX = ACCENTS.size
-
-        /** Android 12+ wallpaper-derived tonal accents; older devices keep a safe blue fallback. */
-        private fun systemAccentColors(context: Context): Triple<Int, Int, Int>? {
-            if (Build.VERSION.SDK_INT < 31) return null
-            return runCatching {
-                Triple(
-                    context.getColor(android.R.color.system_accent1_500),
-                    context.getColor(android.R.color.system_accent2_500),
-                    context.getColor(android.R.color.system_accent3_500)
-                )
-            }.getOrNull()
-        }
-
-
-        // Four predictable tonal-strength levels shared by native surfaces and WebView home.
-        val INTENSITY_LEVEL_NAMES = MilaColorEngine.TINT_NAMES
-        private val INTENSITY_TINTS = floatArrayOf(0.10f, 0.38f, 0.68f, 0.84f)
-
-        fun tintIndex(context: Context): Int {
-            val prefs = MilaPreferences.get(context, "mila_browse_settings", Context.MODE_PRIVATE)
-            val current = prefs.getInt("accent_intensity_v3", -1)
-            if (current in INTENSITY_TINTS.indices) return current
-            val old = prefs.getInt("accent_intensity_v2", -1)
-            val legacy = prefs.getInt("accent_intensity", 1).coerceIn(0, 3)
-            val migrated = when { old >= 12 -> 2; old >= 4 -> 1; old >= 0 -> 0; legacy >= 3 -> 2; legacy == 2 -> 2; legacy == 1 -> 1; else -> 0 }
-            prefs.edit { putInt("accent_intensity_v3", migrated) }
-            return migrated
-        }
-
-        fun tintStrength(context: Context): Float = MilaColorEngine.tintStrength(tintIndex(context))
-
-        fun from(context: Context, accentOverride: Int? = null): Palette {
-            val prefs = MilaPreferences.get(context, "mila_browse_settings", Context.MODE_PRIVATE)
-            val mode = prefs.getString("theme", "system") ?: "system"
-            val dark = isDarkMode(context, mode)
-            val accentIndex = (accentOverride ?: prefs.getInt("accent", 0)).coerceIn(ACCENTS.indices.first, DYNAMIC_ACCENT_INDEX)
-            // A profile's explicit colour takes priority over the app-wide dynamic
-            // preference; the System swatch remains available as a per-profile choice.
-            val dynamicEnabled = if (accentOverride == null) prefs.getBoolean("dynamic_color", false) else accentIndex == DYNAMIC_ACCENT_INDEX
-            val useSystemPalette = MilaColorEngine.shouldUseSystemPalette(
-                Build.VERSION.SDK_INT, dynamicEnabled, accentIndex, DYNAMIC_ACCENT_INDEX
-            )
-            val dynamicColors = if (useSystemPalette) systemAccentColors(context) else null
-            val savedManualAccent = prefs.getInt("last_manual_accent", 5)
-            val baseAccentIndex = if (dynamicEnabled || accentIndex == DYNAMIC_ACCENT_INDEX) {
-                MilaColorEngine.fallbackAccentIndex(accentIndex, DYNAMIC_ACCENT_INDEX, savedManualAccent, ACCENTS.size)
-            } else accentIndex
-            val accent = dynamicColors?.first ?: ACCENTS[baseAccentIndex]
-            val hsv = FloatArray(3)
-            Color.colorToHSV(accent, hsv)
-            val middleHsv = hsv.copyOf().apply {
-                this[0] = (this[0] + 34f) % 360f
-                this[1] = (this[1] * 0.98f).coerceIn(0.68f, 1f)
-                this[2] = (this[2] * 1.06f).coerceIn(0.64f, 1f)
-            }
-            val endHsv = hsv.copyOf().apply {
-                this[0] = (this[0] + 76f) % 360f
-                this[1] = (this[1] * 0.94f).coerceIn(0.62f, 1f)
-                this[2] = (this[2] * 0.96f).coerceIn(0.56f, 1f)
-            }
-            val middle = dynamicColors?.second ?: Color.HSVToColor(middleHsv)
-            val end = dynamicColors?.third ?: Color.HSVToColor(endHsv)
-            val tint = tintStrength(context)
-            // A warm, muted neutral base keeps the website visually dominant. Accent
-            // intensity changes the tonal surfaces in measurable steps; bright accents
-            // are reserved for selected/active controls rather than every container.
-            val highContrast = prefs.getBoolean("accessibility_high_contrast", false)
-            val amoled = mode == "amoled"
-            val lightBackground = Color.rgb(239, 242, 246)
-            val lightSurface = Color.rgb(247, 248, 250)
-            val lightElevated = Color.rgb(251, 251, 252)
-            val lightField = Color.rgb(230, 235, 241)
-            val darkBackground = if (amoled) Color.rgb(12, 14, 17) else Color.rgb(28, 32, 38)
-            val darkSurface = if (amoled) Color.rgb(20, 23, 28) else Color.rgb(36, 41, 48)
-            val darkElevated = if (amoled) Color.rgb(25, 29, 35) else Color.rgb(45, 51, 60)
-            val darkField = if (amoled) Color.rgb(26, 30, 36) else Color.rgb(43, 49, 58)
-            val surfaceTint = 0.02f + tint * 0.16f
-            val fieldTint = 0.03f + tint * 0.18f
-            val accentSurface = if (dark) {
-                blend(Color.rgb(36, 41, 48), accent, 0.10f + tint * 0.20f)
-            } else {
-                blend(Color.rgb(247, 248, 250), accent, 0.06f + tint * 0.20f)
-            }
-            return if (dark) Palette(
-                background = if (amoled) Color.BLACK else blend(darkBackground, accent, 0.018f + tint * 0.055f),
-                surface = blend(darkSurface, accent, surfaceTint),
-                elevated = blend(darkElevated, middle, surfaceTint * 0.72f),
-                text = Color.rgb(237, 240, 244),
-                muted = if (highContrast) Color.rgb(221, 226, 234) else Color.rgb(174, 183, 194),
-                outline = if (highContrast) Color.rgb(126, 139, 153) else blend(Color.rgb(65, 75, 87), middle, tint * 0.16f),
-                accent = accent, accentSoft = accentSurface,
-                field = blend(darkField, accent, fieldTint),
-                danger = Color.rgb(255, 133, 139), isDark = true,
-                secondaryAccent = middle, accentEnd = end
-            ) else Palette(
-                background = blend(lightBackground, accent, 0.018f + tint * 0.06f),
-                surface = blend(lightSurface, accent, surfaceTint),
-                elevated = blend(lightElevated, middle, surfaceTint * 0.65f),
-                text = Color.rgb(31, 38, 46),
-                muted = if (highContrast) Color.rgb(66, 75, 86) else Color.rgb(101, 112, 124),
-                outline = if (highContrast) Color.rgb(151, 162, 174) else blend(Color.rgb(216, 222, 229), middle, tint * 0.14f),
-                accent = accent, accentSoft = accentSurface,
-                field = blend(lightField, accent, fieldTint),
-                danger = Color.rgb(184, 55, 68), isDark = false,
-                secondaryAccent = middle, accentEnd = end
-            )
-        }
-
-        fun isDarkMode(context: Context, modeOverride: String? = null): Boolean {
-            val mode = modeOverride ?: MilaPreferences.get(context, "mila_browse_settings", Context.MODE_PRIVATE).getString("theme", "system") ?: "system"
-            val systemDark = (context.resources.configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK) == Configuration.UI_MODE_NIGHT_YES
-            return when (mode) { "dark", "amoled" -> true; "light" -> false; else -> systemDark }
-        }
-
-        private fun blend(a: Int, b: Int, ratio: Float): Int {
-            val inverse = 1f - ratio
-            return Color.rgb(
-                (Color.red(a) * inverse + Color.red(b) * ratio).toInt(),
-                (Color.green(a) * inverse + Color.green(b) * ratio).toInt(),
-                (Color.blue(a) * inverse + Color.blue(b) * ratio).toInt()
-            )
-        }
-    }
-}
-
 object UiKit {
     private val ACCENT_THEME_OVERLAYS = intArrayOf(
         R.style.MilaAccentMint, R.style.MilaAccentOcean, R.style.MilaAccentTeal, R.style.MilaAccentCyan,
@@ -212,12 +43,9 @@ object UiKit {
         activity.theme.applyStyle(ACCENT_THEME_OVERLAYS[selected], true)
     }
 
-    fun dp(context: Context, value: Int): Int {
-        val densityMode = MilaPreferences.get(context, "mila_browse_settings", Context.MODE_PRIVATE)
-            .getInt("density", 1).coerceIn(0, 2)
-        val densityFactor = when (densityMode) { 0 -> 0.90f; 2 -> 1.08f; else -> 1f }
-        return (value * densityFactor * context.resources.displayMetrics.density).toInt()
-    }
+    fun dp(context: Context, value: Int): Int = MilaDesignSystem.dp(context, value)
+
+    fun dp(context: Context, value: Float): Float = MilaDesignSystem.dp(context, value)
 
     /** Accessibility enlarges interactive hit targets only; it must not scale gutters or cards. */
     fun touchTargetDp(context: Context, value: Int, minimumDp: Int = 48): Int {
@@ -281,8 +109,7 @@ object UiKit {
     fun text(context: Context, value: CharSequence, size: Float, color: Int, bold: Boolean = false): TextView =
         TextView(context).apply {
             text = value
-            val scale = MilaPreferences.get(context, "mila_browse_settings", Context.MODE_PRIVATE).getInt("app_text_scale", 100).coerceIn(85, 120) / 100f
-            textSize = size * scale
+            textSize = MilaDesignSystem.scaledTextSize(context, size)
             setTextColor(color)
             val boldInterface = MilaPreferences.get(context, "mila_browse_settings", Context.MODE_PRIVATE)
                 .getBoolean("accessibility_bold_text", false)
@@ -297,10 +124,10 @@ object UiKit {
         return dp(context, inset.coerceAtLeast(minInsetDp))
     }
 
-    fun surfaceBackground(context: Context, palette: Palette, radiusDp: Float = 16f): GradientDrawable =
+    fun surfaceBackground(context: Context, palette: Palette, radiusDp: Float = MilaDesignTokens.Radius.CARD): GradientDrawable =
         MilaSurfaceEngine.surfaceBackground(context, palette, radiusDp)
 
-    fun selectedBackground(context: Context, palette: Palette, radiusDp: Float = 14f): GradientDrawable =
+    fun selectedBackground(context: Context, palette: Palette, radiusDp: Float = MilaDesignTokens.Radius.CONTROL): GradientDrawable =
         MilaSurfaceEngine.selectedBackground(context, palette, radiusDp)
 
     fun dividerColor(palette: Palette): Int = palette.outline

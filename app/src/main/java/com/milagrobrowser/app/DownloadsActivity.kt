@@ -235,7 +235,7 @@ class DownloadsActivity : MilaActivity() {
         groups.forEach { (day, group) ->
             val label = TextView(this).apply {
                 text = day
-                textSize = 11f
+                textSize = MilaDesignSystem.scaledTextSize(this@DownloadsActivity, 11f)
                 typeface = Typeface.DEFAULT_BOLD
                 setTextColor(palette.muted)
                 setPadding(dp(4), dp(8), dp(4), dp(8))
@@ -251,7 +251,7 @@ class DownloadsActivity : MilaActivity() {
         val complete = item.status == DownloadManager.STATUS_SUCCESSFUL
         val failed = item.status == DownloadManager.STATUS_FAILED
         val apk = DownloadRepository.mimeType(item) == "application/vnd.android.package-archive" || item.title.endsWith(".apk", true)
-        val card = MilaComponents.card(this, palette, radiusDp = 16f, horizontalPaddingDp = 12) {
+        val card = MilaComponents.card(this, palette, radiusDp = MilaDesignTokens.Radius.CARD, horizontalPaddingDp = MilaDesignTokens.Space.MD) {
             setPadding(dp(12), dp(11), dp(10), dp(10))
         }
         val head = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL }
@@ -272,7 +272,7 @@ class DownloadsActivity : MilaActivity() {
         titles.addView(UiKit.text(this, item.title, 13.5f, palette.text, true).apply { maxLines = 1; ellipsize = android.text.TextUtils.TruncateAt.END })
         val detail = TextView(this).apply {
             text = getString(R.string.download_status_and_size, statusText(item), sizeText(item))
-            textSize = 10.5f
+            textSize = MilaDesignSystem.scaledTextSize(this@DownloadsActivity, 10.5f)
             setTextColor(if (failed) palette.danger else palette.muted)
             setPadding(0, dp(4), 0, 0)
             maxLines = 1

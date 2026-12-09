@@ -463,7 +463,7 @@ open class BrowserActivity : MilaActivity(), ProfileSessionOwner {
         address = MilaComponents.searchField(this, palette, "Search or enter URL").apply {
             setSingleLine(true)
             ellipsize = android.text.TextUtils.TruncateAt.END
-            textSize = if (resources.configuration.screenWidthDp < 380) 12.5f else 14f
+            textSize = MilaDesignSystem.scaledTextSize(this@BrowserActivity, if (resources.configuration.screenWidthDp < 380) 12.5f else 14f)
             setPadding(dp(9), 0, dp(7), 0)
             imeOptions = EditorInfo.IME_ACTION_GO
             inputType = android.text.InputType.TYPE_CLASS_TEXT or android.text.InputType.TYPE_TEXT_VARIATION_URI
@@ -1071,7 +1071,7 @@ open class BrowserActivity : MilaActivity(), ProfileSessionOwner {
         val retry = TextView(this).apply {
             text = getString(R.string.try_again)
             gravity = Gravity.CENTER
-            textSize = 11.5f
+            textSize = MilaDesignSystem.scaledTextSize(this@BrowserActivity, 11.5f)
             typeface = android.graphics.Typeface.create("sans-serif-medium", android.graphics.Typeface.BOLD)
             setTextColor(UiKit.onAccent(palette))
             background = UiKit.shape(palette.accent, 12f, null, context = this@BrowserActivity)
@@ -1402,14 +1402,14 @@ open class BrowserActivity : MilaActivity(), ProfileSessionOwner {
             setPadding(dp(17), dp(8), dp(17), dp(5))
         }
         val titleInput = EditText(this).apply {
-            hint = "Website name"; setSingleLine(true); textSize = 15f
+            hint = "Website name"; setSingleLine(true); textSize = MilaDesignSystem.scaledTextSize(this@BrowserActivity, 15f)
             setTextColor(palette.text); setHintTextColor(palette.muted)
             setPadding(dp(15), dp(12), dp(15), dp(12))
             background = UiKit.inputBackground(this@BrowserActivity, palette, 15f)
             backgroundTintList = android.content.res.ColorStateList.valueOf(android.graphics.Color.TRANSPARENT)
         }
         val urlInput = EditText(this).apply {
-            hint = "https://example.com"; setSingleLine(true); textSize = 15f
+            hint = "https://example.com"; setSingleLine(true); textSize = MilaDesignSystem.scaledTextSize(this@BrowserActivity, 15f)
             setTextColor(palette.text); setHintTextColor(palette.muted)
             setPadding(dp(15), dp(12), dp(15), dp(12))
             background = UiKit.inputBackground(this@BrowserActivity, palette, 15f)

@@ -54,14 +54,20 @@ class MilaSwitch(
         }
 
     init {
-        minimumWidth = UiKit.dp(context, 56)
-        minimumHeight = UiKit.touchTargetDp(context, 48)
+        minimumWidth = UiKit.dp(context, MilaDesignTokens.Size.SWITCH_WIDTH)
+        minimumHeight = UiKit.touchTargetDp(context, MilaDesignTokens.Size.MIN_TOUCH_TARGET)
         isClickable = true
         isFocusable = true
         clipChildren = false
         clipToPadding = false
-        addView(track, LayoutParams(UiKit.dp(context, 50), UiKit.dp(context, 28), Gravity.CENTER))
-        addView(thumb, LayoutParams(UiKit.dp(context, 20), UiKit.dp(context, 20), Gravity.START or Gravity.CENTER_VERTICAL))
+        addView(track, LayoutParams(
+            UiKit.dp(context, MilaDesignTokens.Size.SWITCH_TRACK_WIDTH),
+            UiKit.dp(context, MilaDesignTokens.Size.SWITCH_TRACK_HEIGHT), Gravity.CENTER
+        ))
+        addView(thumb, LayoutParams(
+            UiKit.dp(context, MilaDesignTokens.Size.SWITCH_THUMB),
+            UiKit.dp(context, MilaDesignTokens.Size.SWITCH_THUMB), Gravity.START or Gravity.CENTER_VERTICAL
+        ))
         accessibilityDelegate = object : View.AccessibilityDelegate() {
             override fun onInitializeAccessibilityNodeInfo(host: View, info: AccessibilityNodeInfo) {
                 super.onInitializeAccessibilityNodeInfo(host, info)
@@ -78,11 +84,11 @@ class MilaSwitch(
     private fun renderState() {
         val trackFill = if (isChecked) palette.accent else palette.field
         val trackStroke = if (isChecked) palette.accent else palette.outline
-        track.background = MilaSurfaceEngine.shape(context, trackFill, 18f, trackStroke)
+        track.background = MilaSurfaceEngine.shape(context, trackFill, MilaDesignTokens.Size.SWITCH_TRACK_HEIGHT * 0.64f, trackStroke)
         thumb.background = MilaSurfaceEngine.shape(
             context,
             if (isChecked) UiKit.onAccent(palette) else palette.elevated,
-            20f,
+            MilaDesignTokens.Size.SWITCH_THUMB.toFloat(),
             if (isChecked) null else palette.outline
         )
         (thumb.layoutParams as? LayoutParams)?.let { params ->
@@ -109,16 +115,16 @@ class MilaSwitch(
  * Screen activities supply data and callbacks, never their own popup geometry.
  */
 internal object MilaSurfaceEngine {
-    const val ROUNDED_SQUARE_RADIUS_RATIO = 0.235f
-    const val RADIUS_CARD_DP = 19f
-    const val RADIUS_DIALOG_DP = 22f
-    const val RADIUS_CONTROL_DP = 14f
-    const val RADIUS_CHIP_DP = 100f
-    const val RADIUS_MENU_DP = 20f
-    const val PROFILE_APPS_ICON_SIZE_DP = 34
-    const val PROFILE_GRID_ICON_SIZE_DP = 42
-    const val PROFILE_LIST_ICON_SIZE_DP = 36
-    const val QUICK_ACCESS_ICON_SIZE_DP = 38
+    const val ROUNDED_SQUARE_RADIUS_RATIO = MilaDesignTokens.Radius.ROUNDED_SQUARE_RATIO
+    const val RADIUS_CARD_DP = MilaDesignTokens.Radius.CARD
+    const val RADIUS_DIALOG_DP = MilaDesignTokens.Radius.DIALOG
+    const val RADIUS_CONTROL_DP = MilaDesignTokens.Radius.CONTROL
+    const val RADIUS_CHIP_DP = MilaDesignTokens.Radius.CHIP
+    const val RADIUS_MENU_DP = MilaDesignTokens.Radius.MENU
+    const val PROFILE_APPS_ICON_SIZE_DP = MilaDesignTokens.Size.PROFILE_APPS_ICON
+    const val PROFILE_GRID_ICON_SIZE_DP = MilaDesignTokens.Size.PROFILE_GRID_ICON
+    const val PROFILE_LIST_ICON_SIZE_DP = MilaDesignTokens.Size.PROFILE_LIST_ICON
+    const val QUICK_ACCESS_ICON_SIZE_DP = MilaDesignTokens.Size.QUICK_ACCESS_ICON
 
     fun profileIconSizeDp(layout: String): Int = when (layout) {
         "list" -> PROFILE_LIST_ICON_SIZE_DP
@@ -196,8 +202,8 @@ internal object MilaSurfaceEngine {
     fun card(
         context: Context,
         palette: Palette,
-        radiusDp: Float = 16f,
-        horizontalPaddingDp: Int = 12,
+        radiusDp: Float = RADIUS_CARD_DP,
+        horizontalPaddingDp: Int = MilaDesignTokens.Space.MD,
         content: LinearLayout.() -> Unit
     ): LinearLayout = LinearLayout(context).apply {
         orientation = LinearLayout.VERTICAL
@@ -225,11 +231,11 @@ internal object MilaSurfaceEngine {
     ): LinearLayout = LinearLayout(context).apply {
         orientation = LinearLayout.HORIZONTAL
         gravity = Gravity.CENTER_VERTICAL
-        minimumHeight = UiKit.dp(context, 54)
+        minimumHeight = UiKit.touchTargetDp(context, MilaDesignTokens.Size.SETTINGS_ROW_MIN)
         setPadding(UiKit.dp(context, 2), UiKit.dp(context, 8), UiKit.dp(context, 2), UiKit.dp(context, 8))
         isClickable = true
         isFocusable = true
-        background = rowRipple(context, palette, Color.TRANSPARENT, 12f)
+        background = rowRipple(context, palette, Color.TRANSPARENT, MilaDesignTokens.Radius.ROW)
         addView(UiKit.text(context, title, 14f, palette.text), LinearLayout.LayoutParams(0, -2, 1f))
         if (value.isNotBlank()) {
             addView(UiKit.text(context, value, 12f, palette.muted).apply {
@@ -265,7 +271,7 @@ internal object MilaSurfaceEngine {
     ): LinearLayout = LinearLayout(context).apply {
         orientation = LinearLayout.HORIZONTAL
         gravity = Gravity.CENTER_VERTICAL
-        minimumHeight = UiKit.touchTargetDp(context, 54)
+        minimumHeight = UiKit.touchTargetDp(context, MilaDesignTokens.Size.SETTINGS_TOGGLE_ROW_MIN)
         setPadding(UiKit.dp(context, 10), UiKit.dp(context, 5), UiKit.dp(context, 7), UiKit.dp(context, 5))
         background = rowRipple(context, palette, Color.TRANSPARENT, 13f)
         isClickable = true
@@ -273,11 +279,11 @@ internal object MilaSurfaceEngine {
         val labels = LinearLayout(context).apply {
             orientation = LinearLayout.VERTICAL
             gravity = Gravity.CENTER_VERTICAL
-            addView(UiKit.text(context, title, 13.5f, palette.text, true).apply {
+            addView(UiKit.text(context, title, MilaDesignTokens.Type.BODY, palette.text, true).apply {
                 maxLines = 1
                 ellipsize = TextUtils.TruncateAt.END
             })
-            if (description.isNotBlank()) addView(UiKit.text(context, description, 10.5f, palette.muted).apply {
+            if (description.isNotBlank()) addView(UiKit.text(context, description, MilaDesignTokens.Type.CAPTION, palette.muted).apply {
                 maxLines = 2
                 ellipsize = TextUtils.TruncateAt.END
                 setPadding(0, UiKit.dp(context, 3), 0, 0)
@@ -307,7 +313,7 @@ internal object MilaSurfaceEngine {
         onClick: () -> Unit): LinearLayout = LinearLayout(context).apply {
         orientation = LinearLayout.HORIZONTAL
         gravity = Gravity.CENTER
-        minimumHeight = UiKit.dp(context, 42)
+        minimumHeight = UiKit.touchTargetDp(context, 42)
         setPadding(UiKit.dp(context, 12), 0, UiKit.dp(context, 13), 0)
         background = rowRipple(context, palette, palette.accent, 14f)
         val foreground = UiKit.onAccent(palette)
@@ -329,7 +335,7 @@ internal object MilaSurfaceEngine {
     fun choiceChip(context: Context, palette: Palette, label: String, selected: Boolean,
         onClick: () -> Unit): TextView = TextView(context).apply {
         text = label
-        textSize = 12f
+        textSize = MilaDesignSystem.scaledTextSize(context, MilaDesignTokens.Type.LABEL)
         typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
         gravity = Gravity.CENTER
         minHeight = UiKit.touchTargetDp(context, 36)
@@ -350,6 +356,79 @@ internal object MilaSurfaceEngine {
         view.contentDescription = "${view.text}${if (selected) ", selected" else ""}"
     }
 
+    /**
+     * Shared category pill used by settings and future native category rails.
+     * The activity owns the category data; this renderer owns icon geometry,
+     * padding, hit target, selected treatment and accessible state.
+     */
+    fun categoryChip(
+        context: Context,
+        palette: Palette,
+        label: String,
+        iconRes: Int,
+        selected: Boolean,
+        compact: Boolean = true,
+        onClick: () -> Unit
+    ): LinearLayout = LinearLayout(context).apply {
+        orientation = LinearLayout.HORIZONTAL
+        gravity = Gravity.CENTER_VERTICAL
+        val iconSize = if (compact) 26 else 30
+        val symbolSize = if (compact) 16 else 18
+        setPadding(
+            UiKit.dp(context, if (compact) 6 else 9), UiKit.dp(context, 4),
+            UiKit.dp(context, if (compact) 7 else 12), UiKit.dp(context, 4)
+        )
+        minimumHeight = UiKit.touchTargetDp(context, if (compact) 40 else 48)
+        val iconFrame = FrameLayout(context).apply {
+            tag = "mila_category_icon_frame"
+            background = roundedSquare(context, if (selected) palette.accent else palette.field, iconSize)
+            addView(ImageView(context).apply {
+                tag = "mila_category_icon"
+                setImageResource(iconRes)
+                imageTintList = ColorStateList.valueOf(if (selected) UiKit.onAccent(palette) else palette.muted)
+                scaleType = ImageView.ScaleType.CENTER_INSIDE
+            }, FrameLayout.LayoutParams(UiKit.dp(context, symbolSize), UiKit.dp(context, symbolSize), Gravity.CENTER))
+        }
+        addView(iconFrame, LinearLayout.LayoutParams(UiKit.dp(context, iconSize), UiKit.dp(context, iconSize)).apply {
+            rightMargin = UiKit.dp(context, if (compact) 4 else 9)
+        })
+        addView(UiKit.text(context, label, if (compact) 11.5f else 13f,
+            if (selected) palette.accent else palette.text, true).apply {
+            tag = "mila_category_label"
+            maxLines = 1
+            ellipsize = TextUtils.TruncateAt.END
+        }, LinearLayout.LayoutParams(-2, -2))
+        isClickable = true
+        isFocusable = true
+        background = rowRipple(context, palette,
+            if (selected) palette.accentSoft else if (compact) palette.surface else Color.TRANSPARENT,
+            MilaDesignTokens.Radius.CHIP, if (selected) palette.accent else if (compact) palette.outline else null)
+        contentDescription = "$label${if (selected) ", selected" else ""}"
+        quiet(this)
+        setOnClickListener { onClick() }
+    }.also { applyCategoryChipState(it, context, palette, selected, compact) }
+
+    fun applyCategoryChipState(
+        view: LinearLayout,
+        context: Context,
+        palette: Palette,
+        selected: Boolean,
+        compact: Boolean = true
+    ) {
+        val fill = if (selected) palette.accentSoft else if (compact) palette.surface else Color.TRANSPARENT
+        view.background = rowRipple(context, palette, fill, MilaDesignTokens.Radius.CHIP,
+            if (selected) palette.accent else if (compact) palette.outline else null)
+        view.findViewWithTag<FrameLayout>("mila_category_icon_frame")?.background = roundedSquare(
+            context, if (selected) palette.accent else palette.field, if (compact) 26 else 30
+        )
+        view.findViewWithTag<ImageView>("mila_category_icon")?.imageTintList = ColorStateList.valueOf(
+            if (selected) UiKit.onAccent(palette) else palette.muted
+        )
+        view.findViewWithTag<TextView>("mila_category_label")?.setTextColor(if (selected) palette.accent else palette.text)
+        val label = view.findViewWithTag<TextView>("mila_category_label")?.text?.toString().orEmpty()
+        view.contentDescription = "$label${if (selected) ", selected" else ""}"
+    }
+
     fun editorField(
         context: Context,
         palette: Palette,
@@ -362,7 +441,7 @@ internal object MilaSurfaceEngine {
     ): EditText = EditText(context).apply {
         this.hint = hint
         setText(value)
-        textSize = if (multiline) 13f else 14f
+        textSize = MilaDesignSystem.scaledTextSize(context, if (multiline) 13f else MilaDesignTokens.Type.BODY)
         setTextColor(palette.text)
         setHintTextColor(palette.muted)
         setPadding(UiKit.dp(context, 13), UiKit.dp(context, if (multiline) 10 else 8),
@@ -517,12 +596,12 @@ internal object MilaSurfaceEngine {
         }
         dialog.findViewById<TextView>(android.R.id.title)?.apply {
             setTextColor(palette.text)
-            textSize = 18f
+            textSize = MilaDesignSystem.scaledTextSize(context, MilaDesignTokens.Type.DIALOG_TITLE)
             typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
         }
         dialog.findViewById<TextView>(android.R.id.message)?.apply {
             setTextColor(palette.muted)
-            textSize = 13f
+            textSize = MilaDesignSystem.scaledTextSize(context, MilaDesignTokens.Type.DIALOG_BODY)
         }
         listOf(AlertDialog.BUTTON_POSITIVE, AlertDialog.BUTTON_NEGATIVE, AlertDialog.BUTTON_NEUTRAL).forEach { which ->
             dialog.getButton(which)?.apply {
@@ -721,7 +800,7 @@ internal object MilaSurfaceEngine {
         }
         fun action(label: String, emphasized: Boolean, callback: () -> Unit): TextView = TextView(context).apply {
             text = label
-            textSize = 12f
+            textSize = MilaDesignSystem.scaledTextSize(context, MilaDesignTokens.Type.LABEL)
             typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
             gravity = Gravity.CENTER
             minHeight = UiKit.touchTargetDp(context, 42)
@@ -776,7 +855,7 @@ internal object MilaSurfaceEngine {
             if (item.group != previousGroup) {
                 rows.addView(TextView(context).apply {
                     text = item.group.uppercase(java.util.Locale.ROOT)
-                    textSize = 9.5f
+                    textSize = MilaDesignSystem.scaledTextSize(context, 9.5f)
                     letterSpacing = 0.08f
                     setTextColor(palette.muted)
                     typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
@@ -851,7 +930,7 @@ internal object MilaSurfaceEngine {
         if (showRecentlyClosed) {
             val recentlyClosed = TextView(context).apply {
                 text = context.getString(R.string.recently_closed_tabs_count, recentlyClosedCount)
-                textSize = 11.5f
+                textSize = MilaDesignSystem.scaledTextSize(context, 11.5f)
                 typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
                 gravity = Gravity.CENTER_VERTICAL
                 minHeight = UiKit.touchTargetDp(context, 36)
@@ -1154,7 +1233,7 @@ internal object MilaSurfaceEngine {
         if (uploadLabel != null && onUpload != null) {
             val upload = TextView(context).apply {
                 text = uploadLabel
-                textSize = 13f
+                textSize = MilaDesignSystem.scaledTextSize(context, 13f)
                 gravity = Gravity.CENTER
                 typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
                 setTextColor(palette.accent)
@@ -1205,7 +1284,7 @@ internal object MilaSurfaceEngine {
                     addView(TextView(context).apply {
                         tag = "mila_wallpaper_label"
                         setTextColor(Color.WHITE)
-                        textSize = 10.5f
+                        textSize = MilaDesignSystem.scaledTextSize(context, 10.5f)
                         typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
                         gravity = Gravity.BOTTOM or Gravity.CENTER_HORIZONTAL
                         setPadding(UiKit.dp(context, 4), 0, UiKit.dp(context, 4), UiKit.dp(context, 8))
@@ -1338,7 +1417,7 @@ internal object MilaSurfaceEngine {
         roundedSurface(
             context,
             if (appsStyle) Color.TRANSPARENT else palette.surface,
-            if (appsStyle) 17f else RADIUS_CARD_DP,
+            RADIUS_CARD_DP,
             if (appsStyle) null else palette.outline
         )
 
@@ -1346,13 +1425,13 @@ internal object MilaSurfaceEngine {
         RippleDrawable(
             ColorStateList.valueOf(palette.accentSoft),
             null,
-            roundedSurface(context, Color.WHITE, if (appsStyle) 17f else RADIUS_CARD_DP)
+            roundedSurface(context, Color.WHITE, RADIUS_CARD_DP)
         )
 
     fun profileTileHighlight(context: Context, palette: Palette): GradientDrawable =
         roundedSurface(context, blendColor(palette.surface, palette.accent, 0.24f), RADIUS_CARD_DP, palette.accent, 2)
 
-    fun itemPressSelector(context: Context, palette: Palette, radiusDp: Float = 16f): RippleDrawable =
+    fun itemPressSelector(context: Context, palette: Palette, radiusDp: Float = MilaDesignTokens.Radius.CARD): RippleDrawable =
         RippleDrawable(
             ColorStateList.valueOf(palette.accentSoft),
             roundedSurface(context, palette.surface, radiusDp, palette.accent, 1),
@@ -1380,7 +1459,7 @@ internal object MilaSurfaceEngine {
             if (strokeColor != null) setStroke(UiKit.dp(context, 1), strokeColor)
         }
 
-    fun inputBackground(context: Context, palette: Palette, radiusDp: Float = 14f): GradientDrawable =
+    fun inputBackground(context: Context, palette: Palette, radiusDp: Float = MilaDesignTokens.Radius.CONTROL): GradientDrawable =
         roundedSurface(context, palette.field, radiusDp)
 
     fun createColorPalette(
@@ -1575,14 +1654,14 @@ internal object MilaSurfaceEngine {
         val outer = LinearLayout(context).apply {
             orientation = LinearLayout.VERTICAL
             setPadding(dp(context, 7), dp(context, 6), dp(context, 7), dp(context, 7))
-            background = shape(palette.elevated, 21f, palette.outline, context = context)
+            background = shape(palette.elevated, MilaDesignTokens.Radius.MENU, palette.outline, context = context)
             clipToOutline = true
         }
         var headingHeight = 0
         if (!heading.isNullOrBlank()) {
             val title = TextView(context).apply {
                 text = heading
-                textSize = 14f
+                textSize = MilaDesignSystem.scaledTextSize(context, 14f)
                 setTextColor(palette.text)
                 typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
                 includeFontPadding = false
@@ -1611,7 +1690,7 @@ internal object MilaSurfaceEngine {
             if (section != null && section != previousSection) {
                 list.addView(TextView(context).apply {
                     text = section.uppercase(java.util.Locale.ROOT)
-                    textSize = 9.5f
+                    textSize = MilaDesignSystem.scaledTextSize(context, 9.5f)
                     letterSpacing = 0.08f
                     setTextColor(palette.muted)
                     typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
@@ -1629,7 +1708,7 @@ internal object MilaSurfaceEngine {
             val row = LinearLayout(context).apply {
                 orientation = LinearLayout.HORIZONTAL
                 gravity = Gravity.CENTER_VERTICAL
-                minimumHeight = dp(context, 44)
+                minimumHeight = UiKit.touchTargetDp(context, MilaDesignTokens.Size.MENU_ROW_HEIGHT)
                 setPadding(dp(context, 9), dp(context, 4), dp(context, 9), dp(context, 4))
                 background = RippleDrawable(
                     ColorStateList.valueOf(palette.accentSoft),
@@ -1655,7 +1734,7 @@ internal object MilaSurfaceEngine {
             }
             val label = TextView(context).apply {
                 text = item.title
-                textSize = 13.5f
+                textSize = MilaDesignSystem.scaledTextSize(context, MilaDesignTokens.Type.MENU_ITEM)
                 setTextColor(tint)
                 maxLines = 1
                 ellipsize = TextUtils.TruncateAt.END
@@ -1671,7 +1750,7 @@ internal object MilaSurfaceEngine {
                     leftMargin = dp(context, 8)
                 })
             }
-            list.addView(row, LinearLayout.LayoutParams(-1, dp(context, 44)))
+            list.addView(row, LinearLayout.LayoutParams(-1, UiKit.touchTargetDp(context, MilaDesignTokens.Size.MENU_ROW_HEIGHT)))
             row.setOnClickListener {
                 popupHolder[0]?.dismiss()
                 item.action.invoke()
@@ -1741,16 +1820,16 @@ internal object MilaSurfaceEngine {
         return popup
     }
 
-    fun surfaceBackground(context: Context, palette: Palette, radiusDp: Float = RADIUS_CARD_DP): GradientDrawable =
+    fun surfaceBackground(context: Context, palette: Palette, radiusDp: Float = MilaDesignTokens.Radius.CARD): GradientDrawable =
         roundedSurface(context, palette.surface, radiusDp, palette.outline, 1)
 
-    fun selectedBackground(context: Context, palette: Palette, radiusDp: Float = 14f): GradientDrawable =
+    fun selectedBackground(context: Context, palette: Palette, radiusDp: Float = MilaDesignTokens.Radius.CONTROL): GradientDrawable =
         roundedSurface(context, palette.accentSoft, radiusDp)
 
     fun popupBackground(context: Context, palette: Palette): GradientDrawable =
-        roundedSurface(context, palette.elevated, 21f, palette.outline)
+        roundedSurface(context, palette.elevated, MilaDesignTokens.Radius.MENU, palette.outline)
 
-    fun rowRipple(context: Context, palette: Palette, fill: Int = Color.TRANSPARENT, radiusDp: Float = 12f, strokeColor: Int? = null): RippleDrawable =
+    fun rowRipple(context: Context, palette: Palette, fill: Int = Color.TRANSPARENT, radiusDp: Float = MilaDesignTokens.Radius.ROW, strokeColor: Int? = null): RippleDrawable =
         RippleDrawable(
             ColorStateList.valueOf(palette.accentSoft),
             roundedSurface(context, fill, radiusDp, strokeColor),
@@ -1775,7 +1854,7 @@ internal object MilaSurfaceEngine {
     private fun normalizedCornerRadius(context: Context, radiusDp: Float): Float {
         if (radiusDp <= 0f) return 0f
         val roundedDp = radiusDp.coerceAtLeast(8f)
-        return roundedDp * context.resources.displayMetrics.density
+        return MilaDesignSystem.dp(context, roundedDp)
     }
 
     private fun roundedSurface(

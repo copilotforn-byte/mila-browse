@@ -37,7 +37,7 @@ object ProfileIconPicker {
             bottomMargin = UiKit.dp(activity, 8)
         })
         val search = MilaComponents.searchField(activity, palette, "Search websites").apply {
-            textSize = 13f
+            textSize = MilaDesignSystem.scaledTextSize(activity, 13f)
             setPadding(UiKit.dp(activity, 13), 0, UiKit.dp(activity, 13), 0)
         }
         panel.addView(search, LinearLayout.LayoutParams(-1, UiKit.dp(activity, 42)).apply {
@@ -74,7 +74,7 @@ object ProfileIconPicker {
                     }, LinearLayout.LayoutParams(UiKit.dp(activity, 48), UiKit.dp(activity, 48)))
                     addView(TextView(activity).apply {
                         tag = "profile_favicon_label"
-                        textSize = 10f
+                        textSize = MilaDesignSystem.scaledTextSize(activity, 10f)
                         gravity = Gravity.CENTER
                         maxLines = 1
                         ellipsize = android.text.TextUtils.TruncateAt.END
@@ -190,7 +190,7 @@ object ProfileIconPicker {
                     }, LinearLayout.LayoutParams(UiKit.dp(activity, 34), UiKit.dp(activity, 34)))
                     addView(TextView(activity).apply {
                         tag = "vector_label"
-                        textSize = 8.5f
+                        textSize = MilaDesignSystem.scaledTextSize(activity, 8.5f)
                         gravity = Gravity.CENTER
                         maxLines = 1
                         ellipsize = android.text.TextUtils.TruncateAt.END

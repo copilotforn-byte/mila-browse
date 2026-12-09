@@ -252,7 +252,6 @@ class SettingsActivity : MilaActivity() {
             categoryStrip.removeAllViews()
             categoryViews.clear()
             available.forEach { category ->
-                val iconSize = if (expandedSettingsLayout) 30 else 22
                 val displayCategory = if (expandedSettingsLayout) category else when (category) {
                     "Content & tools" -> "Content"
                     "Privacy & safety" -> "Privacy"
@@ -261,45 +260,15 @@ class SettingsActivity : MilaActivity() {
                     "Data & safety" -> "Data"
                     else -> category
                 }
-                val chip = LinearLayout(this).apply {
-                    orientation = LinearLayout.HORIZONTAL
-                    gravity = Gravity.CENTER_VERTICAL
-                    setPadding(
-                        dp(if (expandedSettingsLayout) 9 else 6),
-                        dp(4),
-                        dp(if (expandedSettingsLayout) 12 else 7),
-                        dp(4)
-                    )
-                    isClickable = true
-                    isFocusable = true
-                    stateListAnimator = null
-                    clearAnimation()
-                    UiKit.quiet(this)
-                    val iconFrame = FrameLayout(this@SettingsActivity).apply {
-                        tag = "category_icon_frame"
-                        background = MilaSurfaceEngine.iconTile(this@SettingsActivity, palette, iconSize)
-                        val symbolSize = if (expandedSettingsLayout) 18 else 16
-                        addView(ImageView(this@SettingsActivity).apply {
-                            tag = "category_icon"
-                            setImageResource(categoryIcon(category))
-                            scaleType = ImageView.ScaleType.CENTER_INSIDE
-                        }, FrameLayout.LayoutParams(dp(symbolSize), dp(symbolSize), Gravity.CENTER))
-                    }
-                    addView(iconFrame, LinearLayout.LayoutParams(dp(iconSize), dp(iconSize)).apply {
-                        rightMargin = dp(if (expandedSettingsLayout) 9 else 4)
-                    })
-                    addView(UiKit.text(this@SettingsActivity, displayCategory,
-                        if (expandedSettingsLayout) 13f else 11.5f, palette.text, true).apply {
-                        tag = "category_label"
-                        maxLines = 1
-                        ellipsize = android.text.TextUtils.TruncateAt.END
-                    }, LinearLayout.LayoutParams(
-                        if (expandedSettingsLayout) 0 else ViewGroup.LayoutParams.WRAP_CONTENT,
-                        -2,
-                        if (expandedSettingsLayout) 1f else 0f
-                    ))
+                val chip = MilaSurfaceEngine.categoryChip(
+                    context = this,
+                    palette = palette,
+                    label = displayCategory,
+                    iconRes = categoryIcon(category),
+                    selected = category == selectedCategory,
+                    compact = !expandedSettingsLayout
+                ) { selectCategory(category) }.apply {
                     contentDescription = category
-                    setOnClickListener { selectCategory(category) }
                 }
                 categoryViews[category] = chip
                 val params = if (expandedSettingsLayout) {
@@ -315,21 +284,10 @@ class SettingsActivity : MilaActivity() {
             }
         }
         categoryViews.forEach { (category, chip) ->
-            val selected = category == selectedCategory
-            chip.background = UiKit.rippleBackground(
-                this, palette,
-                if (selected) palette.accentSoft else if (expandedSettingsLayout) Color.TRANSPARENT else palette.surface,
-                if (expandedSettingsLayout) 14f else 15f,
-                if (selected) palette.accent else if (expandedSettingsLayout) null else palette.outline
+            MilaSurfaceEngine.applyCategoryChipState(
+                chip, this, palette, category == selectedCategory, compact = !expandedSettingsLayout
             )
-            val tileSize = if (expandedSettingsLayout) 30 else 26
-            chip.findViewWithTag<FrameLayout>("category_icon_frame")?.background =
-                MilaSurfaceEngine.roundedSquare(this, if (selected) palette.accent else palette.field, tileSize)
-            chip.findViewWithTag<ImageView>("category_icon")?.imageTintList = android.content.res.ColorStateList.valueOf(
-                if (selected) UiKit.onAccent(palette) else palette.muted
-            )
-            chip.findViewWithTag<TextView>("category_label")?.setTextColor(if (selected) palette.accent else palette.text)
-            chip.contentDescription = "$category${if (selected) ", selected" else ""}"
+            chip.contentDescription = "$category${if (category == selectedCategory) ", selected" else ""}"
         }
         categoryScroller?.post {
             val child = categoryViews[selectedCategory] ?: return@post
@@ -814,7 +772,7 @@ class SettingsActivity : MilaActivity() {
 
     private fun headerButton(symbol: String, description: String, action: () -> Unit): TextView = TextView(this).apply {
         text = symbol
-        textSize = if (symbol == "‹") 27f else 17f
+        textSize = MilaDesignSystem.scaledTextSize(this@SettingsActivity, if (symbol == "‹") 27f else 17f)
         minWidth = dp(44)
         minHeight = dp(44)
         gravity = Gravity.CENTER
@@ -857,7 +815,7 @@ class SettingsActivity : MilaActivity() {
     }
 
     private fun button(value: String, size: Float, action: () -> Unit) = TextView(this).apply {
-        text = value; textSize = size; gravity = Gravity.CENTER; setTextColor(palette.text)
+        text = value; textSize = MilaDesignSystem.scaledTextSize(this@SettingsActivity, size); gravity = Gravity.CENTER; setTextColor(palette.text)
         background = UiKit.rippleBackground(this@SettingsActivity, palette, palette.field, 14f)
         UiKit.quiet(this); setOnClickListener { action() }
     }
@@ -1466,7 +1424,7 @@ class SettingsActivity : MilaActivity() {
     }
 
     private fun styleInput(input: EditText) {
-        input.textSize = 15f
+        input.textSize = MilaDesignSystem.scaledTextSize(this@SettingsActivity, 15f)
         input.setTextColor(palette.text)
         input.setHintTextColor(palette.muted)
         input.setPadding(dp(15), dp(12), dp(15), dp(12))

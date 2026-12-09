@@ -149,7 +149,7 @@ class UserScriptsActivity : MilaActivity() {
             minLines = 8
             maxLines = 12
             typeface = android.graphics.Typeface.MONOSPACE
-            textSize = 12f
+            textSize = MilaDesignSystem.scaledTextSize(this@UserScriptsActivity, 12f)
             isVerticalScrollBarEnabled = true
             setHorizontallyScrolling(false)
         }

@@ -514,7 +514,7 @@ class MainActivity : MilaActivity() {
         val title = tile.findViewWithTag<TextView>("profile_title")?.apply {
             text = profile.title
             setTextColor(itemPalette.text)
-            textSize = layout.titleSizeSp
+            textSize = MilaDesignSystem.scaledTextSize(this@MainActivity, layout.titleSizeSp)
             gravity = if (listStyle) Gravity.CENTER_VERTICAL else Gravity.CENTER
             textAlignment = if (listStyle) View.TEXT_ALIGNMENT_VIEW_START else View.TEXT_ALIGNMENT_CENTER
             isClickable = false
@@ -687,7 +687,7 @@ class MainActivity : MilaActivity() {
         heading.addView(UiKit.text(this, "New profile", 17f, palette.text, true))
         panel.addView(heading, LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = dp(14) })
         val input = MilaComponents.searchField(this, palette, "Profile name").apply {
-            textSize = 15f
+            textSize = MilaDesignSystem.scaledTextSize(this@MainActivity, 15f)
             setPadding(dp(14), dp(11), dp(14), dp(11))
         }
         panel.addView(input, LinearLayout.LayoutParams(-1, dp(48)))
@@ -805,7 +805,7 @@ class MainActivity : MilaActivity() {
         })
         val field = MilaComponents.searchField(this, palette, "Profile name").apply {
             setText(profile.title)
-            textSize = 15f
+            textSize = MilaDesignSystem.scaledTextSize(this@MainActivity, 15f)
             setPadding(dp(14), dp(11), dp(14), dp(11))
             selectAll()
         }

@@ -31,8 +31,8 @@ internal object MilaComponents {
     fun card(
         context: Context,
         palette: Palette,
-        radiusDp: Float = 16f,
-        horizontalPaddingDp: Int = 12,
+        radiusDp: Float = MilaDesignTokens.Radius.CARD,
+        horizontalPaddingDp: Int = MilaDesignTokens.Space.MD,
         content: LinearLayout.() -> Unit
     ): LinearLayout = MilaSurfaceEngine.card(context, palette, radiusDp, horizontalPaddingDp, content)
 

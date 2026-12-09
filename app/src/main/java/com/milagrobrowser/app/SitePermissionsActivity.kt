@@ -78,7 +78,7 @@ class SitePermissionsActivity : MilaActivity() {
                 setPadding(UiKit.dp(this@SitePermissionsActivity, 4), UiKit.dp(this@SitePermissionsActivity, 15),
                     UiKit.dp(this@SitePermissionsActivity, 4), UiKit.dp(this@SitePermissionsActivity, 7))
             })
-            val card = MilaComponents.card(this, palette, radiusDp = 16f, horizontalPaddingDp = 12) {
+            val card = MilaComponents.card(this, palette, radiusDp = MilaDesignTokens.Radius.CARD, horizontalPaddingDp = MilaDesignTokens.Space.MD) {
                 setPadding(UiKit.dp(this@SitePermissionsActivity, 12), UiKit.dp(this@SitePermissionsActivity, 5),
                     UiKit.dp(this@SitePermissionsActivity, 8), UiKit.dp(this@SitePermissionsActivity, 5))
             }
