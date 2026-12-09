@@ -1113,14 +1113,25 @@ internal object MilaSurfaceEngine {
             dialog.getButton(AlertDialog.BUTTON_NEGATIVE).setTextColor(palette.muted)
         }
         showDialog(dialog, palette, context, maxWidthDp = 520)
-        val maxHeight = minOf(
+        val maxWindowHeight = minOf(
             context.resources.displayMetrics.heightPixels - UiKit.dp(context, 112),
             UiKit.dp(context, 660)
         ).coerceAtLeast(UiKit.dp(context, 260))
-        dialog.window?.setLayout(
-            (context.resources.displayMetrics.widthPixels - UiKit.dp(context, 28)).coerceAtMost(UiKit.dp(context, 520)),
-            maxHeight
+        val windowWidth = (context.resources.displayMetrics.widthPixels - UiKit.dp(context, 28))
+            .coerceAtMost(UiKit.dp(context, 520))
+        // Measure the natural tab content first. The old fixed 660dp window left a
+        // large empty panel on profiles with only one or two tabs. Keep the list
+        // scrollable when it genuinely exceeds the available height.
+        val dialogChromeHeight = UiKit.dp(context, 84)
+        val maxContentHeight = (maxWindowHeight - dialogChromeHeight).coerceAtLeast(UiKit.dp(context, 160))
+        val contentWidth = (windowWidth - UiKit.dp(context, 28)).coerceAtLeast(UiKit.dp(context, 220))
+        scroller.measure(
+            View.MeasureSpec.makeMeasureSpec(contentWidth, View.MeasureSpec.EXACTLY),
+            View.MeasureSpec.makeMeasureSpec(maxContentHeight, View.MeasureSpec.AT_MOST)
         )
+        val contentHeight = scroller.measuredHeight.coerceIn(UiKit.dp(context, 120), maxContentHeight)
+        val dialogHeight = (contentHeight + dialogChromeHeight).coerceAtMost(maxWindowHeight)
+        dialog.window?.setLayout(windowWidth, dialogHeight)
         return dialog
     }
 

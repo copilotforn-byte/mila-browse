@@ -16,30 +16,74 @@
     catch (_) { return ''; }
   }
 
+  const packagedIcons = {
+    'chatgpt.com': '/assets/home/icons/chatgpt.png',
+    'google.com': '/assets/home/icons/google.png',
+    'youtube.com': '/assets/home/icons/youtube.png',
+    'gmail.com': '/assets/home/icons/gmail.png',
+    'whatsapp.com': '/assets/home/icons/whatsapp.webp',
+    'instagram.com': '/assets/home/icons/instagram.webp',
+    'facebook.com': '/assets/home/icons/facebook.png',
+    'reddit.com': '/assets/home/icons/reddit.png'
+  };
+
+  function siteIconKey(hostname) {
+    const value = String(hostname || '').toLowerCase().replace(/^www\./, '');
+    if (value === 'mail.google.com' || value.endsWith('.gmail.com')) return 'gmail.com';
+    return Object.keys(packagedIcons).find(domain => value === domain || value.endsWith('.' + domain)) || '';
+  }
+
   function iconSources(value) {
     const url = new URL(value);
     const refresh = iconRefresh.get(url.hostname);
     const suffix = refresh ? '?mila_refresh=' + refresh : '';
-    return [
+    const key = siteIconKey(url.hostname);
+    const packaged = key ? packagedIcons[key] : '';
+    const candidates = [
+      packaged,
       url.origin + '/apple-touch-icon.png' + suffix,
+      url.origin + '/apple-touch-icon-precomposed.png' + suffix,
       url.origin + '/android-chrome-512x512.png' + suffix,
       url.origin + '/favicon-192x192.png' + suffix,
-      url.origin + '/favicon.png' + suffix
+      url.origin + '/favicon.png' + suffix,
+      url.origin + '/favicon.ico' + suffix
     ];
+    return [...new Set(candidates.filter(Boolean))];
   }
 
-  function faviconNode(value, title) {
+  function fallbackIcon() {
     const fallback = document.createElement('span');
     fallback.className = 'quick-fallback';
-    fallback.textContent = (String(title || host(value) || '?').trim().charAt(0) || '?').toUpperCase();
     fallback.setAttribute('aria-hidden', 'true');
+    const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+    svg.setAttribute('viewBox', '0 0 24 24');
+    svg.setAttribute('fill', 'none');
+    svg.setAttribute('stroke', 'currentColor');
+    svg.setAttribute('stroke-width', '1.7');
+    svg.setAttribute('stroke-linecap', 'round');
+    svg.setAttribute('stroke-linejoin', 'round');
+    const paths = [
+      ['circle', { cx: '12', cy: '12', r: '9' }],
+      ['path', { d: 'M3 12h18M12 3a14 14 0 0 1 0 18M12 3a14 14 0 0 0 0 18' }]
+    ];
+    paths.forEach(([tag, attributes]) => {
+      const element = document.createElementNS('http://www.w3.org/2000/svg', tag);
+      Object.entries(attributes).forEach(([name, item]) => element.setAttribute(name, item));
+      svg.append(element);
+    });
+    fallback.append(svg);
+    return fallback;
+  }
+
+  function faviconNode(value) {
+    const fallback = fallbackIcon();
     if (!safeUrl(value)) return fallback;
 
     const image = document.createElement('img');
     image.className = 'quick-favicon';
     image.alt = '';
     image.decoding = 'async';
-    image.loading = 'lazy';
+    image.loading = 'eager';
     image.referrerPolicy = 'no-referrer';
     const sources = iconSources(value);
     let index = 0;
@@ -72,8 +116,6 @@
         image.style.height = Math.min(size, height) + 'px';
         return;
       }
-      // 16/32px favicons are still real website icons. Keep the best small source
-      // as a fallback if every high-resolution touch icon is absent.
       if (shortSide >= 16 && shortSide > bestSmallSide) {
         bestSmallSide = shortSide;
         bestSmallUrl = image.currentSrc || image.src;
@@ -97,6 +139,8 @@
     document.documentElement.style.setProperty('--profile-icon-radius', iconRadius.toFixed(1) + '%');
     document.documentElement.style.setProperty('--quick-access-icon-size', iconSize.toFixed(0) + 'px');
     document.body.classList.toggle('light', state.theme === 'light');
+    document.documentElement.classList.toggle('amoled', !!state.amoled);
+    document.body.classList.toggle('amoled', !!state.amoled);
     document.body.classList.toggle('private', !!state.private);
     let wallpaper = '';
     const path = String(state.wallpaper || '');
@@ -110,7 +154,7 @@
     }
     document.body.style.backgroundImage = wallpaper || 'none';
     const meta = document.querySelector('meta[name="theme-color"]');
-    if (meta) meta.content = state.theme === 'light' ? '#eef2f6' : '#171d23';
+    if (meta) meta.content = state.theme === 'light' ? '#eef2f6' : state.amoled ? '#000000' : '#171d23';
   }
 
   // One profile-aware Quick Access renderer is used by every normal profile.
@@ -126,13 +170,17 @@
       open.className = 'quick-open';
       open.type = 'button';
       open.setAttribute('aria-label', 'Open ' + (item.title || host(item.url)));
-      open.append(faviconNode(item.url, item.title));
+      open.append(faviconNode(item.url));
       const label = document.createElement('span');
       label.className = 'quick-name';
       label.textContent = item.title || host(item.url);
-      open.append(label);
       open.addEventListener('click', () => Mila.openUrl(item.url));
 
+      const caption = document.createElement('div');
+      caption.className = 'quick-caption';
+      const balance = document.createElement('span');
+      balance.className = 'quick-caption-balance';
+      balance.setAttribute('aria-hidden', 'true');
       const more = document.createElement('button');
       more.className = 'quick-more';
       more.type = 'button';
@@ -143,7 +191,8 @@
         event.stopPropagation();
         Mila.manageShortcut(item.url);
       });
-      card.append(open, more);
+      caption.append(balance, label, more);
+      card.append(open, caption);
       root.append(card);
     });
     $('quick-empty').hidden = valid.length !== 0;

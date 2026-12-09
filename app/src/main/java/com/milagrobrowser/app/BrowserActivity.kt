@@ -460,8 +460,11 @@ open class BrowserActivity : MilaActivity(), ProfileSessionOwner {
             setOnClickListener { if (isPrivateSession) loadHome() else showDashboard() }
         }
         profileIllustrationView = profileMark
-        address = MilaComponents.searchField(this, palette, "Search or enter address").apply {
-            setPadding(dp(13), 0, dp(10), 0)
+        address = MilaComponents.searchField(this, palette, "Search or enter URL").apply {
+            setSingleLine(true)
+            ellipsize = android.text.TextUtils.TruncateAt.END
+            textSize = if (resources.configuration.screenWidthDp < 380) 12.5f else 14f
+            setPadding(dp(9), 0, dp(7), 0)
             imeOptions = EditorInfo.IME_ACTION_GO
             inputType = android.text.InputType.TYPE_CLASS_TEXT or android.text.InputType.TYPE_TEXT_VARIATION_URI
             setSelectAllOnFocus(true)
@@ -521,7 +524,11 @@ open class BrowserActivity : MilaActivity(), ProfileSessionOwner {
         }
         // Top mode hosts the navigation controls beside the address field; use
         // compact 34dp controls so the address bar still has useful width on phones.
-        val toolbarButtonSize = dp(if (toolbarPlan.mode == "top") 34 else 40)
+        val toolbarButtonSize = dp(when {
+            toolbarPlan.mode != "top" -> 40
+            resources.configuration.screenWidthDp < 380 -> 32
+            else -> 34
+        })
         val moreAtBottom = toolbarPlan.moreAtBottom
 
         fun barButton(button: ImageView): View {
@@ -542,7 +549,8 @@ open class BrowserActivity : MilaActivity(), ProfileSessionOwner {
         val topRow = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
-            setPadding(dp(8), dp(5), dp(8), dp(5))
+            setPadding(dp(if (toolbarPlan.mode == "top" && resources.configuration.screenWidthDp < 380) 5 else 8), dp(4),
+                dp(if (toolbarPlan.mode == "top" && resources.configuration.screenWidthDp < 380) 5 else 8), dp(4))
             addView(profileMark, LinearLayout.LayoutParams(toolbarButtonSize, toolbarButtonSize).apply { rightMargin = dp(4) })
             toolbarPlan.topButtons.filter { it == "back" || it == "forward" || it == "home" }.forEach { key ->
                 addView(barButton(buttonByKey.getValue(key)), LinearLayout.LayoutParams(toolbarButtonSize, toolbarButtonSize).apply { rightMargin = dp(2) })
@@ -1302,7 +1310,7 @@ open class BrowserActivity : MilaActivity(), ProfileSessionOwner {
         Profiles.saveSession(
             this,
             profileId,
-            tabs.map { tab -> tab.pendingUrl ?: tab.url.ifBlank { HOME_ALIAS } },
+            tabs.map { tab -> (tab.pendingUrl ?: tab.url).ifBlank { HOME_ALIAS } },
             tabs.indexOf(activeTab).coerceAtLeast(0),
             tabs.map { it.title },
             tabs.map { it.lastUsedAt },
@@ -1327,6 +1335,7 @@ open class BrowserActivity : MilaActivity(), ProfileSessionOwner {
             json.put("private", isPrivateSession)
             json.put("profileName", if (isPrivateSession) "Private browsing" else profileName)
             json.put("theme", if (palette.isDark) "dark" else "light")
+            json.put("amoled", AppPrefs.string(this@BrowserActivity, "theme", "system") == "amoled")
             json.put("accent", accent)
             json.put("accentForeground", String.format("#%06X", 0xFFFFFF and UiKit.onAccent(palette)))
             json.put("accentSecondary", String.format("#%06X", 0xFFFFFF and palette.secondaryAccent))

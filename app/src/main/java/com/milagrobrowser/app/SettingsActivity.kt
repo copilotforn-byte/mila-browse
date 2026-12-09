@@ -285,7 +285,11 @@ class SettingsActivity : MilaActivity() {
                         tag = "category_label"
                         maxLines = 1
                         ellipsize = android.text.TextUtils.TruncateAt.END
-                    }, LinearLayout.LayoutParams(0, -2, if (expandedSettingsLayout) 1f else 0f))
+                    }, LinearLayout.LayoutParams(
+                        if (expandedSettingsLayout) 0 else ViewGroup.LayoutParams.WRAP_CONTENT,
+                        -2,
+                        if (expandedSettingsLayout) 1f else 0f
+                    ))
                     contentDescription = category
                     setOnClickListener { selectCategory(category) }
                 }
@@ -1119,7 +1123,7 @@ class SettingsActivity : MilaActivity() {
         MoreToolOption("new_tab", "New tab")
     )
 
-    private fun toolbarButtonsLabel(): String = "${toolbarButtonOptions.count { AppPrefs.bool(this, "toolbar_button_${it.key}", true) }} of ${toolbarButtonOptions.size} shown · ${if (AppPrefs.string(this, "toolbar_dock_position", "bottom") == "top") "Top" else "Bottom"} dock"
+    private fun toolbarButtonsLabel(): String = "${toolbarButtonOptions.count { AppPrefs.bool(this, "toolbar_button_${it.key}", true) }}/${toolbarButtonOptions.size} · ${if (AppPrefs.string(this, "toolbar_dock_position", "bottom") == "top") "Top" else "Bottom"}"
 
     private fun chooseToolbarButtons() {
         var pendingDockAtTop = AppPrefs.string(this, "toolbar_dock_position", "bottom") == "top"

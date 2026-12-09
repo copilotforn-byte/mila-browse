@@ -22,7 +22,7 @@ import java.util.concurrent.Executors
 
 /** Original-resolution PNG/WebP icon loader with request coalescing and a versioned disk cache. */
 object ProfileImageLoader {
-    private const val CACHE_DIR = "profile-favicons-hires-v11"
+    private const val CACHE_DIR = "profile-favicons-hires-v12"
     private const val MAX_IMAGE_BYTES = 2 * 1024 * 1024
     private const val MAX_HTML_BYTES = 256 * 1024
     private const val CONNECT_TIMEOUT_MS = 2_200
@@ -180,6 +180,16 @@ object ProfileImageLoader {
         // A user-selected artwork URL is authoritative, but the origin's larger
         // touch icons are also evaluated before accepting a tiny favicon proxy result.
         if (hasExplicitImagePath) candidates += primaryUrl
+        when {
+            host == "chatgpt.com" -> candidates += "https://chatgpt.com/cdn/assets/startup-v2/optimized/assets/favicon-180x180.9e0103ce69.png"
+            host == "google.com" -> candidates += "https://www.google.com/favicon.ico"
+            host == "youtube.com" -> candidates += "https://www.youtube.com/s/desktop/f20cf4c8/img/favicon_144x144.png"
+            host == "mail.google.com" || host == "gmail.com" -> candidates += "https://mail.google.com/favicon.ico"
+            host == "whatsapp.com" || host?.endsWith(".whatsapp.com") == true -> candidates += "https://www.whatsapp.com/favicon.ico"
+            host == "instagram.com" -> candidates += "https://static.cdninstagram.com/rsrc.php/yw/r/icwX0xAk0pz.webp"
+            host == "facebook.com" -> candidates += "https://www.facebook.com/favicon.ico"
+            host == "reddit.com" -> candidates += "https://www.redditstatic.com/shreddit/assets/favicon/64x64.png"
+        }
         if (!host.isNullOrBlank()) {
             candidates += "https://$host/apple-touch-icon.png"
             candidates += "https://$host/apple-touch-icon-precomposed.png"

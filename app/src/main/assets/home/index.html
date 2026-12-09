@@ -6,13 +6,10 @@
   <meta name="color-scheme" content="dark light">
   <meta name="theme-color" content="#171d23">
   <title>Mila Browse</title>
-  <link rel="stylesheet" href="/assets/home/style.css?v=084">
+  <link rel="stylesheet" href="/assets/home/style.css?v=087">
 </head>
 <body>
   <main class="page">
-    <header class="brand-header" aria-label="Mila Browse">
-      <span class="brand-name">Mila Browse</span>
-    </header>
     <form class="search" role="search" onsubmit="doSearch(event)">
       <span class="search-mark" aria-hidden="true"></span>
       <input id="query" type="search" autocomplete="off" autocapitalize="none" spellcheck="false" placeholder="Search or enter address">
@@ -24,9 +21,9 @@
         <button id="add-shortcut-button" class="add-shortcut" type="button" aria-label="Add Quick Access" onclick="addShortcut()">+</button>
       </header>
       <div class="quick-grid" id="shortcuts"></div>
-      <div id="quick-empty" class="empty-label" hidden>No Quick Access</div>
+      <div id="quick-empty" class="empty-label" hidden>Add a shortcut to get started</div>
     </section>
   </main>
-  <script src="/assets/home/home.js?v=087"></script>
+  <script src="/assets/home/home.js?v=089"></script>
 </body>
 </html>
