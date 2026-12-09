@@ -28,8 +28,6 @@ import android.view.inputmethod.EditorInfo
 import android.text.Editable
 import android.text.TextWatcher
 import android.view.inputmethod.InputMethodManager
-import android.window.OnBackInvokedCallback
-import android.window.OnBackInvokedDispatcher
 import android.webkit.CookieManager
 import android.webkit.GeolocationPermissions
 import android.webkit.JavascriptInterface
@@ -69,7 +67,7 @@ private class MilaBrowserWebView(context: Context) : WebView(context) {
     }
 }
 
-open class BrowserActivity : Activity(), ProfileSessionOwner {
+open class BrowserActivity : MilaActivity(), ProfileSessionOwner {
     companion object {
         const val EXTRA_PROFILE_ID = "profile_id"
         const val EXTRA_PROFILE_NAME = "profile_name"
@@ -84,7 +82,7 @@ open class BrowserActivity : Activity(), ProfileSessionOwner {
         private const val MAX_OPEN_TABS = 20
         private const val MAX_BACKGROUND_WARM_TABS = 5
         private const val HOME_ALIAS = "mila://home"
-        private const val HOME_ASSET_URL = "https://appassets.androidplatform.net/assets/home/index.html?v=071"
+        private const val HOME_ASSET_URL = "https://appassets.androidplatform.net/assets/home/index.html?v=082"
     }
 
 
@@ -106,14 +104,18 @@ open class BrowserActivity : Activity(), ProfileSessionOwner {
     private var desktopTabsHost: LinearLayout? = null
     private var desktopTabsSignature = ""
     private var adaptiveLayoutSpec = BrowserLayoutPolicy.resolve(400, 800, false, false)
-    private val navigationState = BrowserNavigationStateMachine(
-        HOME_ALIAS, HOME_ASSET_URL, "https://appassets.androidplatform.net/assets/home/"
+    private val browserEngine = MilaBrowserEngine<BrowserTab>(
+        HOME_ALIAS,
+        HOME_ASSET_URL,
+        "https://appassets.androidplatform.net/assets/home/",
+        MAX_OPEN_TABS,
+        MAX_BACKGROUND_WARM_TABS
     )
-    private val tabSession = BrowserTabSession<BrowserTab>()
-    private val tabs: List<BrowserTab> get() = tabSession.tabs
+    private val navigationState get() = browserEngine.navigation
+    private val tabs: List<BrowserTab> get() = browserEngine.tabs.tabs
     private var activeTab: BrowserTab?
-        get() = tabSession.activeTab
-        set(value) = tabSession.select(value)
+        get() = browserEngine.tabs.activeTab
+        set(value) = browserEngine.select(value)
     private var options = BrowserOptions()
     private var pendingFileCallback: ValueCallback<Array<Uri>>? = null
     private val pendingCaptureFiles = linkedMapOf<Uri, File>()
@@ -124,7 +126,10 @@ open class BrowserActivity : Activity(), ProfileSessionOwner {
     private var pendingGeoRememberDecision = false
     private var pendingWebPermissionOrigin: String? = null
     private var pendingWebPermissionCapabilities: Set<String> = emptySet()
-    private var backGestureCallback: OnBackInvokedCallback? = null
+    private var profileLoadingOverlay: View? = null
+    private var profileLoadingContent: View? = null
+    private var profileLoadingShell: FrameLayout? = null
+    private var firstProfileDocumentVisible = false
     private var activeFloatingMenu: PopupWindow? = null
     private var addressSuggestionPopup: PopupWindow? = null
     private var bookmarkFolderFilter: String? = null
@@ -151,7 +156,8 @@ open class BrowserActivity : Activity(), ProfileSessionOwner {
     private val rendererPool = BrowserRendererPool(MAX_BACKGROUND_WARM_TABS)
     private var backgroundWarmLimit = MAX_BACKGROUND_WARM_TABS
     private fun configuredBackgroundWarmLimit(): Int =
-        AppPrefs.int(this, "warm_background_tabs", MAX_BACKGROUND_WARM_TABS).coerceIn(0, MAX_BACKGROUND_WARM_TABS)
+        AppPrefs.int(this, "warm_background_tabs", browserEngine.maximumWarmBackgroundTabs)
+            .coerceIn(0, browserEngine.maximumWarmBackgroundTabs)
     private var lastUsedClock = System.currentTimeMillis()
     private var fullscreenView: View? = null
     private var fullscreenContainer: FrameLayout? = null
@@ -227,24 +233,22 @@ open class BrowserActivity : Activity(), ProfileSessionOwner {
             }
             return
         }
-        if (android.os.Build.VERSION.SDK_INT >= 33) {
-            val callback = OnBackInvokedCallback { handleBackGesture() }
-            onBackInvokedDispatcher.registerOnBackInvokedCallback(OnBackInvokedDispatcher.PRIORITY_DEFAULT, callback)
-            backGestureCallback = callback
-        }
-        window.setWindowAnimations(0)
         isPrivateSession = intent.getBooleanExtra(EXTRA_PRIVATE, false)
         useNativeWebViewProfile = nativeProfilesAvailable
         profileId = if (isPrivateSession) "mila_private_" + java.util.UUID.randomUUID().toString().replace("-", "")
             else intent.getStringExtra(EXTRA_PROFILE_ID).orEmpty()
         profileName = if (isPrivateSession) "Private" else intent.getStringExtra(EXTRA_PROFILE_NAME).orEmpty()
         title = profileName.ifBlank { "Mila Browse" }
+        setTaskBrand(title.toString())
+        setBackHandler(::handleBackGesture, dismissImeFirst = false)
         if (profileId.isBlank() || (!isPrivateSession && Profiles.all(this).none { it.id == profileId })) {
             android.util.Log.e("MilaProfileRoute", "Rejecting browser launch: profile metadata missing for $profileId")
             finish()
             return
         }
         palette = Palette.from(this, launchAccent)
+        UiKit.applyWindow(window, palette)
+        showProfileBootstrap()
         app.registerSessionOwner(this)
         val prepare = {
             if (!isFinishing && !isDestroyed) {
@@ -302,6 +306,72 @@ open class BrowserActivity : Activity(), ProfileSessionOwner {
         }
     }
 
+    private fun showProfileBootstrap() {
+        firstProfileDocumentVisible = false
+        window.setBackgroundDrawable(Color.TRANSPARENT.toDrawable())
+        val root = FrameLayout(this).apply { setBackgroundColor(Color.TRANSPARENT) }
+        val mark = ImageView(this).apply {
+            setImageResource(R.drawable.mila_app_mark)
+            imageTintList = null
+            background = Color.TRANSPARENT.toDrawable()
+            scaleType = ImageView.ScaleType.FIT_CENTER
+            setPadding(0, 0, 0, 0)
+            contentDescription = ""
+        }
+        root.addView(mark, FrameLayout.LayoutParams(dp(78), dp(78), Gravity.CENTER))
+        profileLoadingOverlay = root
+        setContentView(root)
+    }
+
+    private fun createProfileLoadingOverlay(): View = FrameLayout(this).apply {
+        setBackgroundColor(Color.TRANSPARENT)
+        isClickable = true
+        isFocusable = true
+        addView(ImageView(this@BrowserActivity).apply {
+            setImageResource(R.drawable.mila_app_mark)
+            imageTintList = null
+            background = Color.TRANSPARENT.toDrawable()
+            scaleType = ImageView.ScaleType.FIT_CENTER
+            setPadding(0, 0, 0, 0)
+            contentDescription = ""
+        }, FrameLayout.LayoutParams(dp(78), dp(78), Gravity.CENTER))
+    }
+
+    private fun hideProfileLoadingOverlay() {
+        firstProfileDocumentVisible = true
+        profileLoadingContent?.alpha = 1f
+        profileLoadingShell?.setBackgroundColor(palette.background)
+        profileLoadingOverlay?.let { overlay ->
+            (overlay.parent as? android.view.ViewGroup)?.removeView(overlay)
+        }
+        profileLoadingOverlay = null
+        profileLoadingContent = null
+        profileLoadingShell = null
+        if (::webContainer.isInitialized) webContainer.invalidate()
+    }
+
+    private fun refreshUserScriptsWithoutReload(tab: BrowserTab) {
+        val view = tab.existingView ?: return
+        installUserScripts(tab, view)
+        val url = view.url?.takeIf { it.startsWith("http://") || it.startsWith("https://") } ?: return
+        if (!options.javaScript || isAuthenticationOrVerificationPage(url)) return
+        tab.executedScripts.clear()
+        injectUserScripts(tab, view, url, "document-start", includeNative = true)
+        injectUserScripts(tab, view, url, "document-end", includeNative = true)
+        view.post {
+            if (!isFinishing && !isDestroyed && tab.existingView === view && view.url == url) {
+                injectUserScripts(tab, view, url, "document-idle", includeNative = true)
+                applyWebsiteOptimization(view)
+            }
+        }
+    }
+
+    private fun applyWebsiteOptimization(view: WebView) {
+        if (!options.javaScript) return
+        val script = WebsiteOptimizationEngine.script(options)
+        runCatching { view.evaluateJavascript(script, null) }
+    }
+
     private fun currentAdaptiveLayoutSpec(): BrowserLayoutSpec {
         val devices = InputDevice.getDeviceIds().map { deviceId -> InputDevice.getDevice(deviceId) }.filterNotNull()
         val hasMouse = devices.any { (it.sources and InputDevice.SOURCE_MOUSE) == InputDevice.SOURCE_MOUSE }
@@ -321,16 +391,6 @@ open class BrowserActivity : Activity(), ProfileSessionOwner {
         val root = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             setBackgroundColor(palette.background)
-            setOnApplyWindowInsetsListener { view, insets ->
-                if (android.os.Build.VERSION.SDK_INT >= 30) {
-                    val bars = insets.getInsets(WindowInsets.Type.systemBars() or WindowInsets.Type.displayCutout())
-                    view.setPadding(0, bars.top, 0, bars.bottom)
-                } else {
-                    @Suppress("DEPRECATION")
-                    view.setPadding(0, insets.systemWindowInsetTop, 0, insets.systemWindowInsetBottom)
-                }
-                insets
-            }
         }
         val layoutMode = if (adaptiveLayoutSpec.desktopInputMode) "desktop"
             else AppPrefs.string(this, "toolbar_layout", "top").ifBlank { "top" }
@@ -507,9 +567,23 @@ open class BrowserActivity : Activity(), ProfileSessionOwner {
         if (barItems.isNotEmpty()) root.addView(buttonBar, LinearLayout.LayoutParams(-1, UiKit.touchTargetDp(this, 52)).apply {
             leftMargin = dp(8); rightMargin = dp(8); topMargin = dp(4); bottomMargin = dp(5)
         })
-        val shell = FrameLayout(this).apply { setBackgroundColor(palette.background) }
+        val loading = !firstProfileDocumentVisible
+        val shell = FrameLayout(this).apply {
+            setBackgroundColor(if (loading) Color.TRANSPARENT else palette.background)
+        }
+        if (loading) {
+            root.alpha = 0f
+            profileLoadingContent = root
+            profileLoadingShell = shell
+        }
         shell.addView(root, FrameLayout.LayoutParams(-1, -1))
+        if (loading) {
+            profileLoadingOverlay = createProfileLoadingOverlay().also { overlay ->
+                shell.addView(overlay, FrameLayout.LayoutParams(-1, -1))
+            }
+        }
         setContentView(shell)
+        MilaWindowInsets.install(root)
         UiKit.quietTree(window.decorView)
         // Detach inactive WebViews from the previous toolbar/container hierarchy.
         // Their tab objects and renderer state remain in the profile list; only the
@@ -552,7 +626,7 @@ open class BrowserActivity : Activity(), ProfileSessionOwner {
             tab.title = saved.titles.getOrNull(index).orEmpty()
             tab.lastUsedAt = saved.lastUsed.getOrNull(index)?.takeIf { it > 0L } ?: nextLastUsed()
             lastUsedClock = maxOf(lastUsedClock, tab.lastUsedAt)
-            tabSession.add(tab)
+            browserEngine.add(tab)
         }
         selectTab(tabs[saved.activeIndex.coerceIn(0, tabs.lastIndex)])
         // Recreate only the five most-recent background pages. All remaining saved
@@ -966,7 +1040,7 @@ open class BrowserActivity : Activity(), ProfileSessionOwner {
 
     /** Existing tabs are never evicted in the background; new tabs stop at the per-profile limit. */
     private fun ensureTabSlot(): Boolean {
-        if (tabs.size < MAX_OPEN_TABS) return true
+        if (browserEngine.canCreateTab()) return true
         Toast.makeText(this, "20 tabs are already open. Close one to open another.", Toast.LENGTH_SHORT).show()
         return false
     }
@@ -1124,7 +1198,7 @@ open class BrowserActivity : Activity(), ProfileSessionOwner {
                             if (!isPrivateSession) putExtra(DownloadsActivity.EXTRA_PROFILE_ID, profileId)
                         })
                         @Suppress("DEPRECATION")
-                        overridePendingTransition(0, 0)
+                        UiKit.applyActivityTransition(this)
                         return true
                     }
                     KeyEvent.KEYCODE_H -> { if (!isPrivateSession) showSavedPages(true); return true }
@@ -1245,7 +1319,7 @@ open class BrowserActivity : Activity(), ProfileSessionOwner {
                     .putExtra(SettingsActivity.EXTRA_PROFILE_ID, profileId)
                     .putExtra(SettingsActivity.EXTRA_OPEN_WALLPAPERS, true))
                 @Suppress("DEPRECATION")
-                overridePendingTransition(0, 0)
+                UiKit.applyActivityTransition(this@BrowserActivity)
             }
         } }
         @JavascriptInterface fun requestAddShortcut() { runOnUiThread { if (!isPrivateSession) showAddShortcutDialog(tab) } }
@@ -1292,7 +1366,7 @@ open class BrowserActivity : Activity(), ProfileSessionOwner {
         dialog = AlertDialog.Builder(this).setTitle("Add to Quick access").setView(panel)
             .setNegativeButton("Cancel", null).setPositiveButton("Save", null).create()
         dialog.setOnShowListener {
-            dialog.window?.setWindowAnimations(0)
+            dialog.window?.setWindowAnimations(if (AppPrefs.bool(this, "app_animations_enabled", true)) R.style.MilaWindowAnimations else 0)
             dialog.getButton(AlertDialog.BUTTON_POSITIVE).setTextColor(palette.accent)
             dialog.getButton(AlertDialog.BUTTON_NEGATIVE).setTextColor(palette.muted)
             dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener {
@@ -1659,7 +1733,8 @@ open class BrowserActivity : Activity(), ProfileSessionOwner {
                     // this is the best-effort fallback for older WebView providers.
                     injectUserScripts(tab, view, url, "document-start")
                 }
-                if (!isHome && !isAuthenticationOrVerificationPage(url) && options.reduceMotion) applyReducedMotion(view)
+                if (!isHome && !isAuthenticationOrVerificationPage(url)) applyWebsiteOptimization(view)
+                if (tab === activeTab) hideProfileLoadingOverlay()
             }
 
             override fun onPageFinished(view: WebView, url: String) {
@@ -1684,9 +1759,8 @@ open class BrowserActivity : Activity(), ProfileSessionOwner {
                         }
                     }
                 }
-                if (!isHome && !authFlow && options.reduceMotion) applyReducedMotion(view) else if (!isHome && !authFlow) {
-                    view.evaluateJavascript("(function(){var s=document.getElementById('mila-reduced-motion');if(s)s.remove()})()", null)
-                }
+                if (!isHome && !authFlow) applyWebsiteOptimization(view)
+                if (tab === activeTab) hideProfileLoadingOverlay()
                 if (!isHome && !authFlow && options.customCss.isNotBlank()) {
                     val css = org.json.JSONObject.quote(options.customCss)
                     view.evaluateJavascript("(function(){var s=document.getElementById('mila-profile-css');if(!s){s=document.createElement('style');s.id='mila-profile-css';document.head.appendChild(s);}s.textContent=$css;})()", null)
@@ -1745,6 +1819,7 @@ open class BrowserActivity : Activity(), ProfileSessionOwner {
 
             override fun onReceivedError(view: WebView, request: WebResourceRequest, error: WebResourceError) {
                 if (!request.isForMainFrame) return
+                if (tab === activeTab) hideProfileLoadingOverlay()
                 val internetUnavailable = !isInternetValidated()
                 val transientNetworkFailure = internetUnavailable || error.errorCode in setOf(
                     WebViewClient.ERROR_HOST_LOOKUP,
@@ -1800,7 +1875,7 @@ open class BrowserActivity : Activity(), ProfileSessionOwner {
                         title = tab.title
                         lastUsedAt = tab.lastUsedAt
                     }
-                    tabSession.replaceAt(previousIndex, replacement)
+                    browserEngine.replaceAt(previousIndex, replacement)
                     if (wasActive) {
                         selectTab(replacement)
                         Toast.makeText(this@BrowserActivity, "Page restored", Toast.LENGTH_SHORT).show()
@@ -1857,7 +1932,7 @@ open class BrowserActivity : Activity(), ProfileSessionOwner {
                 // Pop-up windows share the same per-profile tab allowance as normal tabs.
                 if (!ensureTabSlot()) return false
                 val newTab = createTab(isPopup = true, parent = tab)
-                tabSession.add(newTab)
+                browserEngine.add(newTab)
                 if (AppPrefs.bool(this@BrowserActivity, "open_links_background", false)) {
                     newTab.view.visibility = View.GONE
                     updateTabCounter()
@@ -2051,7 +2126,7 @@ open class BrowserActivity : Activity(), ProfileSessionOwner {
     private fun openLinkInNewTab(source: BrowserTab, url: String, background: Boolean) {
         if (!ensureTabSlot()) return
         val next = createTab(isPopup = false, parent = source)
-        tabSession.add(next)
+        browserEngine.add(next)
         if (!background) selectTab(next)
         navigateTo(next, url)
         updateRendererPriorities()
@@ -2059,6 +2134,7 @@ open class BrowserActivity : Activity(), ProfileSessionOwner {
     }
 
     private fun selectTab(tab: BrowserTab) {
+        if (!browserEngine.contains(tab) || isFinishing || isDestroyed) return
         if (tab.view.parent !== webContainer) {
             (tab.view.parent as? android.view.ViewGroup)?.removeView(tab.view)
             webContainer.addView(tab.view, FrameLayout.LayoutParams(-1, -1))
@@ -2089,10 +2165,8 @@ open class BrowserActivity : Activity(), ProfileSessionOwner {
             navigateTo(tab, deferredUrl)
         }
         updateNavigationState(tab)
-        val scriptsRevision = UserScriptStore.revision(this, profileId)
-        if (tab.scriptRevision != scriptsRevision) {
-            installUserScripts(tab)
-            reloadWithSmartCache(tab)
+        if (tab.scriptRevision != UserScriptStore.revision(this, profileId)) {
+            refreshUserScriptsWithoutReload(tab)
         }
         if (!address.hasFocus()) address.setText(if (tab.url == HOME_ALIAS) "" else displayTitle(tab))
         // Restore the selected tab's true loading state. The old unconditional GONE
@@ -2140,13 +2214,14 @@ open class BrowserActivity : Activity(), ProfileSessionOwner {
     private fun newTab() {
         if (!ensureTabSlot()) return
         val tab = createTab()
-        tabSession.add(tab)
+        browserEngine.add(tab)
         selectTab(tab)
         navigateTo(tab, startPage())
         persistSession()
     }
 
     private fun closeTab(tab: BrowserTab) {
+        if (!browserEngine.contains(tab) || isFinishing || isDestroyed) return
         if (tabs.size <= 1) {
             if (!isPrivateSession) {
                 BrowserTabLibrary.recordClosed(this, profileId, tab.sessionId,
@@ -2173,7 +2248,7 @@ open class BrowserActivity : Activity(), ProfileSessionOwner {
             BrowserTabLibrary.clearTab(this, profileId, tab.sessionId)
             BrowserSessionStateStore.delete(this, profileId, tab.sessionId)
         }
-        tabSession.remove(tab)
+        browserEngine.remove(tab)
         if (wasActive) activeTab = null
         destroyTab(tab)
         if (wasActive) preferred?.let(::selectTab)
@@ -2261,7 +2336,7 @@ open class BrowserActivity : Activity(), ProfileSessionOwner {
             title = tab.title
             lastUsedAt = tab.lastUsedAt
         }
-        tabSession.replaceAt(index, replacement)
+        browserEngine.replaceAt(index, replacement)
         if (wasActive) activeTab = null
         destroyTab(tab)
         if (wasActive) selectTab(replacement)
@@ -2373,7 +2448,7 @@ open class BrowserActivity : Activity(), ProfileSessionOwner {
                         if (!isFinishing && !isDestroyed) {
                             if (!ensureTabSlot()) return@post
                             else {
-                                val tab = createTab(); tabSession.add(tab); selectTab(tab)
+                                val tab = createTab(); browserEngine.add(tab); selectTab(tab)
                                 tab.view.loadUrl("https://appassets.androidplatform.net/offline/${Uri.encode(file.name)}")
                                 persistSession()
                             }
@@ -2549,7 +2624,7 @@ open class BrowserActivity : Activity(), ProfileSessionOwner {
             .setNegativeButton("Done", null)
             .create()
         dialog.setOnShowListener {
-            dialog.window?.setWindowAnimations(0)
+            dialog.window?.setWindowAnimations(if (AppPrefs.bool(this, "app_animations_enabled", true)) R.style.MilaWindowAnimations else 0)
             dialog.getButton(AlertDialog.BUTTON_POSITIVE).apply {
                 setTextColor(palette.accent)
                 setOnClickListener {
@@ -2566,7 +2641,7 @@ open class BrowserActivity : Activity(), ProfileSessionOwner {
     private fun duplicateTab(tab: BrowserTab) {
         if (!ensureTabSlot()) return
         val duplicate = createTab()
-        tabSession.add(duplicate)
+        browserEngine.add(duplicate)
         selectTab(duplicate)
         navigateTo(duplicate, tab.pendingUrl ?: tab.url.ifBlank { HOME_ALIAS })
         persistSession()
@@ -2680,7 +2755,7 @@ open class BrowserActivity : Activity(), ProfileSessionOwner {
             .setView(scroll).setNeutralButton("Clear", null).setNegativeButton("Done", null).create()
         dialog.setOnShowListener {
             dialog.window?.apply {
-                setWindowAnimations(0)
+                setWindowAnimations(if (AppPrefs.bool(this@BrowserActivity, "app_animations_enabled", true)) R.style.MilaWindowAnimations else 0)
                 setBackgroundDrawable(UiKit.shape(palette.surface, 22f, null, context = this@BrowserActivity))
                 setLayout((resources.displayMetrics.widthPixels - dp(28)).coerceAtMost(dp(470)),
                     dp(460).coerceAtMost(resources.displayMetrics.heightPixels - dp(100)))
@@ -2701,7 +2776,7 @@ open class BrowserActivity : Activity(), ProfileSessionOwner {
             title = entry.title
             lastUsedAt = nextLastUsed()
         }
-        tabSession.add(tab)
+        browserEngine.add(tab)
         BrowserTabLibrary.removeClosed(this, profileId, entry.id)
         BrowserTabLibrary.setPinned(this, profileId, entry.id, entry.pinned)
         BrowserTabLibrary.setGroup(this, profileId, entry.id, entry.group)
@@ -2749,7 +2824,7 @@ open class BrowserActivity : Activity(), ProfileSessionOwner {
                     BrowserTabLibrary.clearTab(this, profileId, other.sessionId)
                     BrowserSessionStateStore.delete(this, profileId, other.sessionId)
                 }
-                tabSession.remove(other)
+                browserEngine.remove(other)
                 destroyTab(other)
             }
             selectTab(tab)
@@ -2881,12 +2956,9 @@ open class BrowserActivity : Activity(), ProfileSessionOwner {
         )
         Profiles.saveOptions(this, profileId, options)
         applyOptionsToTabs()
-        tabs.forEach { tab ->
-            if (tab.existingView != null && tab.url.isNotBlank() && tab.url != HOME_ALIAS && !isHomeAsset(tab.url)) {
-                reloadWithSmartCache(tab)
-            }
-        }
-        Toast.makeText(this, if (nextDesktop) "Desktop site requested" else "Mobile site requested", Toast.LENGTH_SHORT).show()
+        // Update the WebView's UA immediately for the next request. Keep the current
+        // document and every tab alive; the user chooses when to navigate/reload.
+        Toast.makeText(this, if (nextDesktop) "Desktop site set" else "Mobile site set", Toast.LENGTH_SHORT).show()
     }
 
     private fun adjustTextZoom(delta: Int) = setTextZoom(options.textZoom + delta)
@@ -2912,16 +2984,9 @@ open class BrowserActivity : Activity(), ProfileSessionOwner {
         }.onFailure { Toast.makeText(this, "Printing is unavailable", Toast.LENGTH_SHORT).show() }
     }
 
-    private fun applyReducedMotion(view: WebView) {
-        if (!options.reduceMotion || !options.javaScript) return
-        // Shorten decorative motion instead of removing animation declarations.
-        // Keeping the page's animation names and one iteration intact avoids freezing
-        // CSS-driven loading indicators or leaving animated controls in half states.
-        val script = """(function(){try{var s=document.getElementById('mila-reduced-motion');if(!s){s=document.createElement('style');s.id='mila-reduced-motion';(document.head||document.documentElement).appendChild(s);}s.textContent='html{scroll-behavior:auto!important}*,*::before,*::after{scroll-behavior:auto!important;animation-duration:0.01ms!important;animation-iteration-count:1!important;transition-duration:0.01ms!important}';}catch(e){}})()"""
-        runCatching { view.evaluateJavascript(script, null) }
-    }
+    private fun applyReducedMotion(view: WebView) = applyWebsiteOptimization(view)
 
-    private fun applyOptionsToTabs(reloadForJavaScriptChange: Boolean = false) {
+    private fun applyOptionsToTabs(refreshScriptsForSettingsChange: Boolean = false) {
         tabs.forEach { tab ->
             val view = tab.existingView ?: return@forEach
             BrowserWebViewConfigurator.applyPageOptions(
@@ -2937,12 +3002,11 @@ open class BrowserActivity : Activity(), ProfileSessionOwner {
                     setAcceptThirdPartyCookies(view, options.thirdPartyCookies)
                 }
             }
-            if (reloadForJavaScriptChange && tab.url.isNotBlank() && tab.url != HOME_ALIAS && !isHomeAsset(tab.url)) {
-                installUserScripts(tab)
-                reloadWithSmartCache(tab)
+            if (refreshScriptsForSettingsChange || tab.scriptRevision != UserScriptStore.revision(this, profileId)) {
+                refreshUserScriptsWithoutReload(tab)
             }
             if (options.javaScript && tab.url.isNotBlank() && tab.url != HOME_ALIAS) {
-                applyReducedMotion(view)
+                applyWebsiteOptimization(view)
                 val css = org.json.JSONObject.quote(options.customCss)
                 view.evaluateJavascript("(function(){var s=document.getElementById('mila-profile-css');if(!$css.length){if(s)s.remove();return;}if(!s){s=document.createElement('style');s.id='mila-profile-css';document.head.appendChild(s);}s.textContent=$css;})()", null)
             }
@@ -2957,7 +3021,7 @@ open class BrowserActivity : Activity(), ProfileSessionOwner {
                 val javaScriptChanged = options.javaScript != updatedOptions.javaScript
                 options = updatedOptions
                 Profiles.saveOptions(this@BrowserActivity, profileId, options)
-                applyOptionsToTabs(reloadForJavaScriptChange = javaScriptChanged)
+                applyOptionsToTabs(refreshScriptsForSettingsChange = javaScriptChanged)
             })
         }
         profileToggle("JavaScript", options.javaScript) { o, v -> o.copy(javaScript = v) }
@@ -2967,7 +3031,11 @@ open class BrowserActivity : Activity(), ProfileSessionOwner {
         profileToggle("Images", options.loadImages) { o, v -> o.copy(loadImages = v) }
         profileToggle("Dark webpages", options.darkWebPages) { o, v -> o.copy(darkWebPages = v) }
         profileToggle("Tracking protection", options.blockTrackers) { o, v -> o.copy(blockTrackers = v) }
-        profileToggle("Reduce website motion", options.reduceMotion) { o, v -> o.copy(reduceMotion = v) }
+        profileToggle("Disable website animations", options.reduceMotion) { o, v -> o.copy(reduceMotion = v) }
+        profileToggle("Disable page transitions", options.removeTransitions) { o, v -> o.copy(removeTransitions = v) }
+        profileToggle("Remove blur and shadows", options.removeVisualEffects) { o, v -> o.copy(removeVisualEffects = v) }
+        profileToggle("Lightweight pages", options.lightweightPages) { o, v -> o.copy(lightweightPages = v) }
+        profileToggle("Disable page CSS", options.disableWebsiteCss) { o, v -> o.copy(disableWebsiteCss = v) }
         val dialog = AlertDialog.Builder(this).setTitle("Quick settings").setView(panel)
             .setNegativeButton("Done", null).create()
         showBrowserDialog(dialog)
@@ -2978,7 +3046,13 @@ open class BrowserActivity : Activity(), ProfileSessionOwner {
         return UserScriptStore.all(this, profileId).filter { it.enabled }
     }
 
-    private fun injectUserScripts(tab: BrowserTab, view: WebView, url: String, runAt: String) {
+    private fun injectUserScripts(
+        tab: BrowserTab,
+        view: WebView,
+        url: String,
+        runAt: String,
+        includeNative: Boolean = false
+    ) {
         if (isPrivateSession || !options.javaScript || isHomeAsset(url)) return
         val nativeIds = when (runAt) {
             "document-start" -> tab.nativeStartScripts
@@ -2987,7 +3061,7 @@ open class BrowserActivity : Activity(), ProfileSessionOwner {
         }
         activeUserScripts().asSequence()
             .filter { UserScriptStore.normalizeRunAt(it.runAt) == runAt }
-            .filterNot { it.id in nativeIds }
+            .filter { includeNative || it.id !in nativeIds }
             .filter { script -> script.matches.any { UserScriptStore.matchesUrl(it, url) } }
             .filter { script -> script.excludes.none { UserScriptStore.matchesUrl(it, url) } }
             .forEach { script ->
@@ -3153,7 +3227,7 @@ open class BrowserActivity : Activity(), ProfileSessionOwner {
             .setNegativeButton("Done", null).create()
         dialog.setOnShowListener {
             dialog.window?.apply {
-                setWindowAnimations(0)
+                setWindowAnimations(if (AppPrefs.bool(this@BrowserActivity, "app_animations_enabled", true)) R.style.MilaWindowAnimations else 0)
                 setBackgroundDrawable(UiKit.shape(palette.surface, 23f, null, context = this@BrowserActivity))
                 setLayout((resources.displayMetrics.widthPixels - dp(28)).coerceAtMost(dp(470)), dp(480).coerceAtMost(resources.displayMetrics.heightPixels - dp(120)))
             }
@@ -3282,7 +3356,7 @@ open class BrowserActivity : Activity(), ProfileSessionOwner {
             .setView(scroll).setPositiveButton("New folder", null).setNegativeButton("Done", null).create()
         dialog.setOnShowListener {
             dialog.window?.apply {
-                setWindowAnimations(0)
+                setWindowAnimations(if (AppPrefs.bool(this@BrowserActivity, "app_animations_enabled", true)) R.style.MilaWindowAnimations else 0)
                 setBackgroundDrawable(UiKit.shape(palette.surface, 22f, null, context = this@BrowserActivity))
                 setLayout((resources.displayMetrics.widthPixels - dp(28)).coerceAtMost(dp(460)), dp(430).coerceAtMost(resources.displayMetrics.heightPixels - dp(100)))
             }
@@ -3394,7 +3468,7 @@ open class BrowserActivity : Activity(), ProfileSessionOwner {
     private fun showProfileSettings() {
         startActivity(Intent(this, SettingsActivity::class.java).putExtra(SettingsActivity.EXTRA_PROFILE_ID, profileId))
         @Suppress("DEPRECATION")
-        overridePendingTransition(0, 0)
+        UiKit.applyActivityTransition(this)
     }
 
     private fun copyText(value: String) {
@@ -3479,7 +3553,7 @@ open class BrowserActivity : Activity(), ProfileSessionOwner {
         val url = old?.url?.ifBlank { Profiles.lastUrl(this, profileId) }.orEmpty()
         if (old != null) closeTabFromList(old)
         val tab = createTab()
-        tabSession.add(tab)
+        browserEngine.add(tab)
         selectTab(tab)
         navigateTo(tab, url.ifBlank { startPage() })
         persistSession()
@@ -3491,7 +3565,7 @@ open class BrowserActivity : Activity(), ProfileSessionOwner {
             BrowserTabLibrary.clearTab(this, profileId, tab.sessionId)
             BrowserSessionStateStore.delete(this, profileId, tab.sessionId)
         }
-        tabSession.remove(tab)
+        browserEngine.remove(tab)
         if (activeTab === tab) activeTab = null
         destroyTab(tab)
         updateTabCounter()
@@ -3796,52 +3870,46 @@ open class BrowserActivity : Activity(), ProfileSessionOwner {
     }
 
     private fun handleBackGesture() {
-        if (fullscreenView != null) {
-            hideFullscreenPlayer()
-            return
-        }
-        if (::address.isInitialized && address.hasFocus()) {
-            (getSystemService(Context.INPUT_METHOD_SERVICE) as? android.view.inputmethod.InputMethodManager)
-                ?.hideSoftInputFromWindow(address.windowToken, 0)
-            address.clearFocus()
-            return
-        }
         val tab = activeTab
-        if (tab == null) { finish(); return }
-        if (tab.clearBackStackAfterLoad && tab.isLoading) {
-            // Never navigate back into the old start-page document while its target loads.
-            return
-        }
-        if (tab.clearBackStackAfterLoad) {
-            runCatching { tab.view.clearHistory() }
+        if (tab?.clearBackStackAfterLoad == true && !tab.isLoading) {
+            tab.existingView?.let { view -> runCatching { view.clearHistory() } }
             tab.clearBackStackAfterLoad = false
             updateNavigationState(tab)
         }
-        val isPrivateHome = isPrivateSession && (tab.url == HOME_ALIAS || isHomeAsset(tab.url))
-        if (isPrivateHome && tab.view.canGoBack() && tabs.size == 1) {
-            tab.view.clearHistory()
-            return
+        val state = MilaBackPolicy.BrowserState(
+            fullscreen = fullscreenView != null,
+            imeVisible = MilaWindowInsets.isVisible(window),
+            addressFocused = ::address.isInitialized && address.hasFocus(),
+            blockedWhileLoading = tab?.clearBackStackAfterLoad == true && tab.isLoading,
+            canGoBack = tab?.existingView?.canGoBack() == true,
+            isLoading = tab?.isLoading == true,
+            tabCount = tabs.size,
+            privateSession = isPrivateSession,
+            homePage = tab?.let { it.url == HOME_ALIAS || isHomeAsset(it.url) } == true
+        )
+        when (MilaBackPolicy.resolve(state)) {
+            MilaBackPolicy.Action.HIDE_FULLSCREEN -> hideFullscreenPlayer()
+            MilaBackPolicy.Action.DISMISS_KEYBOARD -> {
+                val focused = currentFocus ?: address.takeIf { ::address.isInitialized }
+                focused?.windowToken?.let { token ->
+                    (getSystemService(Context.INPUT_METHOD_SERVICE) as? InputMethodManager)
+                        ?.hideSoftInputFromWindow(token, 0)
+                }
+                if (::address.isInitialized) address.clearFocus()
+            }
+            MilaBackPolicy.Action.CLEAR_ADDRESS_FOCUS -> if (::address.isInitialized) address.clearFocus()
+            MilaBackPolicy.Action.WAIT_FOR_NAVIGATION -> Unit
+            MilaBackPolicy.Action.FINISH_EMPTY_WINDOW -> finish()
+            MilaBackPolicy.Action.CLEAR_HOME_HISTORY -> tab?.existingView?.let { view ->
+                runCatching { view.clearHistory() }
+            }
+            MilaBackPolicy.Action.GO_BACK -> tab?.existingView?.takeIf { it.canGoBack() }?.goBack()
+            MilaBackPolicy.Action.STOP_LOADING -> tab?.let(::stopTabLoading)
+            MilaBackPolicy.Action.CLOSE_TAB -> tab?.let(::closeTab)
+            MilaBackPolicy.Action.FINISH_PRIVATE -> finish()
+            MilaBackPolicy.Action.LOAD_PRIVATE_HOME -> loadHome()
+            MilaBackPolicy.Action.SHOW_PROFILE_DASHBOARD -> showDashboard()
         }
-        if (tab.view.canGoBack()) {
-            tab.view.goBack()
-            return
-        }
-        if (tab.isLoading) { stopTabLoading(tab); return }
-        // Browser Back closes the current tab when it has no page history and another
-        // tab remains, returning to its opener/most-recent neighbour instead of
-        // unexpectedly leaving the profile dashboard.
-        if (tabs.size > 1) {
-            closeTab(tab)
-            return
-        }
-        if (isPrivateSession) {
-            if (isPrivateHome) finish() else loadHome()
-            return
-        }
-        // Return to the profile dashboard without finishing this BrowserActivity.
-        // Every WebView, its JS context, cookies and in-memory page state stay alive.
-        // Android can still reclaim the process under pressure; URLs are persisted.
-        showDashboard()
     }
 
     private fun showDashboard() {
@@ -3849,12 +3917,8 @@ open class BrowserActivity : Activity(), ProfileSessionOwner {
             Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP
         ))
         @Suppress("DEPRECATION")
-        overridePendingTransition(0, 0)
+        UiKit.applyActivityTransition(this)
     }
-
-    @Suppress("DEPRECATION")
-    @android.annotation.SuppressLint("GestureBackNavigation")
-    override fun onBackPressed() = handleBackGesture()
 
     override fun onConfigurationChanged(newConfig: Configuration) {
         super.onConfigurationChanged(newConfig)
@@ -3869,6 +3933,7 @@ open class BrowserActivity : Activity(), ProfileSessionOwner {
 
     override fun onResume() {
         super.onResume()
+        UiKit.applyWindow(window, palette)
         activityResumed = true
         backgroundWarmLimit = configuredBackgroundWarmLimit()
         updateRendererPriorities()
@@ -3886,7 +3951,7 @@ open class BrowserActivity : Activity(), ProfileSessionOwner {
                     tab.url.startsWith("https://") || tab.url.startsWith("http://") -> tab.url
                     else -> Profiles.lastUrl(this, profileId)?.takeIf { it.isNotBlank() } ?: startPage()
                 }
-                if (renderedUrl.isBlank() || renderedUrl == "about:blank") {
+                if (BrowserProfileResumePolicy.shouldLoadFallback(renderedUrl, tab.isLoading, tab.rendererUnresponsive)) {
                     tab.pendingUrl = null
                     runCatching { tab.view.onResume() }
                     navigateTo(tab, restoreUrl)
@@ -3901,6 +3966,7 @@ open class BrowserActivity : Activity(), ProfileSessionOwner {
             val profile = Profiles.all(this).firstOrNull { it.id == profileId }
             profileName = profile?.title ?: profileName
             title = profileName.ifBlank { "Mila Browse" }
+            setTaskBrand(title.toString())
             profile?.let {
                 profileIllustrationView?.let { image ->
                     image.setImageDrawable(null)
@@ -3914,7 +3980,12 @@ open class BrowserActivity : Activity(), ProfileSessionOwner {
         if (::profileId.isInitialized && tabs.isNotEmpty() && !isPrivateSession) {
             val latestRevision = UserScriptStore.revision(this, profileId)
             if (latestRevision != loadedScriptRevision) {
-                activeTab?.let { tab -> installUserScripts(tab); reloadWithSmartCache(tab) }
+                tabs.forEach { tab ->
+                    if (tab.existingView != null && tab.scriptRevision != latestRevision) {
+                        refreshUserScriptsWithoutReload(tab)
+                    }
+                }
+                loadedScriptRevision = latestRevision
             }
         }
         if (::profileId.isInitialized && !isPrivateSession && Profiles.all(this).none { it.id == profileId }) {
@@ -3936,7 +4007,7 @@ open class BrowserActivity : Activity(), ProfileSessionOwner {
                 refreshed.customUserAgent != options.customUserAgent
             val wallpaperChanged = refreshed.homeWallpaper != options.homeWallpaper
             options = refreshed
-            applyOptionsToTabs(reloadForJavaScriptChange = javaScriptChanged || userAgentChanged)
+            applyOptionsToTabs(refreshScriptsForSettingsChange = javaScriptChanged || userAgentChanged)
             if (wallpaperChanged) activeTab?.takeIf { it.url == HOME_ALIAS || isHomeAsset(it.url) }?.let(::refreshHome)
         }
         tabs.forEach { tab -> tab.existingView?.let { view -> runCatching { applyWebsiteCache(view.settings) } } }
@@ -4192,7 +4263,7 @@ open class BrowserActivity : Activity(), ProfileSessionOwner {
             if (isPrivateSession) tab.existingView?.let { view -> runCatching { view.clearCache(true) } }
             destroyTab(tab)
         }
-        tabSession.clear()
+        browserEngine.clear()
         activeTab = null
         if (::webContainer.isInitialized) webContainer.removeAllViews()
     }
@@ -4202,10 +4273,7 @@ open class BrowserActivity : Activity(), ProfileSessionOwner {
         hideFullscreenPlayer()
         unregisterConnectivityMonitor()
         hideOfflineOverlay()
-        if (android.os.Build.VERSION.SDK_INT >= 33) {
-            backGestureCallback?.let { onBackInvokedDispatcher.unregisterOnBackInvokedCallback(it) }
-            backGestureCallback = null
-        }
+        hideProfileLoadingOverlay()
         val app = application as MilaApplication
         app.unregisterSessionOwner(this)
         // Explicitly stopping a profile removes its browser document task. Save one

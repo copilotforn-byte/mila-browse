@@ -5,10 +5,6 @@
     <string name="offline_the_webpage_at">The webpage at</string>
     <string name="offline_could_not_load_reason">could not be loaded because: %1$s</string>
     <string name="upload_wallpaper">Upload wallpaper</string>
-    <plurals name="download_items">
-        <item quantity="one">%1$d item</item>
-        <item quantity="other">%1$d items</item>
-    </plurals>
     <string name="download_status_and_size">%1$s · %2$s</string>
     <string name="fetch_favicon">Fetch favicon</string>
 </resources>

@@ -21,7 +21,7 @@ import android.widget.ScrollView
 import android.widget.Toast
 
 /** Profile-scoped userscript manager. */
-class UserScriptsActivity : Activity() {
+class UserScriptsActivity : MilaActivity() {
     companion object {
         const val EXTRA_PROFILE_ID = "userscripts_profile_id"
         const val EXTRA_CURRENT_URL = "userscripts_current_url"
@@ -40,7 +40,7 @@ class UserScriptsActivity : Activity() {
         setTheme(if (Palette.isDarkMode(this)) R.style.AppTheme_Internal_Dark else R.style.AppTheme_Internal_Light)
         UiKit.applyAccentTheme(this, launchAccent)
         super.onCreate(savedInstanceState)
-        window.setWindowAnimations(0)
+        setBackHandler(::finish)
         profileId = requestedProfile
         currentUrl = intent.getStringExtra(EXTRA_CURRENT_URL).orEmpty()
         if (profileId.isBlank() || Profiles.all(this).none { it.id == profileId }) { finish(); return }
@@ -66,19 +66,8 @@ class UserScriptsActivity : Activity() {
             orientation = LinearLayout.VERTICAL
             setBackgroundColor(palette.background)
             setPadding(dp(16), dp(8), dp(16), dp(8))
-            setOnApplyWindowInsetsListener { v, insets ->
-                if (Build.VERSION.SDK_INT >= 30) {
-                    val bars = insets.getInsets(WindowInsets.Type.systemBars() or WindowInsets.Type.displayCutout())
-                    v.setPadding(dp(16), bars.top + dp(8), dp(16), bars.bottom + dp(8))
-                } else {
-                    @Suppress("DEPRECATION")
-                    v.setPadding(dp(16), insets.systemWindowInsetTop + dp(8), dp(16), insets.systemWindowInsetBottom + dp(8))
-                }
-                insets
-            }
         }
         val scripts = UserScriptStore.all(this, profileId)
-        val enabledCount = scripts.count { it.enabled }
         root.addView(MilaComponents.screenHeader(
             this, palette, "Scripts", profileName(), onBack = { finish() },
             actions = listOf(MilaComponents.HeaderAction(R.drawable.ic_add, "New script") { showEditor(null) })
@@ -87,9 +76,6 @@ class UserScriptsActivity : Activity() {
         val scroll = ScrollView(this).apply { overScrollMode = View.OVER_SCROLL_NEVER; isFillViewport = true }
         val content = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(0, dp(14), 0, dp(18)) }
         content.addView(MilaComponents.sectionTitle(this, palette, "Your scripts"))
-        content.addView(UiKit.text(this, "$enabledCount enabled · ${scripts.size} total", 11f, palette.muted).apply {
-            setPadding(dp(2), 0, dp(2), dp(12))
-        })
         list = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
         content.addView(list)
 
@@ -102,6 +88,7 @@ class UserScriptsActivity : Activity() {
         scroll.addView(content)
         root.addView(scroll, LinearLayout.LayoutParams(-1, 0, 1f))
         setContentView(root)
+        MilaWindowInsets.install(root, dp(16), dp(8), dp(16), dp(8))
         UiKit.quietTree(window.decorView)
         render()
     }

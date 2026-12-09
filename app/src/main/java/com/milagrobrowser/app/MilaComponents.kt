@@ -87,6 +87,7 @@ internal object MilaComponents {
 
     data class HeaderAction(val icon: Int, val description: String, val action: () -> Unit)
 
+    @Suppress("UNUSED_PARAMETER")
     fun screenHeader(
         context: Context,
         palette: Palette,
@@ -107,11 +108,6 @@ internal object MilaComponents {
             gravity = Gravity.CENTER_VERTICAL
             addView(UiKit.text(context, title, 18f, palette.text, true).apply {
                 tag = "screen_header_title"
-                maxLines = 1
-                ellipsize = android.text.TextUtils.TruncateAt.END
-            })
-            addView(UiKit.text(context, subtitle, 10.5f, palette.muted).apply {
-                tag = "screen_header_subtitle"
                 maxLines = 1
                 ellipsize = android.text.TextUtils.TruncateAt.END
             })
@@ -200,6 +196,7 @@ internal object MilaComponents {
         onChange: (Boolean) -> Unit
     ): MilaSwitch = MilaSwitch(context, palette, title, checked, onChange)
 
+    @Suppress("UNUSED_PARAMETER")
     fun settingsToggleRow(
         context: Context,
         palette: Palette,
@@ -211,7 +208,7 @@ internal object MilaComponents {
     ): LinearLayout = LinearLayout(context).apply {
         orientation = LinearLayout.HORIZONTAL
         gravity = Gravity.CENTER_VERTICAL
-        minimumHeight = UiKit.touchTargetDp(context, if (subtitle.isBlank()) 54 else 64)
+        minimumHeight = UiKit.touchTargetDp(context, 54)
         setPadding(UiKit.dp(context, 10), UiKit.dp(context, 5), UiKit.dp(context, 7), UiKit.dp(context, 5))
         background = UiKit.rippleBackground(context, palette, Color.TRANSPARENT, 13f)
         isClickable = true
@@ -221,16 +218,9 @@ internal object MilaComponents {
             orientation = LinearLayout.VERTICAL
             gravity = Gravity.CENTER_VERTICAL
             addView(UiKit.text(context, title, 13.5f, palette.text, true).apply {
-                maxLines = 2
+                maxLines = 1
                 ellipsize = android.text.TextUtils.TruncateAt.END
             })
-            if (subtitle.isNotBlank()) {
-                addView(UiKit.text(context, subtitle, 11f, palette.muted).apply {
-                    maxLines = 2
-                    ellipsize = android.text.TextUtils.TruncateAt.END
-                    setPadding(0, UiKit.dp(context, 3), 0, 0)
-                })
-            }
         }
         addView(labels, LinearLayout.LayoutParams(0, -2, 1f).apply {
             rightMargin = UiKit.dp(context, 8)
@@ -384,6 +374,7 @@ internal object MilaComponents {
         setOnClickListener { onClick() }
     }
 
+    @Suppress("UNUSED_PARAMETER")
     fun emptyState(
         context: Context,
         palette: Palette,
@@ -407,12 +398,6 @@ internal object MilaComponents {
             bottomMargin = UiKit.dp(context, 12)
         })
         addView(UiKit.text(context, title, 15f, palette.text, true).apply { gravity = Gravity.CENTER })
-        addView(UiKit.text(context, detail, 12f, palette.muted).apply {
-            gravity = Gravity.CENTER
-            setPadding(0, UiKit.dp(context, 6), 0, 0)
-            maxLines = 2
-            textAlignment = View.TEXT_ALIGNMENT_CENTER
-        })
         UiKit.quietTree(this)
     }
 }

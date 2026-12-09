@@ -56,6 +56,10 @@ object ProfileDataTransfer {
             put("darkWebPages", options.darkWebPages)
             put("homeWallpaper", options.homeWallpaper.takeUnless { it.startsWith("custom:") }.orEmpty())
             put("reduceMotion", options.reduceMotion)
+            put("removeTransitions", options.removeTransitions)
+            put("removeVisualEffects", options.removeVisualEffects)
+            put("lightweightPages", options.lightweightPages)
+            put("disableWebsiteCss", options.disableWebsiteCss)
         }
 
         val root = JSONObject()
@@ -247,7 +251,11 @@ object ProfileDataTransfer {
             customCss = boundedString("customCss", current.customCss, 12_000),
             darkWebPages = bool("darkWebPages", current.darkWebPages),
             homeWallpaper = wallpaper,
-            reduceMotion = bool("reduceMotion", current.reduceMotion)
+            reduceMotion = bool("reduceMotion", current.reduceMotion),
+            removeTransitions = bool("removeTransitions", current.removeTransitions),
+            removeVisualEffects = bool("removeVisualEffects", current.removeVisualEffects),
+            lightweightPages = bool("lightweightPages", current.lightweightPages),
+            disableWebsiteCss = bool("disableWebsiteCss", current.disableWebsiteCss)
         ))
     }
 

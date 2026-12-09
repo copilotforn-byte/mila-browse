@@ -19,7 +19,6 @@ import android.view.Gravity
 import android.view.View
 import android.view.ViewGroup
 import android.view.WindowInsets
-import android.window.OnBackInvokedCallback
 import android.view.inputmethod.InputMethodManager
 import android.content.Context
 import android.widget.EditText
@@ -41,7 +40,7 @@ import android.os.Handler
 import android.os.Looper
 
 /** A compact settings screen with profile-level overrides. */
-class SettingsActivity : Activity() {
+class SettingsActivity : MilaActivity() {
     companion object {
         const val EXTRA_PROFILE_ID = "settings_profile_id"
         const val EXTRA_OPEN_WALLPAPERS = "open_wallpapers"
@@ -65,7 +64,6 @@ class SettingsActivity : Activity() {
     private val wallpaperExecutor = Executors.newSingleThreadExecutor { task -> Thread(task, "MilaWallpaperImport").apply { isDaemon = true } }
     private val mainHandler = Handler(Looper.getMainLooper())
     private val profileWallpaperRequest = 9323
-    private var settingsBackCallback: OnBackInvokedCallback? = null
     private var selectionAnchor: View? = null
 
     private val isProfileMode get() = !profileId.isNullOrBlank()
@@ -79,12 +77,7 @@ class SettingsActivity : Activity() {
         setTheme(if (Palette.isDarkMode(this)) R.style.AppTheme_Internal_Dark else R.style.AppTheme_Internal_Light)
         UiKit.applyAccentTheme(this, launchAccent)
         super.onCreate(savedInstanceState)
-        window.setWindowAnimations(0)
-        if (Build.VERSION.SDK_INT >= 33) {
-            val callback = OnBackInvokedCallback { navigateBack() }
-            onBackInvokedDispatcher.registerOnBackInvokedCallback(android.window.OnBackInvokedDispatcher.PRIORITY_DEFAULT, callback)
-            settingsBackCallback = callback
-        }
+        setBackHandler(::navigateBack, dismissImeFirst = false)
         profileId = intent.getStringExtra(EXTRA_PROFILE_ID)?.takeIf { it.isNotBlank() }
         if (isProfileMode) {
             profileOptions = Profiles.options(this, profileId!!)
@@ -131,24 +124,7 @@ class SettingsActivity : Activity() {
         // Categories are peer tabs, not nested pages. Back leaves Settings.
         finish()
         @Suppress("DEPRECATION")
-        overridePendingTransition(0, 0)
-    }
-
-    @Deprecated("Use OnBackInvokedCallback on Android 13 and newer.")
-    @Suppress("DEPRECATION")
-    @android.annotation.SuppressLint("GestureBackNavigation")
-    override fun onBackPressed() = navigateBack()
-
-    override fun onDestroy() {
-        if (Build.VERSION.SDK_INT >= 33) settingsBackCallback?.let {
-            try {
-                onBackInvokedDispatcher.unregisterOnBackInvokedCallback(it)
-            } catch (_: IllegalArgumentException) {
-                // The callback may already have been removed by the system.
-            }
-        }
-        settingsBackCallback = null
-        super.onDestroy()
+        UiKit.applyActivityTransition(this)
     }
 
     private fun categoryIcon(category: String): Int = when (category) {
@@ -177,18 +153,6 @@ class SettingsActivity : Activity() {
                 setBackgroundColor(palette.background)
                 val inset = UiKit.contentInset(this@SettingsActivity, 780)
                 setPadding(inset, dp(8), inset, dp(8))
-                setOnApplyWindowInsetsListener { view, insets ->
-                    if (Build.VERSION.SDK_INT >= 30) {
-                        val bars = insets.getInsets(WindowInsets.Type.systemBars() or WindowInsets.Type.displayCutout())
-                        val inset = UiKit.contentInset(this@SettingsActivity, 780)
-                        view.setPadding(inset, bars.top + dp(8), inset, bars.bottom + dp(8))
-                    } else {
-                        @Suppress("DEPRECATION")
-                        val inset = UiKit.contentInset(this@SettingsActivity, 780)
-                        view.setPadding(inset, insets.systemWindowInsetTop + dp(8), inset, insets.systemWindowInsetBottom + dp(8))
-                    }
-                    insets
-                }
             }
             val header = MilaComponents.screenHeader(
                 this, palette, if (isProfileMode) "Customize profile" else "Settings",
@@ -198,7 +162,7 @@ class SettingsActivity : Activity() {
                         Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP
                     ))
                     @Suppress("DEPRECATION")
-                    overridePendingTransition(0, 0)
+                    UiKit.applyActivityTransition(this)
                 })
             )
             settingsHeaderTitle = header.findViewWithTag("screen_header_title")
@@ -221,9 +185,9 @@ class SettingsActivity : Activity() {
             settingsScroll.addView(contentHost)
             root.addView(settingsScroll, LinearLayout.LayoutParams(-1, 0, 1f))
             setContentView(root)
+            val inset = UiKit.contentInset(this, 780)
+            MilaWindowInsets.install(root, inset, dp(8), inset, dp(8))
             UiKit.quietTree(window.decorView)
-            @Suppress("DEPRECATION")
-            overridePendingTransition(0, 0)
         } else {
             root.setBackgroundColor(palette.background)
             settingsHeaderTitle.text = if (isProfileMode) "Customize profile" else "Settings"
@@ -415,6 +379,11 @@ class SettingsActivity : Activity() {
             "Accessibility" -> {
                 section(content, "Display and interaction")
                 card(content) {
+                    toggleRow("App animations", "", AppPrefs.bool(this@SettingsActivity, "app_animations_enabled", true)) {
+                        AppPrefs.putBool(this@SettingsActivity, "app_animations_enabled", it)
+                        UiKit.applyWindow(window, palette)
+                    }
+                    divider(this)
                     toggleRow("Bold interface text", "", AppPrefs.bool(this@SettingsActivity, "accessibility_bold_text", false)) {
                         AppPrefs.putBool(this@SettingsActivity, "accessibility_bold_text", it)
                         buildScreen()
@@ -454,7 +423,15 @@ class SettingsActivity : Activity() {
                     divider(this)
                     toggleRow("Use saved website cache", "", AppPrefs.bool(this@SettingsActivity, "web_cache_enabled", true)) { setGlobal("web_cache_enabled", it) }
                     divider(this)
-                    toggleRow("Reduce website motion", "", AppPrefs.bool(this@SettingsActivity, "default_reduce_motion", true)) { setGlobal("default_reduce_motion", it) }
+                    toggleRow("Disable website animations", "", AppPrefs.bool(this@SettingsActivity, "default_reduce_motion", true)) { setGlobal("default_reduce_motion", it) }
+                    divider(this)
+                    toggleRow("Disable page transitions", "", AppPrefs.bool(this@SettingsActivity, "default_remove_transitions", false)) { setGlobal("default_remove_transitions", it) }
+                    divider(this)
+                    toggleRow("Remove blur and shadows", "", AppPrefs.bool(this@SettingsActivity, "default_remove_visual_effects", false)) { setGlobal("default_remove_visual_effects", it) }
+                    divider(this)
+                    toggleRow("Lightweight pages", "", AppPrefs.bool(this@SettingsActivity, "default_lightweight_pages", true)) { setGlobal("default_lightweight_pages", it) }
+                    divider(this)
+                    toggleRow("Disable page CSS", "", AppPrefs.bool(this@SettingsActivity, "default_disable_website_css", false)) { setGlobal("default_disable_website_css", it) }
                 }
             }
             "Data & safety" -> {
@@ -553,7 +530,15 @@ class SettingsActivity : Activity() {
                         updateProfile { copy(cacheMode = if (it) "default" else "disabled") }
                     }
                     divider(this)
-                    toggleRow("Reduce website motion", "", profileOptions.reduceMotion) { updateProfile { copy(reduceMotion = it) } }
+                    toggleRow("Disable website animations", "", profileOptions.reduceMotion) { updateProfile { copy(reduceMotion = it) } }
+                    divider(this)
+                    toggleRow("Disable page transitions", "", profileOptions.removeTransitions) { updateProfile { copy(removeTransitions = it) } }
+                    divider(this)
+                    toggleRow("Remove blur and shadows", "", profileOptions.removeVisualEffects) { updateProfile { copy(removeVisualEffects = it) } }
+                    divider(this)
+                    toggleRow("Lightweight pages", "", profileOptions.lightweightPages) { updateProfile { copy(lightweightPages = it) } }
+                    divider(this)
+                    toggleRow("Disable page CSS", "", profileOptions.disableWebsiteCss) { updateProfile { copy(disableWebsiteCss = it) } }
                 }
             }
             "Data & safety" -> {
@@ -668,7 +653,7 @@ class SettingsActivity : Activity() {
         runCatching { startActivity(target) }
             .onFailure { Toast.makeText(this, "Could not open this profile's site data", Toast.LENGTH_LONG).show() }
         @Suppress("DEPRECATION")
-        overridePendingTransition(0, 0)
+        UiKit.applyActivityTransition(this)
     }
 
     private fun openSitePermissions(targetProfileId: String?) {
@@ -676,7 +661,7 @@ class SettingsActivity : Activity() {
         targetProfileId?.let { intent.putExtra(SitePermissionsActivity.EXTRA_PROFILE_ID, it) }
         startActivity(intent)
         @Suppress("DEPRECATION")
-        overridePendingTransition(0, 0)
+        UiKit.applyActivityTransition(this)
     }
 
     private fun openScriptManager() {
@@ -738,7 +723,7 @@ class SettingsActivity : Activity() {
     }
 
     private fun LinearLayout.toggleRow(title: String, subtitle: String, checked: Boolean, onChange: (Boolean) -> Unit) {
-        addView(MilaComponents.settingsToggleRow(this@SettingsActivity, palette, title, checked, subtitle, null, onChange))
+        addView(MilaComponents.settingsToggleRow(this@SettingsActivity, palette, title, checked, "", null, onChange))
     }
 
     private fun divider(parent: LinearLayout) {
@@ -932,13 +917,6 @@ class SettingsActivity : Activity() {
                     clipToOutline = true
                     addView(ImageView(this@SettingsActivity).apply { scaleType = ImageView.ScaleType.CENTER_CROP; tag = "wall" }, FrameLayout.LayoutParams(-1, -1))
                     addView(View(this@SettingsActivity).apply { setBackgroundColor(0x55000000); tag = "shade" }, FrameLayout.LayoutParams(-1, -1))
-                    addView(ImageView(this@SettingsActivity).apply {
-                        tag = "wall_icon"
-                        setImageResource(R.drawable.ic_wallpaper)
-                        imageTintList = android.content.res.ColorStateList.valueOf(Color.WHITE)
-                        alpha = 0.9f
-                        scaleType = ImageView.ScaleType.FIT_CENTER
-                    }, FrameLayout.LayoutParams(dp(22), dp(22), Gravity.TOP or Gravity.CENTER_HORIZONTAL).apply { topMargin = dp(27) })
                     addView(TextView(this@SettingsActivity).apply {
                         tag = "label"; setTextColor(Color.WHITE); textSize = 11f; gravity = Gravity.BOTTOM or Gravity.CENTER_HORIZONTAL
                         setPadding(dp(4), 0, dp(4), dp(9)); maxLines = 2
@@ -960,9 +938,6 @@ class SettingsActivity : Activity() {
                     image.background = null
                     image.setBackgroundColor(palette.field)
                 }
-                frame.findViewWithTag<ImageView>("wall_icon")?.setImageResource(
-                    IconCatalog.Appearance.wallpaperIcon(item.id)
-                )
                 frame.findViewWithTag<TextView>("label").text = if (item.id == current) "✓  ${item.title}" else item.title
                 frame.foreground = if (item.id == current) UiKit.shape(Color.TRANSPARENT, 15f, palette.accent, 2, this@SettingsActivity) else null
                 return frame
@@ -1395,7 +1370,7 @@ class SettingsActivity : Activity() {
                 buildScreen()
             }.setNeutralButton("Clear", null).create().also { dialog ->
                 dialog.setOnShowListener {
-                    dialog.window?.setWindowAnimations(0)
+                    dialog.window?.setWindowAnimations(if (AppPrefs.bool(this, "app_animations_enabled", true)) R.style.MilaWindowAnimations else 0)
                     dialog.getButton(AlertDialog.BUTTON_NEUTRAL).setOnClickListener {
                         updateProfile { copy(customCss = "") }; dialog.dismiss(); buildScreen()
                     }

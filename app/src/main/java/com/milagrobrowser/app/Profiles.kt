@@ -41,7 +41,11 @@ data class BrowserOptions(
     val customCss: String = "",
     val darkWebPages: Boolean = false,
     val homeWallpaper: String = "",
-    val reduceMotion: Boolean = true
+    val reduceMotion: Boolean = true,
+    val removeTransitions: Boolean = false,
+    val removeVisualEffects: Boolean = false,
+    val lightweightPages: Boolean = true,
+    val disableWebsiteCss: Boolean = false
 )
 
 object Profiles {
@@ -220,7 +224,7 @@ object Profiles {
         val order = storedOrder(context).apply { remove(id) }
         prefs.edit { putStringSet(IDS, ids).putString(PROFILE_ORDER, org.json.JSONArray(order).toString())
             .remove(CREATED_AT + id).remove(TITLE + id).remove(COLOR + id).remove(ICON + id).remove(ICON_URI + id).remove(ICON_TITLE + id).remove("artwork_$id").remove(HOME + id).remove(LAST_URL + id)
-            listOf("js_", "desktop_", "images_", "thirdparty_", "cookies_", "zoom_", "font_family_", "ua_", "motion_", "autoplay_", "popups_", "trackers_", "safe_", "zoomcontrols_", "ua_preset_", "cache_", "css_", "script_", "blocked_", "home_", "search_engine_", "search_url_", "blocked_hosts_", "custom_css_", "dark_pages_", "wallpaper_", "suggestions_", "restore_session_", "autofill_", "translate_language_", "max_open_tabs_").forEach { remove(it + id) }
+            listOf("js_", "desktop_", "images_", "thirdparty_", "cookies_", "zoom_", "font_family_", "ua_", "motion_", "autoplay_", "popups_", "trackers_", "safe_", "zoomcontrols_", "ua_preset_", "cache_", "css_", "script_", "blocked_", "home_", "search_engine_", "search_url_", "blocked_hosts_", "custom_css_", "dark_pages_", "wallpaper_", "suggestions_", "restore_session_", "autofill_", "translate_language_", "max_open_tabs_", "transitions_", "visual_effects_", "lightweight_", "disable_css_").forEach { remove(it + id) }
             remove("bookmarks_$id").remove("history_$id").remove("quick_links_$id")
             .remove("tabs_$id").remove("tab_titles_$id").remove("tab_recency_$id").remove("tab_ids_$id").remove("active_tab_$id")}
         UserScriptStore.clear(context, id)
@@ -323,7 +327,11 @@ object Profiles {
             customCss = p.getString("custom_css_$id", "") ?: "",
             darkWebPages = p.getBoolean("dark_pages_$id", g.getBoolean("default_dark_pages", false)),
             homeWallpaper = p.getString("wallpaper_$id", "") ?: "",
-            reduceMotion = p.getBoolean("motion_$id", g.getBoolean("default_reduce_motion", true))
+            reduceMotion = p.getBoolean("motion_$id", g.getBoolean("default_reduce_motion", true)),
+            removeTransitions = p.getBoolean("transitions_$id", g.getBoolean("default_remove_transitions", false)),
+            removeVisualEffects = p.getBoolean("visual_effects_$id", g.getBoolean("default_remove_visual_effects", false)),
+            lightweightPages = p.getBoolean("lightweight_$id", g.getBoolean("default_lightweight_pages", true)),
+            disableWebsiteCss = p.getBoolean("disable_css_$id", g.getBoolean("default_disable_website_css", false))
         )
     }
 
@@ -367,6 +375,10 @@ object Profiles {
             bool("dark_pages_", o.darkWebPages, global.getBoolean("default_dark_pages", false))
             string("wallpaper_", o.homeWallpaper, global.getString("home_wallpaper", "") ?: "")
             bool("motion_", o.reduceMotion, global.getBoolean("default_reduce_motion", true))
+            bool("transitions_", o.removeTransitions, global.getBoolean("default_remove_transitions", false))
+            bool("visual_effects_", o.removeVisualEffects, global.getBoolean("default_remove_visual_effects", false))
+            bool("lightweight_", o.lightweightPages, global.getBoolean("default_lightweight_pages", true))
+            bool("disable_css_", o.disableWebsiteCss, global.getBoolean("default_disable_website_css", false))
             // Every profile has 20 retained tabs and exactly 5 warm renderers.
             remove("max_open_tabs_$id")
         }
@@ -374,7 +386,7 @@ object Profiles {
 
     fun resetOptions(context: Context, id: String) {
         prefs(context).edit {
-            listOf("js_", "desktop_", "trackers_", "home_", "images_", "cookies_", "thirdparty_", "popups_", "safe_", "autoplay_", "zoomcontrols_", "zoom_", "font_family_", "ua_", "ua_preset_", "cache_", "search_engine_", "search_url_", "blocked_hosts_", "custom_css_", "dark_pages_", "wallpaper_", "motion_", "suggestions_", "restore_session_", "autofill_", "translate_language_", "max_open_tabs_")
+            listOf("js_", "desktop_", "trackers_", "home_", "images_", "cookies_", "thirdparty_", "popups_", "safe_", "autoplay_", "zoomcontrols_", "zoom_", "font_family_", "ua_", "ua_preset_", "cache_", "search_engine_", "search_url_", "blocked_hosts_", "custom_css_", "dark_pages_", "wallpaper_", "motion_", "suggestions_", "restore_session_", "autofill_", "translate_language_", "max_open_tabs_", "transitions_", "visual_effects_", "lightweight_", "disable_css_")
                 .forEach { remove(it + id) }
         }
     }

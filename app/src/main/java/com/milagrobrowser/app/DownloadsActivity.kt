@@ -38,7 +38,7 @@ import java.util.concurrent.Executors
 import java.util.concurrent.atomic.AtomicInteger
 
 /** Full-screen downloads manager backed by Android's persistent DownloadManager queue. */
-class DownloadsActivity : Activity() {
+class DownloadsActivity : MilaActivity() {
     companion object {
         const val EXTRA_PROFILE_ID = "downloads_profile_id"
         private const val STORAGE_PERMISSION_REQUEST = 9701
@@ -48,7 +48,6 @@ class DownloadsActivity : Activity() {
     private var profileId: String? = null
     private lateinit var palette: Palette
     private lateinit var list: LinearLayout
-    private lateinit var countLabel: TextView
     private lateinit var searchField: EditText
     private lateinit var searchRow: LinearLayout
     private var moreActionsAnchor: View? = null
@@ -91,6 +90,7 @@ class DownloadsActivity : Activity() {
         setTheme(if (Palette.isDarkMode(this)) R.style.AppTheme_Internal_Dark else R.style.AppTheme_Internal_Light)
         UiKit.applyAccentTheme(this, launchAccent)
         super.onCreate(savedInstanceState)
+        setBackHandler(::finish)
         palette = Palette.from(this, launchAccent)
         UiKit.applyWindow(window, palette)
         buildUi()
@@ -119,7 +119,6 @@ class DownloadsActivity : Activity() {
                 MilaComponents.HeaderAction(R.drawable.ic_more, "More downloads actions", ::showMoreActions)
             )
         )
-        countLabel = header.findViewWithTag("screen_header_subtitle")
         moreActionsAnchor = header.getChildAt(header.childCount - 1) ?: header
         root.addView(header, LinearLayout.LayoutParams(-1, UiKit.touchTargetDp(this, 54)))
 
@@ -176,6 +175,8 @@ class DownloadsActivity : Activity() {
         scroll.addView(list, ViewGroup.LayoutParams(-1, -2))
         root.addView(scroll, LinearLayout.LayoutParams(-1, 0, 1f))
         setContentView(root)
+        val inset = UiKit.contentInset(this, 920)
+        MilaWindowInsets.install(root, inset, dp(7), inset, dp(10))
         UiKit.quietTree(window.decorView)
     }
 
@@ -196,7 +197,6 @@ class DownloadsActivity : Activity() {
                 if (token != refreshToken.get() || isFinishing || isDestroyed) return@post
                 result.onSuccess {
                     currentEntries = it
-                    countLabel.text = resources.getQuantityString(R.plurals.download_items, it.size, it.size)
                     render(it)
                     main.removeCallbacks(poll)
                     if (it.any { item -> item.status == DownloadManager.STATUS_RUNNING || item.status == DownloadManager.STATUS_PENDING }) {

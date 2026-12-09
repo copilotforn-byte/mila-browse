@@ -1,4 +1,4 @@
-# Mila Browse 0.20.58
+# Mila Browse 0.20.60
 
 Mila Browse is a native Android browser built on the device's Android System WebView. The engine is supplied by Android / the installed WebView provider; Mila Browse does not bundle a second Chromium engine.
 
@@ -26,7 +26,7 @@ Blob URLs are not advertised as supported by the HTTP DownloadManager path.
 
 ## Appearance
 
-The profile dashboard supports Grid, Apps and List views with the website favicon as the only icon artwork, clipped to a rounded square without a coloured tile. Website favicons appear throughout profile cards, tabs, bookmarks, recent pages and Quick Access, using cached PNG/WebP sources. The profile icon picker includes a searchable site catalog and custom website favicon entry. The start page uses each profile’s live accent palette and removes its section arrows. App tint has three ordered strengths: Soft, Medium and Strong (maximum). The launcher, launch screen and browser header share the glossy cyan-to-blue-to-violet infinity ribbon inside a dark rounded-square tile. The surrounding splash canvas remains AMOLED black; settings headers do not show the brand mark.
+The profile dashboard supports Grid, Apps and List views with the website favicon as the only icon artwork, clipped to a rounded square without a coloured tile. Website favicons appear throughout profile cards, tabs, bookmarks, recent pages and Quick Access, using cached PNG/WebP sources. The profile icon picker includes a searchable site catalog and custom website favicon entry. The start page uses each profile’s live accent palette and removes its section arrows. App tint has three ordered strengths: Soft, Medium and Strong (maximum). The launcher, profile bootstrap, Recents task card and app header use the Google-colour Mila M mark as a transparent foreground with no baked-in backplate. The adaptive launcher background is transparent; the OS app-launch splash retains the AMOLED dark surface.
 
 ## Compatibility and authentication
 
@@ -45,23 +45,21 @@ Some identity providers reject OAuth requests inside embedded WebViews. In parti
 ```
 
 - Application ID: `com.milagrobrowser.app`
-- Version: `0.20.58` (versionCode 88)
+- Version: `0.20.60` (versionCode 90)
 - Minimum Android: 9 (API 28)
 
 ## Verification
 
-For **0.20.57**, a clean `clean verifyBrowserCorePolicies :app:lintRelease :app:assembleRelease` run completed successfully. Android lint reports no issues. `verifyBrowserCorePolicies` passed **116 deterministic JVM assertions** covering URL entry, suggestion preferences, navigation state, renderer recovery, renderer budgeting, popup policy, memory trim behavior, UI contrast/touch targets, search engines, profile routing, tab-session invariants and adaptive Android window classes.
+For **0.20.60**, the clean JVM policy runner passed **179 deterministic assertions**. Android release lint reports **No issues found**. The checks cover address policy, suggestions, navigation, renderer recovery and budgeting, popup/memory policy, search, profile-storage routing, tab-session identity, adaptive layouts, profile sorting, slot-00 routing, the shared Back decision engine, the shared browser engine and lightweight-page policy. The start page was also opened in Chrome at desktop and constrained-window sizes; native app actions were exercised using a bridge stub, including quick access, search, collapse/expand, and View all. The Private state hides profile-only sections and actions.
 
-The signed APK is **747,278 bytes**, ZIP-aligned and verified with APK Signature Scheme v3. The public GoFile page [`MilaBrowse-0.20.57.apk`](https://gofile.io/d/g3C5GH8u) was opened in Chrome, downloaded and compared byte-for-byte with the local signed build. SHA-256: `878e5ebb46a4de59c24c21d6c4392dfa3843a26f786a249fad6562f0a126aae4`. MD5: `101993a5315f901c7ea437bcbad2fd30`.
-
-The APK uses the same Android Debug keystore certificate as prior development releases, preserving update-signature continuity. This is not a production-managed signing certificate. No physical Android installation, Android System WebView provider matrix, multi-profile cookie-isolation, Google sign-in or website-freeze stress test was run. JVM policy tests do not replace Android instrumentation or real-device regression testing. Kotlin deprecation warnings remain separate from the clean Android lint report.
+The signed release APK is **768,148 bytes**, package `com.milagrobrowser.app`, versionCode 90 / versionName `0.20.60`, minSdk 28 and targetSdk 37. APK ZIP alignment and APK Signature Scheme v3 verification passed. The public [GoFile download](https://gofile.io/d/XYeD52ia) was opened in Chrome, downloaded, and compared byte-for-byte with the locally signed APK. SHA-256: `06b94e6979a9ef1f6a2ed8fa629c5041103a36fa5fbd3d818de8ffe2f3a64e9f`. MD5: `a3e9e61678c4d1d615f47148434ada4d`. The APK uses the same Android Debug keystore certificate as prior development releases, preserving update-signature continuity. This is not a production-managed signing certificate. No physical Android installation, Android System WebView provider matrix, multi-profile cookie isolation, Google sign-in, keyboard interaction on Android 10, renderer stress test or native screenshot QA was run. JVM policy and desktop-browser checks do not replace real-device regression testing. Kotlin compiler deprecation/unused-result notices remain separate from the clean Android lint report.
 
 
 ## Icon assets
 
 - Native Android icons are VectorDrawable resources in `res/drawable`, named alphabetically and mapped through `IconCatalog.kt` categories (Navigation, Browser, Profiles, Devices, Appearance, Content and Common).
 - Reused glyphs resolve through resource aliases, avoiding duplicate path data.
-- The start page uses small inline SVG search, grid, bookmark and history glyphs; native screens use VectorDrawable resources. The APK does not carry a separate SVG icon directory.
+- The start page uses CSS-drawn search, grid, bookmark and history glyphs; native screens use shared VectorDrawable resources. Wallpaper previews contain only raster WebP photographs or CSS gradients, with no vector icon overlays. The APK does not carry a separate SVG icon directory.
 
 ## Reliability corrections in 0.20.47
 
@@ -121,7 +119,7 @@ The reported website freezes still require repeatable device-side testing agains
 - Android windows at 840dp and wider show a horizontal tab strip. Hardware keyboard/mouse on expanded Android windows enables a desktop-style navigation bar and Ctrl/Alt browser shortcuts. The UI recomputes when the Android window size or input-device configuration changes.
 - This repository has only an Android application module. The expanded-window UI is not a native Windows/macOS/Linux desktop browser; a separate desktop app and browser engine are not included.
 
-The 0.20.58 source still delegates page rendering to the installed Android System WebView. It does not ship Chromium, a first-party password vault, web push/notification permission UI, or an integrated translation engine. Android Autofill remains the password integration and page translation remains a Google Translate hand-off. The updated UI has not been visually certified on a physical phone, tablet or ChromeOS device in this build environment.
+The 0.20.60 source still delegates page rendering to the installed Android System WebView. It does not ship Chromium, a first-party password vault, web push/notification permission UI, or an integrated translation engine. Android Autofill remains the password integration and page translation remains a Google Translate hand-off. The updated UI has not been visually certified on a physical phone, tablet or ChromeOS device in this build environment.
 
 
 
@@ -168,3 +166,27 @@ The homepage was checked in a local desktop-browser preview in light and dark pa
 - The start page was previewed in desktop Chrome with test data. This is not Android native-device visual QA. No handset/emulator is attached; first-profile startup, WebView-provider-specific routing, Google sign-in, cookie isolation, drag interactions and download actions still need on-device verification. Kotlin compiler deprecation and unused-result warnings remain, even though Android lint is clean.
 
 Release APK: **763,774 bytes**, package `com.milagrobrowser.app`, versionCode 88, versionName `0.20.58`, minSdk 28, targetSdk 37. [GoFile download](https://gofile.io/d/FICTjrUx) was opened in Chrome, downloaded, and compared byte-for-byte with the final signed APK. ZIP alignment and APK Signature Scheme v3 verification passed. SHA-256: `70efb270ffdfc46f88c594c5b2a9c899a00fc68229550e7dcb35d3f0439a068c`. MD5: `469a78ca701975d8aada2cbf6e33121c`.
+
+
+## Shared profile runtime and lightweight-page rebuild (0.20.59)
+
+- Introduced `MilaBrowserEngine` as the single tab/session/navigation owner hosted by every profile browser process. Selection, addition, removal, replacement, clear, maximum-tab and warm-tab limits route through the same engine. Switching back to an existing profile task foregrounds that task instead of creating a new browser window.
+- Replaced screen-specific Back callback setup with `MilaActivity` and one predictive/system Back dispatcher. `MilaBackPolicy` defines the shared browser order for fullscreen, IME, address focus, blocked navigation, history, loading, tab close and profile return. The IME now uses OS-managed resize plus shared `WindowInsets`; app popups no longer set their own keyboard resize/position.
+- Profile grid click and long-press handling now belongs to the GridView rather than recycled tile children. The dashboard clears interrupted reorder mode on resume and forces a rebind. A per-profile launch gate prevents repeat taps from queuing duplicate task startup.
+- First startup displays the new Google-colour Mila M foreground on a transparent surface while the selected page initializes. The browser surface stays hidden but alive until the active tab commits; background warm tabs cannot dismiss the active profile's startup mark. Foregrounding an already-running profile does not show the startup overlay or reload its page.
+- Replaced the old Mila mark with one gradient M foreground VectorDrawable and a matching white monochrome foreground. The icon artwork itself has no backplate; the adaptive launcher background is transparent.
+- Rebuilt the shared start page in HTML/CSS/JS without inline SVGs. It uses bold section labels, compact Quick Access, one-column Bookmarks/Recent lists, working View all and shortcut menus, no descriptive subtitles, and retains profile wallpaper/gradient settings as raster/CSS backgrounds. Wallpaper previews no longer draw vector icons over the wallpaper.
+- Added per-profile page controls for Lightweight pages (default on), Disable website animations, Disable page transitions, Remove blur and shadows, and Disable page CSS. The lightweight engine injects common page rules without reloading the current document, watches late-loaded stylesheets if CSS is disabled, and restores styles when re-enabled. New navigations and already-open tabs use the same engine.
+- Settings changes and user-script revisions update existing WebViews in place; profile/settings/page switches no longer reload all open tabs merely to refresh a setting. Desktop/mobile user-agent selection affects the next request without forcibly reloading the current document.
+- App-only activity, dialog and floating-menu animations are controlled by one global App animations switch; website animation controls remain separate. Shared dialog, switch, popup and inset helpers are used by the top-level app screens.
+- `BrowserTabSession`, profile sorting, storage routing, page optimization and Back-order policies are covered by deterministic JVM checks. The release build is still subject to compile/lint/packaging verification below; a physical Android/WebView run is not available in this environment.
+
+
+## Shared Back, resume and task behavior — 0.20.60
+
+- The shared `MilaActivity` Back host now dismisses the system IME first on Downloads, Site Data, Site Permissions and Scripts. Browser, Settings and Dashboard keep their own ordered IME-aware handlers. The Android keyboard remains system-positioned; no custom keyboard window or fixed keyboard placement was added.
+- Extracted `BrowserProfileResumePolicy`, an Android-free rule that prevents the profile task from navigating to its fallback URL if the selected WebView is already loading or renderer-unresponsive. A blank/incomplete selected WebView only falls back when no navigation is active. This protects active profile pages from accidental reloads on resume.
+- Removed an Activity transition override incorrectly called while Settings rebuilt its own content. Transitions now remain tied to actual Activity start/finish calls and shared dialog/popup window styling.
+- Reorder instructions and the contact subtitle were removed in favour of short labels.
+- Deterministic checks now cover global IME-first decisions and profile resume fallback: **179 total assertions**.
+- The source remains built around installed Android System WebView. This build was compiled and statically checked but has no attached physical Android device for native IME, Recents, profile-slot or WebView runtime validation.

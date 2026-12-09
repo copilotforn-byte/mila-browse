@@ -9,7 +9,7 @@ import android.widget.ScrollView
 import android.widget.Toast
 
 /** Manage remembered camera, microphone and location decisions for one or all profiles. */
-class SitePermissionsActivity : Activity() {
+class SitePermissionsActivity : MilaActivity() {
     companion object {
         const val EXTRA_PROFILE_ID = "site_permissions_profile_id"
     }
@@ -24,7 +24,7 @@ class SitePermissionsActivity : Activity() {
         setTheme(if (Palette.isDarkMode(this)) R.style.AppTheme_Internal_Dark else R.style.AppTheme_Internal_Light)
         UiKit.applyAccentTheme(this, accent)
         super.onCreate(savedInstanceState)
-        window.setWindowAnimations(0)
+        setBackHandler(::finish)
         palette = Palette.from(this, accent)
         UiKit.applyWindow(window, palette)
         buildScreen()
@@ -53,6 +53,8 @@ class SitePermissionsActivity : Activity() {
         scroll.addView(content)
         root.addView(scroll, LinearLayout.LayoutParams(-1, 0, 1f))
         setContentView(root)
+        val inset = UiKit.contentInset(this, 820)
+        MilaWindowInsets.install(root, inset, UiKit.dp(this, 8), inset, UiKit.dp(this, 8))
         renderEntries()
         UiKit.quietTree(window.decorView)
     }

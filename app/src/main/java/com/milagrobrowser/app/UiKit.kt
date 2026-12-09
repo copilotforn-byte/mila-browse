@@ -310,14 +310,15 @@ object UiKit {
         shape(Color.WHITE, radiusDp, null, context = context)
     )
 
+    @Suppress("UNUSED_PARAMETER")
     fun brandLogo(context: Context, sizeDp: Int, radiusDp: Float = 12f): ImageView =
         ImageView(context).apply {
             setImageResource(R.drawable.mila_app_mark)
+            imageTintList = null
             scaleType = ImageView.ScaleType.FIT_CENTER
-            background = shape(Color.TRANSPARENT, radiusDp, context = context)
-            outlineProvider = android.view.ViewOutlineProvider.BACKGROUND
+            background = Color.TRANSPARENT.toDrawable()
             setPadding(0, 0, 0, 0)
-            clipToOutline = true
+            clipToOutline = false
             contentDescription = "Mila Browse"
             layoutParams = android.widget.LinearLayout.LayoutParams(dp(context, sizeDp), dp(context, sizeDp))
         }
@@ -359,7 +360,7 @@ object UiKit {
         maxWidthDp: Int = 460
     ) {
         dialog.window?.apply {
-            setWindowAnimations(0)
+            setWindowAnimations(if (AppPrefs.bool(context, "app_animations_enabled", true)) R.style.MilaWindowAnimations else 0)
             addFlags(android.view.WindowManager.LayoutParams.FLAG_DIM_BEHIND)
             attributes = attributes.apply { dimAmount = 0.34f }
             setBackgroundDrawable(shape(palette.elevated, 23f, palette.outline, context = context))
@@ -600,7 +601,7 @@ object UiKit {
             isClippingEnabled = true
             elevation = dp(context, 16).toFloat()
             inputMethodMode = PopupWindow.INPUT_METHOD_NOT_NEEDED
-            softInputMode = android.view.WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE
+            animationStyle = if (AppPrefs.bool(context, "app_animations_enabled", true)) R.style.MilaPopupAnimations else 0
         }
         if (!anchor.isAttachedToWindow) {
             popup.showAtLocation(anchor.rootView, Gravity.CENTER, 0, 0)
@@ -780,7 +781,7 @@ object UiKit {
             isClippingEnabled = true
             elevation = dp(context, 14).toFloat()
             inputMethodMode = PopupWindow.INPUT_METHOD_NOT_NEEDED
-            softInputMode = android.view.WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE
+            animationStyle = if (AppPrefs.bool(context, "app_animations_enabled", true)) R.style.MilaPopupAnimations else 0
         }
         popupHolder[0] = popup
         if (!anchor.isAttachedToWindow) {
@@ -832,8 +833,16 @@ object UiKit {
         }
     }
 
+    @Suppress("DEPRECATION")
+    fun applyActivityTransition(activity: Activity) {
+        if (AppPrefs.bool(activity, "app_animations_enabled", true)) {
+            activity.overridePendingTransition(R.anim.mila_activity_enter, R.anim.mila_activity_exit)
+        } else activity.overridePendingTransition(0, 0)
+    }
+
     fun applyWindow(window: Window, palette: Palette) {
-        window.setWindowAnimations(0)
+        window.setWindowAnimations(if (AppPrefs.bool(window.context, "app_animations_enabled", true)) R.style.MilaWindowAnimations else 0)
+        window.setSoftInputMode(android.view.WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE)
         if (Build.VERSION.SDK_INT >= 30) window.setDecorFitsSystemWindows(false)
         window.statusBarColor = palette.background
         window.navigationBarColor = palette.background

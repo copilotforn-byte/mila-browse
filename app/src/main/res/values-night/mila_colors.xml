@@ -1,5 +1,4 @@
 <resources>
     <!-- The launch screen stays AMOLED black; the launcher icon uses a separate white canvas. -->
     <color name="mila_launch_dark">#000000</color>
-    <color name="mila_launcher_background">#03051F</color>
 </resources>

@@ -167,4 +167,16 @@
         <item name="android:colorControlHighlight">#33455A64</item>
         <item name="android:textColorHighlight">#33455A64</item>
     </style>
+
+    <style name="MilaWindowAnimations">
+        <item name="android:windowEnterAnimation">@anim/mila_activity_enter</item>
+        <item name="android:windowExitAnimation">@anim/mila_activity_exit</item>
+        <item name="android:windowShowAnimation">@anim/mila_activity_enter</item>
+        <item name="android:windowHideAnimation">@anim/mila_activity_exit</item>
+    </style>
+    <style name="MilaPopupAnimations">
+        <item name="android:windowEnterAnimation">@anim/mila_popup_enter</item>
+        <item name="android:windowExitAnimation">@anim/mila_popup_exit</item>
+    </style>
+
 </resources>

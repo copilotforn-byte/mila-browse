@@ -41,34 +41,7 @@ internal object IconCatalog {
             R.drawable.ic_brightness_auto, R.drawable.ic_brightness_7,
             R.drawable.ic_brightness_4, R.drawable.ic_contrast, R.drawable.ic_palette
         )
-        val wallpaperPhotos = intArrayOf(
-            R.drawable.ic_palette, R.drawable.ic_brightness_7, R.drawable.ic_brightness_4,
-            R.drawable.ic_bolt, R.drawable.ic_work, R.drawable.ic_water,
-            R.drawable.ic_flower, R.drawable.ic_landscape
-        )
-        val wallpaperGradients = intArrayOf(
-            R.drawable.ic_language, R.drawable.ic_devices, R.drawable.ic_apps,
-            R.drawable.ic_web, R.drawable.ic_search, R.drawable.ic_code,
-            R.drawable.ic_tabs, R.drawable.ic_bookmarks, R.drawable.ic_history,
-            R.drawable.ic_extension, R.drawable.ic_shield, R.drawable.ic_public,
-            R.drawable.ic_dashboard, R.drawable.ic_lock, R.drawable.ic_star,
-            R.drawable.ic_image, R.drawable.ic_verified_user, R.drawable.ic_security
-        )
-        val wallpaperTiles = wallpaperPhotos + wallpaperGradients
-
-        fun wallpaperIcon(id: String): Int {
-            if (id.startsWith("custom:")) return R.drawable.ic_image
-            if (id.isBlank() || id == "plain") return R.drawable.ic_wallpaper
-            val photoIndex = id.removePrefix("wp_").toIntOrNull()?.minus(1)
-            if (id.startsWith("wp_") && photoIndex != null && photoIndex in wallpaperPhotos.indices) {
-                return wallpaperPhotos[photoIndex]
-            }
-            val gradientIndex = id.removePrefix("grad_").toIntOrNull()?.minus(1)
-            if (id.startsWith("grad_") && gradientIndex != null && gradientIndex in wallpaperGradients.indices) {
-                return wallpaperGradients[gradientIndex]
-            }
-            return R.drawable.ic_wallpaper
-        }
+        val wallpaperPreview = R.drawable.ic_wallpaper
     }
     object Content {
         val textAndReading = intArrayOf(
@@ -194,7 +167,7 @@ internal object IconCatalog {
                 "compact" to Navigation.tabs[0],
                 "comfortable" to Navigation.tabs[1]
             ), Navigation.tabs[3])
-            "wallpaper" in key -> Appearance.wallpaperTiles.getOrElse(index) { R.drawable.ic_wallpaper }
+            "wallpaper" in key -> Appearance.wallpaperPreview
             "cache" in key || "storage" in key -> byLabel(listOf(
                 "enabled" to R.drawable.ic_cached,
                 "disabled" to R.drawable.ic_block,

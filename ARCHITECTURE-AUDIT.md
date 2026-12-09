@@ -125,3 +125,29 @@ The renderer recovery timer change addresses a specific callback starvation defe
 - `:app:assembleRelease`: passed. Kotlin compilation still emits deprecated-API and unused-result warnings; these are distinct from Android lint findings.
 - APK: 763,774 bytes, package `com.milagrobrowser.app`, versionCode 88, versionName 0.20.58, minSdk 28, targetSdk 37. [GoFile download](https://gofile.io/d/FICTjrUx) was retrieved and compared byte-for-byte to the final signed APK. APK v3 signature and ZIP alignment verified. SHA-256: `70efb270ffdfc46f88c594c5b2a9c899a00fc68229550e7dcb35d3f0439a068c`; MD5 `469a78ca701975d8aada2cbf6e33121c`.
 - Desktop Chrome preview checked the updated start page with representative data. No attached Android device or emulator was available, so native screen interaction, installed System WebView behavior, slot-00 first launch, Google OAuth, cross-profile cookie isolation and real download operations remain unverified.
+
+
+## Shared runtime, start page and keyboard/back repair — 0.20.59
+
+- `MilaBrowserEngine` now owns the shared tab session and navigation state for every profile Activity. Its tab operations and limits are consumed by BrowserActivity instead of an Activity-owned parallel tab/session list.
+- `MilaActivity` centralizes predictive/system Back dispatch for Browser, Dashboard, Settings, Downloads, Site Data, Site Permissions and Scripts. `MilaBackPolicy` is the pure ordered decision policy. Android 13+ callback registration is isolated to a nested API-33 registration class so the base Activity does not expose the newer callback type on Android 9/10.
+- `MilaWindowInsets` is shared by top-level screen roots. The OS controls keyboard position/resize; popup windows no longer set a separate keyboard adjustment mode.
+- Profile GridView owns item click and long-press routing; recycled tile children are passive. Interrupted reorder mode is cleared and rebound on resume. Profile opening is de-duplicated by a temporary profile-ID gate.
+- Existing profile tasks are foregrounded by matching their stable document URI. No new task is made when that task is found. A transparent M logo is shown only for a newly recreated/starting profile; the initial browser surface is kept alive beneath it and revealed when its active page commits.
+- All profile processes use the same tab/navigation/UI/Back/page-optimization code. WebView storage remains isolated by named profiles or the preassigned per-profile process slot; the shared runtime does not merge cookie stores.
+- Rebuilt the home page without SVG elements. Quick Access, Bookmark and Recent rows are compact, labelled and bold; lists are single-column. The same bridge API is retained. Existing profile raster wallpapers and gradients are preserved without vector overlays.
+- Added a page optimization engine with persistent per-profile controls: lightweight mode, animations, CSS transitions, visual effects and complete stylesheet disabling/restoration. It observes late-added stylesheets while CSS is disabled. The engine applies in place to current documents and on every new page commit; script/settings changes do not require destructive page reloads.
+- Central app animation preference controls activity transitions, dialogs and floating menus; separate website preferences control content animations. The App animation preference is global, while website optimization options can be overridden per profile.
+- The 0.20.59 core suite passed 171 deterministic assertions. Android static lint reported no issues and the release APK was signed, aligned and verified.
+- No physical device is attached. Browser preview, JVM policy execution, Android resource linking, release lint and APK integrity checks do not replace real-device verification of slot-00 first launch, system keyboard behavior, WebView renderer/provider behavior, OAuth or cross-profile cookies.
+
+
+## Shared Back and profile resume hardening — 0.20.60
+
+- `MilaActivity.setBackHandler` supports the common IME-first Back rule. Auxiliary Activities hide the OS keyboard before executing their close action; Browser, Settings and Dashboard opt into their own richer Back state machines. The input method itself remains owned/positioned by Android.
+- `BrowserProfileResumePolicy` is a pure policy used by BrowserActivity. It prevents re-navigation on resume when a selected tab is still loading or its renderer is unresponsive, and permits fallback only for a blank WebView with no active load/recovery.
+- Removed the transition call from Settings `buildScreen`; Activity transitions are now only applied around real launches and finishes.
+- `verifyBrowserCorePolicies` passes 179 deterministic assertions. Clean `clean verifyBrowserCorePolicies :app:lintRelease :app:assembleRelease` completed successfully; Android lint reports `No issues found.`
+- APK: 768,148 bytes; package `com.milagrobrowser.app`; versionCode 90 / versionName `0.20.60`; minSdk 28; targetSdk 37. APK ZIP alignment and v3 signature passed. SHA-256: `06b94e6979a9ef1f6a2ed8fa629c5041103a36fa5fbd3d818de8ffe2f3a64e9f`; MD5: `a3e9e61678c4d1d615f47148434ada4d`.
+- Public [GoFile download](https://gofile.io/d/XYeD52ia) was opened in Chrome, downloaded and compared byte-for-byte with the local signed APK. Its hashes, signature, package and version all match.
+- No physical device is attached, so system IME behavior, actual Recents task rendering, profile-slot switching, WebView cookies and OAuth still need handset validation.

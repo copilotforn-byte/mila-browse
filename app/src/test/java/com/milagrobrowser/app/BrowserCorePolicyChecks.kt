@@ -264,5 +264,64 @@ fun main() {
         check(ProfileOrderPolicy.move(listOf("a", "b", "c"), "b", "b", after = true) == listOf("a", "b", "c"))
         check(ProfileOrderPolicy.move(listOf("a", "b", "c"), "x", "b", after = false) == listOf("a", "b", "c"))
     }
-    println("Browser core checks passed: address policy 19, suggestion policy 4, UI policy 7, navigation-state 22, recovery-gate 7, renderer-pool 5, pop-up policy 5, memory policy 6, search catalog 6, profile routing 17, tab-session 9, adaptive layout 12, profile sorting 13, slot-zero routing 10")
+    run {
+        check(MilaBackPolicy.resolve(MilaBackPolicy.BrowserState(fullscreen = true, imeVisible = true)) == MilaBackPolicy.Action.HIDE_FULLSCREEN)
+        check(MilaBackPolicy.resolve(MilaBackPolicy.BrowserState(imeVisible = true, canGoBack = true)) == MilaBackPolicy.Action.DISMISS_KEYBOARD)
+        check(MilaBackPolicy.resolve(MilaBackPolicy.BrowserState(addressFocused = true)) == MilaBackPolicy.Action.CLEAR_ADDRESS_FOCUS)
+        check(MilaBackPolicy.resolve(MilaBackPolicy.BrowserState(blockedWhileLoading = true, canGoBack = true)) == MilaBackPolicy.Action.WAIT_FOR_NAVIGATION)
+        check(MilaBackPolicy.resolve(MilaBackPolicy.BrowserState(canGoBack = true, isLoading = true)) == MilaBackPolicy.Action.GO_BACK)
+        check(MilaBackPolicy.resolve(MilaBackPolicy.BrowserState(isLoading = true)) == MilaBackPolicy.Action.STOP_LOADING)
+        check(MilaBackPolicy.resolve(MilaBackPolicy.BrowserState(tabCount = 3)) == MilaBackPolicy.Action.CLOSE_TAB)
+        check(MilaBackPolicy.resolve(MilaBackPolicy.BrowserState(privateSession = true, homePage = true)) == MilaBackPolicy.Action.FINISH_PRIVATE)
+        check(MilaBackPolicy.resolve(MilaBackPolicy.BrowserState(privateSession = true, homePage = false)) == MilaBackPolicy.Action.LOAD_PRIVATE_HOME)
+        check(MilaBackPolicy.resolve(MilaBackPolicy.BrowserState(tabCount = 0)) == MilaBackPolicy.Action.FINISH_EMPTY_WINDOW)
+        check(MilaBackPolicy.resolve(MilaBackPolicy.BrowserState()) == MilaBackPolicy.Action.SHOW_PROFILE_DASHBOARD)
+        check(MilaBackPolicy.shouldDismissIme(true))
+        check(!MilaBackPolicy.shouldDismissIme(false))
+        check(BrowserProfileResumePolicy.shouldLoadFallback(null, false, false))
+        check(BrowserProfileResumePolicy.shouldLoadFallback("about:blank", false, false))
+        check(!BrowserProfileResumePolicy.shouldLoadFallback("", true, false))
+        check(!BrowserProfileResumePolicy.shouldLoadFallback("", false, true))
+        check(!BrowserProfileResumePolicy.shouldLoadFallback("https://chatgpt.com/", false, false))
+        check(!BrowserProfileResumePolicy.shouldLoadFallback("about:blank", true, true))
+    }
+    run {
+        data class FakeTab(override val sessionId: String) : BrowserTabIdentity
+        val engine = MilaBrowserEngine<FakeTab>("mila://home", "https://assets.mila/home", "https://assets.mila/home/", 1, 5)
+        val first = FakeTab("tab-1")
+        check(engine.canCreateTab())
+        check(engine.maximumTabs == 1)
+        check(engine.maximumWarmBackgroundTabs == 5)
+        engine.add(first)
+        check(!engine.canCreateTab())
+        check(engine.tabs.size == 1)
+        engine.select(first)
+        check(engine.tabs.activeTab === first)
+        val replacement = FakeTab("tab-1")
+        engine.replaceAt(0, replacement)
+        check(engine.tabs.activeTab === replacement)
+        check(engine.contains(replacement))
+        check(!engine.contains(first))
+        check(engine.remove(replacement))
+        check(engine.tabs.isEmpty)
+        check(engine.canCreateTab())
+        engine.clear()
+        check(engine.tabs.activeTab == null)
+    }
+    run {
+        val optimized = WebsiteOptimizationEngine.script(BrowserOptions(
+            lightweightPages = true,
+            reduceMotion = true,
+            removeTransitions = true,
+            removeVisualEffects = true,
+            disableWebsiteCss = true
+        ))
+        check("animation:none!important" in optimized)
+        check("transition:none!important" in optimized)
+        check("backdrop-filter:none!important" in optimized)
+        check("data-mila-css-state" in optimized)
+        val standard = WebsiteOptimizationEngine.script(BrowserOptions())
+        check("setSheets(false)" in standard)
+    }
+    println("Browser core checks passed: address 19, suggestions 4, UI 7, navigation 22, recovery 7, renderer pool 5, popup 5, memory 6, search 6, profile route 17, tabs 9, adaptive 12, profile sort 13, slot-00 10, back engine 13, browser engine 13, profile resume 6, page optimization 5")
 }
