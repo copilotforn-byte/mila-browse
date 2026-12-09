@@ -1,7 +1,6 @@
 package com.milagrobrowser.app
 
 import androidx.core.net.toUri
-import android.net.Uri
 
 data class ProfileSite(val key: String, val label: String, val host: String)
 
@@ -148,18 +147,28 @@ object ProfileIconCatalog {
     )
 
     fun normalize(key: String): String = when {
+        key.startsWith("vector:") && AndroidVectorCatalog.find(key.removePrefix("vector:")) != null -> key
         key in keys -> key
         legacyMap.containsKey(key) -> legacyMap.getValue(key)
         else -> "google"
     }
 
-    fun label(key: String): String = uniqueSites.firstOrNull { it.key == normalize(key) }?.label ?: "Google"
+    fun label(key: String): String {
+        val normalized = normalize(key)
+        if (normalized.startsWith("vector:")) return AndroidVectorCatalog.find(normalized.removePrefix("vector:"))
+            ?.name.orEmpty().removePrefix("ic_").replace('_', ' ').replaceFirstChar { it.uppercase() }
+        return uniqueSites.firstOrNull { it.key == normalized }?.label ?: "Google"
+    }
+
+    fun vectorDrawable(key: String): Int? = key.takeIf { it.startsWith("vector:") }
+        ?.removePrefix("vector:")?.let(AndroidVectorCatalog::resource)
     fun host(key: String): String = uniqueSites.firstOrNull { it.key == normalize(key) }?.host ?: "google.com"
 
     /** Google S2 serves downloaded PNG favicons instead of a site's inline SVG. */
     private fun preferredArtworkHost(rawHost: String): String = rawHost.lowercase().removePrefix("www.")
 
-    fun faviconUrl(key: String): String = faviconUrlForHost(preferredArtworkHost(host(key)))
+    fun faviconUrl(key: String): String =
+        if (vectorDrawable(key) != null) "" else faviconUrlForHost(preferredArtworkHost(host(key)))
 
     fun faviconUrlForPage(rawUrl: String): String? {
         val parsed = runCatching { rawUrl.toUri() }.getOrNull() ?: return null
@@ -167,8 +176,7 @@ object ProfileIconCatalog {
         return faviconUrlForHost(preferredArtworkHost(host))
     }
 
-    fun faviconUrlForHost(host: String): String =
-        "https://www.google.com/s2/favicons?domain_url=" + Uri.encode("https://$host") + "&sz=256"
+    fun faviconUrlForHost(host: String): String = "https://$host/apple-touch-icon.png"
 
     fun suggestedForTitle(title: String): String {
         val value = title.lowercase()

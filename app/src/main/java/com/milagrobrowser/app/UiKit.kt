@@ -306,7 +306,7 @@ object UiKit {
             imageTintList = null
             scaleType = ImageView.ScaleType.FIT_CENTER
             background = MilaSurfaceEngine.roundedSquare(context, Color.WHITE, sizeDp)
-            setPadding(dp(context, 4), dp(context, 4), dp(context, 4), dp(context, 4))
+            setPadding(0, 0, 0, 0)
             outlineProvider = android.view.ViewOutlineProvider.BACKGROUND
             clipToOutline = true
             contentDescription = "Mila Browse"

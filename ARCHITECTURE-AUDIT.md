@@ -1,7 +1,7 @@
 # Mila Browse — Architecture Audit and Repair Plan
 
 **Baseline examined:** 0.20.52 source  
-**Status:** shared start-page, Settings and tab UI repair now present in 0.20.65; physical-device behavior remains unverified
+**Status:** shared start-page, Settings and tab UI repair now present in 0.20.67; physical-device behavior remains unverified
 
 ## Findings from the source
 
@@ -221,3 +221,8 @@ The renderer recovery timer change addresses a specific callback starvation defe
 - APK: 768,148 bytes; package `com.milagrobrowser.app`; versionCode 91 / versionName 0.20.61; minSdk 28; targetSdk 37. ZIP alignment and APK Signature Scheme v3 passed. SHA-256: `b5324b4f2437a777bd19b47eeddedf3445835408d5b61538e2bb2c690ef0c971`; MD5: `ad63044d46e7b07e359f53ba00992c08`.
 - Public [GoFile download](https://gofile.io/d/RSLzPtGB) was opened in Chrome, downloaded and compared byte-for-byte; its hashes, signature, package and version match the local APK.
 - No physical Android device is attached. These checks do not validate real WebView back-stack behavior, OEM IME behavior, multi-profile cookie separation or Google login on a handset.
+
+
+## 0.20.67 UI/runtime audit
+
+The browser toolbar layout plan now exposes all Top-mode buttons and supports the top dock in both Button and Split modes. The BrowserActivity forces the native system IME with no window resize and the shared inset policy excludes IME dimensions. General defaults and per-profile overrides are read/written through BrowserSettingsEngine. The profile tile owns its rounded foreground ripple. The tab switcher is a common one-column task list. The common dialog helper applies its rounded window before returning. The 97-resource AndroidVectorCatalog is grouped and sorted for the profile icon picker.

@@ -185,6 +185,8 @@ open class BrowserActivity : MilaActivity(), ProfileSessionOwner {
         setTheme(if (Palette.isDarkMode(this)) R.style.AppTheme_Internal_Dark else R.style.AppTheme_Internal_Light)
         UiKit.applyAccentTheme(this, launchAccent)
         super.onCreate(savedInstanceState)
+        // Keep the browser chrome anchored to the actual window; never resize it to the IME.
+        window.setSoftInputMode(BrowserChromeLayoutPolicy.softInputAdjustment())
         val expectedPrivate = launchingPrivate
         val app = application as MilaApplication
         val requestedSlot = intent.getIntExtra(ProfileProcessSlots.EXTRA_PROFILE_SLOT, -1)
@@ -428,8 +430,16 @@ open class BrowserActivity : MilaActivity(), ProfileSessionOwner {
                 outlineProvider = android.view.ViewOutlineProvider.BACKGROUND
                 clipToOutline = true
                 profile?.let { selected ->
-                    val source = selected.iconUri?.takeIf(String::isNotBlank) ?: ProfileIconCatalog.faviconUrl(selected.icon)
-                    ProfileImageLoader.load(this@BrowserActivity, source, this, placeholderTint = palette.accent)
+                    val vector = ProfileIconCatalog.vectorDrawable(selected.icon)
+                    if (vector != null) {
+                        setImageResource(vector)
+                        imageTintList = android.content.res.ColorStateList.valueOf(palette.accent)
+                        scaleType = ImageView.ScaleType.CENTER_INSIDE
+                        setPadding(dp(8), dp(8), dp(8), dp(8))
+                    } else {
+                        val source = selected.iconUri?.takeIf(String::isNotBlank) ?: ProfileIconCatalog.faviconUrl(selected.icon)
+                        ProfileImageLoader.load(this@BrowserActivity, source, this, placeholderTint = palette.accent)
+                    }
                 }
             }
             contentDescription = if (isPrivateSession) "Private browsing" else profile?.iconTitle?.takeIf(String::isNotBlank) ?: profile?.title ?: "Profile"
@@ -495,12 +505,16 @@ open class BrowserActivity : MilaActivity(), ProfileSessionOwner {
         moreButton.setOnLongClickListener {
             if (moreTrigger() == "long_press" || moreTrigger() == "both") { showBrowserMenu(moreButton); true } else false
         }
-        val toolbarButtonSize = dp(40)
+        // Top mode hosts the navigation controls beside the address field; use
+        // compact 34dp controls so the address bar still has useful width on phones.
+        val toolbarButtonSize = dp(if (toolbarPlan.mode == "top") 34 else 40)
         val moreAtBottom = toolbarPlan.moreAtBottom
 
         fun barButton(button: ImageView): View {
             button.background = if (button === tabsButton) Color.TRANSPARENT.toDrawable()
-                else UiKit.roundedSquareShape(this, palette.surface, 34)
+                else MilaSurfaceEngine.roundedSquare(this, palette.surface, 34)
+            val inset = dp(if (toolbarPlan.mode == "top") 4 else 8)
+            button.setPadding(inset, inset, inset, inset)
             button.scaleType = ImageView.ScaleType.FIT_CENTER
             return button
         }
@@ -555,7 +569,7 @@ open class BrowserActivity : MilaActivity(), ProfileSessionOwner {
                 if (moreAtBottom) listOf(moreButton) else emptyList()
         val bottomButtonBar = if (bottomToolbarItems.isNotEmpty()) buildToolbarDock(bottomToolbarItems) else null
 
-        root.addView(topRow, LinearLayout.LayoutParams(-1, UiKit.touchTargetDp(this, 48)))
+        root.addView(topRow, LinearLayout.LayoutParams(-1, UiKit.touchTargetDp(this, if (toolbarPlan.mode == "top") 46 else 48)))
         topButtonBar?.let { dock -> root.addView(dock, LinearLayout.LayoutParams(-1, UiKit.touchTargetDp(this, 50)).apply {
             leftMargin = dp(8); rightMargin = dp(8); topMargin = dp(2); bottomMargin = dp(3)
         }) }
@@ -691,7 +705,7 @@ open class BrowserActivity : MilaActivity(), ProfileSessionOwner {
     private fun startPage(): String = if (isPrivateSession) HOME_ALIAS else AppPrefs.defaultStartPage(this)
 
     private fun useSavedWebsiteCache(): Boolean =
-        AppPrefs.bool(this, "web_cache_enabled", true) && options.cacheMode != "disabled"
+        BrowserSettingsEngine.globalBoolean(this, "web_cache_enabled", true) && options.cacheMode != "disabled"
 
     /** JavaScript and the cache policy are centralized so every profile tab uses the same rules. */
     private fun setBrowserJavaScriptEnabled(settings: WebSettings, enabled: Boolean) {
@@ -1940,7 +1954,7 @@ open class BrowserActivity : MilaActivity(), ProfileSessionOwner {
             }
 
             override fun onReceivedIcon(view: WebView, icon: android.graphics.Bitmap?) {
-                if (icon != null && !icon.isRecycled && minOf(icon.width, icon.height) >= 48) tab.favicon = icon
+                if (icon != null && !icon.isRecycled && minOf(icon.width, icon.height) >= 144) tab.favicon = icon
             }
 
             override fun onCreateWindow(view: WebView, isDialog: Boolean, isUserGesture: Boolean, resultMsg: android.os.Message): Boolean {
@@ -3860,6 +3874,7 @@ open class BrowserActivity : MilaActivity(), ProfileSessionOwner {
     }
 
     override fun onResume() {
+        window.setSoftInputMode(BrowserChromeLayoutPolicy.softInputAdjustment())
         super.onResume()
         UiKit.applyWindow(window, palette)
         activityResumed = true
@@ -3899,8 +3914,16 @@ open class BrowserActivity : MilaActivity(), ProfileSessionOwner {
                 profileIllustrationView?.let { image ->
                     image.setImageDrawable(null)
                     image.background = UiKit.faviconShape(this, 36)
-                    val source = it.iconUri?.takeIf(String::isNotBlank) ?: ProfileIconCatalog.faviconUrl(it.icon)
-                    ProfileImageLoader.load(this, source, image, placeholderTint = palette.accent)
+                    val vector = ProfileIconCatalog.vectorDrawable(it.icon)
+                    if (vector != null) {
+                        image.setImageResource(vector)
+                        image.imageTintList = android.content.res.ColorStateList.valueOf(palette.accent)
+                        image.scaleType = ImageView.ScaleType.CENTER_INSIDE
+                        image.setPadding(dp(8), dp(8), dp(8), dp(8))
+                    } else {
+                        val source = it.iconUri?.takeIf(String::isNotBlank) ?: ProfileIconCatalog.faviconUrl(it.icon)
+                        ProfileImageLoader.load(this, source, image, placeholderTint = palette.accent)
+                    }
                     image.contentDescription = it.iconTitle?.takeIf(String::isNotBlank) ?: it.title + " website icon"
                 }
             }

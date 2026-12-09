@@ -249,6 +249,18 @@ fun main() {
         check(externalDisplay.showHorizontalTabStrip && externalDisplay.desktopInputMode)
         val shortPhone = BrowserLayoutPolicy.resolve(412, 690, false, false)
         check(shortPhone.compactControls)
+        val profileApps = ProfileLayoutEngine.resolve("apps", 360, 800)
+        check(profileApps.style == "apps" && profileApps.appsStyle && profileApps.columns == 5)
+        check(profileApps.itemHeightDp == 72 && profileApps.iconSizeDp == 34)
+        val profileGrid = ProfileLayoutEngine.resolve("grid", 360, 800)
+        check(profileGrid.style == "grid" && !profileGrid.appsStyle && profileGrid.columns == 3)
+        check(profileGrid.iconSizeDp == 42 && profileGrid.itemHeightDp == 104)
+        val profileList = ProfileLayoutEngine.resolve("list", 360, 800)
+        check(profileList.style == "list" && profileList.listStyle && profileList.columns == 1)
+        check(profileList.iconSizeDp == 36 && profileList.itemHeightDp == 62)
+        check(ProfileLayoutEngine.next("grid", "apps") == "apps")
+        check(ProfileLayoutEngine.next("apps", "apps") == null)
+        check(ProfileLayoutEngine.normalize("APP_STYLE") == "apps")
     }
     run {
         val profiles = listOf(
@@ -271,12 +283,59 @@ fun main() {
         check(BrowserMenuToolCatalog.all.map { it.key }.distinct().size == 19)
         check(BrowserMenuToolCatalog.all.all { BrowserMenuToolCatalog.isSupported(it.key) })
         check(!BrowserMenuToolCatalog.isSupported("quick_settings"))
+        check(AndroidVectorCatalog.all.isNotEmpty())
+        check(AndroidVectorCatalog.all.map { it.name }.distinct().size == AndroidVectorCatalog.all.size)
+        check(AndroidVectorCatalog.byName.size == AndroidVectorCatalog.all.size)
+        check(AndroidVectorCatalog.byCategory.keys.all { it in AndroidVectorCatalog.categories })
+        check(ProfileIconCatalog.normalize("vector:ic_search") == "vector:ic_search")
+        check(AndroidVectorCatalog.find("ic_search")?.name == "ic_search")
+        check(!ProfileIconCatalog.faviconUrlForHost("example.com").contains("google.com/s2/favicons"))
+        AndroidVectorCatalog.categories.forEach { category ->
+            val names = AndroidVectorCatalog.byCategory[category].orEmpty().map { it.name }
+            check(names == names.sorted())
+        }
         check(MilaWallpapers.photos.size == 8)
         check(MilaWallpapers.photos.all { MilaWallpapers.isPhotoPreset(it.first) })
         check(MilaWallpapers.gradients.size == 18)
         check(MilaWallpapers.find("grad_01") != null && MilaWallpapers.find("gradient_missing") == null)
         check(!MilaWallpapers.isPhotoPreset("wp_99"))
         check(BrowserSettingsEngine.supportedGlobalBooleanKeys.size >= 25)
+        check(BrowserChromeLayoutPolicy.mode("top") == BrowserChromeLayoutPolicy.Mode.TOP)
+        check(BrowserChromeLayoutPolicy.mode("split") == BrowserChromeLayoutPolicy.Mode.SPLIT)
+        check(BrowserChromeLayoutPolicy.mode("split_bar") == BrowserChromeLayoutPolicy.Mode.SPLIT)
+        check(BrowserChromeLayoutPolicy.mode("bottom") == BrowserChromeLayoutPolicy.Mode.BOTTOM)
+        check(BrowserChromeLayoutPolicy.mode("button_bar") == BrowserChromeLayoutPolicy.Mode.BOTTOM)
+        check(BrowserChromeLayoutPolicy.dock("top") == BrowserChromeLayoutPolicy.Dock.TOP)
+        check(BrowserChromeLayoutPolicy.dock("bottom") == BrowserChromeLayoutPolicy.Dock.BOTTOM)
+        check(BrowserChromeLayoutPolicy.dockOnTop("buttons", "top"))
+        check(BrowserChromeLayoutPolicy.dockOnTop("split", "top"))
+        check(!BrowserChromeLayoutPolicy.dockOnTop("top", "top"))
+        check(BrowserChromeLayoutPolicy.bottomInset(24, 520) == 24)
+        check(BrowserChromeLayoutPolicy.bottomInset(0, 360) == 0)
+        check(BrowserChromeLayoutPolicy.softInputAdjustment() == android.view.WindowManager.LayoutParams.SOFT_INPUT_ADJUST_NOTHING)
+        val baselineOptions = BrowserOptions()
+        check(!BrowserSettingsEngine.applyGlobalBooleanToOptions(baselineOptions, "default_js", false).javaScript)
+        check(!BrowserSettingsEngine.applyGlobalBooleanToOptions(baselineOptions, "default_images", false).loadImages)
+        check(BrowserSettingsEngine.applyGlobalBooleanToOptions(baselineOptions, "default_desktop", true).desktopMode)
+        check(BrowserSettingsEngine.applyGlobalBooleanToOptions(baselineOptions, "default_dark_pages", true).darkWebPages)
+        check(!BrowserSettingsEngine.applyGlobalBooleanToOptions(baselineOptions, "default_zoom_controls", false).zoomControls)
+        check(BrowserSettingsEngine.applyGlobalBooleanToOptions(baselineOptions, "default_popups", true).allowPopups)
+        check(BrowserSettingsEngine.applyGlobalBooleanToOptions(baselineOptions, "default_autoplay", true).allowAutoplay)
+        check(BrowserSettingsEngine.applyGlobalBooleanToOptions(baselineOptions, "default_trackers", true).blockTrackers)
+        check(!BrowserSettingsEngine.applyGlobalBooleanToOptions(baselineOptions, "default_cookies", false).acceptCookies)
+        check(!BrowserSettingsEngine.applyGlobalBooleanToOptions(baselineOptions, "default_thirdparty", false).thirdPartyCookies)
+        check(!BrowserSettingsEngine.applyGlobalBooleanToOptions(baselineOptions, "default_safe", false).safeBrowsing)
+        check(!BrowserSettingsEngine.applyGlobalBooleanToOptions(baselineOptions, "default_reduce_motion", false).reduceMotion)
+        check(BrowserSettingsEngine.applyGlobalBooleanToOptions(baselineOptions, "default_remove_transitions", true).removeTransitions)
+        check(BrowserSettingsEngine.applyGlobalBooleanToOptions(baselineOptions, "default_remove_visual_effects", true).removeVisualEffects)
+        check(!BrowserSettingsEngine.applyGlobalBooleanToOptions(baselineOptions, "default_lightweight_pages", false).lightweightPages)
+        check(BrowserSettingsEngine.applyGlobalBooleanToOptions(baselineOptions, "default_disable_website_css", true).disableWebsiteCss)
+        check(!BrowserSettingsEngine.applyGlobalBooleanToOptions(baselineOptions, "system_autofill", false).useSystemAutofill)
+        check(!BrowserSettingsEngine.applyGlobalBooleanToOptions(baselineOptions, "search_suggestions", false).searchSuggestions)
+        check(!BrowserSettingsEngine.applyGlobalBooleanToOptions(baselineOptions, "restore_last_session", false).restoreLastSession)
+        check(BrowserSettingsEngine.applyGlobalStringToOptions(baselineOptions, "translation_language", "fr").translationLanguage == "fr")
+        check(BrowserSettingsEngine.applyGlobalStringToOptions(baselineOptions, "search_engine", "duckduckgo").searchEngine == "duckduckgo")
+        check(BrowserSettingsEngine.applyGlobalIntToOptions(baselineOptions, "default_text_zoom", 125).textZoom == 125)
         check(setOf(
             "confirm_external_links", "open_links_background", "tab_show_domain",
             "restore_last_session", "search_suggestions", "system_autofill",
@@ -292,7 +351,7 @@ fun main() {
             "accent_hex", "custom_search_url", "default_cache", "default_custom_user_agent",
             "default_font_family", "default_user_agent", "download_subfolder", "home_wallpaper",
             "link_long_press_action", "more_position", "more_trigger", "profile_long_press_action",
-            "search_engine", "tab_style", "theme", "toolbar_dock_position", "toolbar_layout", "translation_language"
+            "profile_view_style", "search_engine", "tab_style", "theme", "toolbar_dock_position", "toolbar_layout", "translation_language"
         ).all { it in BrowserSettingsEngine.supportedGlobalStringKeys })
         check(setOf(
             "accent", "accent_intensity_v3", "app_text_scale", "default_text_zoom", "density",
@@ -415,9 +474,13 @@ fun main() {
     }
     run {
         check(kotlin.math.abs(MilaSurfaceEngine.roundedCornerRadius(100f, 100f) - 23.5f) < 0.01f)
-        check(MilaSurfaceEngine.profileIconSizeDp("apps") == 48)
-        check(MilaSurfaceEngine.profileIconSizeDp("grid") == 48)
-        check(MilaSurfaceEngine.profileIconSizeDp("list") == 40)
+        check(ProfileLayoutEngine.normalize("app_style") == "apps")
+        check(ProfileLayoutEngine.normalize("launcher") == "apps")
+        check(ProfileLayoutEngine.normalize("rows") == "list")
+        check(ProfileLayoutEngine.normalize("unknown") == "grid")
+        check(MilaSurfaceEngine.profileIconSizeDp("apps") == 34)
+        check(MilaSurfaceEngine.profileIconSizeDp("grid") == 42)
+        check(MilaSurfaceEngine.profileIconSizeDp("list") == 36)
         check(MilaSurfaceEngine.QUICK_ACCESS_ICON_SIZE_DP == 38)
         check(kotlin.math.abs(MilaSurfaceEngine.profileIconRadiusPercent() - 23.5f) < 0.01f)
         check(kotlin.math.abs(MilaSurfaceEngine.roundedCornerRadius(100f, 40f) - 9.4f) < 0.01f)
@@ -428,10 +491,10 @@ fun main() {
         val enabled = setOf("back", "forward", "tabs", "home", "new_tab")
         val top = BrowserToolbarEngine.resolve("top", enabled, "top", desktopInputMode = false)
         check(top.mode == "top")
-        check(top.topButtons == listOf("back", "tabs"))
+        check(top.topButtons == listOf("back", "forward", "tabs", "home", "new_tab"))
         check(top.bottomButtons.isEmpty() && !top.moreAtBottom)
         val topWithBottomMore = BrowserToolbarEngine.resolve("top", enabled, "bottom", desktopInputMode = false)
-        check(topWithBottomMore.topButtons == listOf("back", "tabs"))
+        check(topWithBottomMore.topButtons == listOf("back", "forward", "tabs", "home", "new_tab"))
         check(topWithBottomMore.bottomButtons.isEmpty() && topWithBottomMore.moreAtBottom)
         val buttonBar = BrowserToolbarEngine.resolve("buttons", enabled, "bottom", desktopInputMode = false)
         check(buttonBar.mode == "buttons" && buttonBar.topButtons.isEmpty())
@@ -450,6 +513,10 @@ fun main() {
         check(split.topButtons == listOf("back", "tabs"))
         check(split.bottomButtons == listOf("forward", "home", "new_tab"))
         check(split.moreAtBottom)
+        val splitTopDock = BrowserToolbarEngine.resolve("split", enabled, "bottom", false, "top")
+        check(splitTopDock.topButtons == listOf("back", "tabs"))
+        check(splitTopDock.bottomButtons == listOf("forward", "home", "new_tab"))
+        check(splitTopDock.dockAtTop)
         val filtered = BrowserToolbarEngine.resolve("split", setOf("back", "tabs", "new_tab"), "top", false)
         check(filtered.topButtons == listOf("back", "tabs"))
         check(filtered.bottomButtons == listOf("new_tab"))
@@ -457,5 +524,5 @@ fun main() {
         check(desktop.mode == "desktop" && desktop.topButtons == listOf("back", "forward", "tabs", "home", "new_tab"))
         check(desktop.bottomButtons.isEmpty() && !desktop.moreAtBottom && !desktop.dockAtTop)
     }
-    println("Browser core checks passed: address 19, suggestions 4, UI 7, navigation 22, recovery 7, renderer pool 5, popup 5, memory 6, search 6, profile route 17, tabs 9, adaptive 12, profile sort 13, slot-00 10, back engine 13, browser engine 13, profile resume 6, page optimization 5, font policy 6, history navigation 5, cache fallback 5, popup geometry 10, toolbar engine 23, profile sort 20, settings registry 52, more tools 38, rounded geometry 4, tab labels 8, wallpapers 23, profile UI geometry 5")
+    println("Browser core checks passed: address 19, suggestions 4, UI 7, navigation 22, recovery 7, renderer pool 5, popup 5, memory 6, search 6, profile route 17, tabs 9, adaptive 12, profile sort 13, slot-00 10, back engine 13, browser engine 13, profile resume 6, page optimization 5, font policy 6, history navigation 5, cache fallback 5, popup geometry 10, toolbar engine 23, profile sort 20, settings registry 53, more tools 38, rounded geometry 4, tab labels 8, wallpapers 23, profile UI geometry 5, profile layout engine 10")
 }

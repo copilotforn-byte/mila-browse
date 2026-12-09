@@ -28,6 +28,12 @@ object ProfileIconPicker {
             }
         }
         panel.addView(custom, LinearLayout.LayoutParams(-1, UiKit.touchTargetDp(activity, 42)).apply {
+            bottomMargin = UiKit.dp(activity, 6)
+        })
+        val androidIcons = MilaComponents.primaryAction(
+            activity, palette, "Choose Android vector icon", R.drawable.ic_apps
+        ) { showAndroidVectorPicker(activity, profile, palette, onChanged) }
+        panel.addView(androidIcons, LinearLayout.LayoutParams(-1, UiKit.touchTargetDp(activity, 42)).apply {
             bottomMargin = UiKit.dp(activity, 8)
         })
         val search = MilaComponents.searchField(activity, palette, "Search websites").apply {
@@ -138,4 +144,114 @@ object ProfileIconPicker {
             UiKit.dp(activity, 500).coerceAtMost(activity.resources.displayMetrics.heightPixels - UiKit.dp(activity, 100))
         )
     }
+    private fun showAndroidVectorPicker(
+        activity: Activity,
+        profile: BrowserProfile,
+        palette: Palette,
+        onChanged: () -> Unit
+    ) {
+        val entries = AndroidVectorCatalog.all
+        var activeCategory: String? = null
+        var filtered = entries
+        lateinit var dialog: AlertDialog
+        val panel = LinearLayout(activity).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(UiKit.dp(activity, 10), UiKit.dp(activity, 8), UiKit.dp(activity, 10), UiKit.dp(activity, 8))
+        }
+        val categoryScroll = android.widget.HorizontalScrollView(activity).apply {
+            isHorizontalScrollBarEnabled = false
+            overScrollMode = View.OVER_SCROLL_NEVER
+        }
+        val categoryRow = LinearLayout(activity).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+        }
+        categoryScroll.addView(categoryRow)
+        panel.addView(categoryScroll, LinearLayout.LayoutParams(-1, UiKit.dp(activity, 42)).apply {
+            bottomMargin = UiKit.dp(activity, 8)
+        })
+        val grid = GridView(activity).apply {
+            numColumns = if (activity.resources.configuration.screenWidthDp >= 440) 6 else 5
+            horizontalSpacing = UiKit.dp(activity, 3)
+            verticalSpacing = UiKit.dp(activity, 3)
+            stretchMode = GridView.STRETCH_COLUMN_WIDTH
+            overScrollMode = View.OVER_SCROLL_NEVER
+            isVerticalScrollBarEnabled = false
+        }
+        val adapter = object : BaseAdapter() {
+            override fun getCount(): Int = filtered.size
+            override fun getItem(position: Int): AndroidVectorCatalog.Entry = filtered[position]
+            override fun getItemId(position: Int): Long = filtered[position].name.hashCode().toLong()
+            override fun getView(position: Int, convertView: View?, parent: android.view.ViewGroup): View {
+                val entry = filtered[position]
+                val selected = profile.icon == "vector:${entry.name}"
+                val cell = (convertView as? LinearLayout) ?: LinearLayout(activity).apply {
+                    orientation = LinearLayout.VERTICAL
+                    gravity = Gravity.CENTER
+                    setPadding(UiKit.dp(activity, 2), UiKit.dp(activity, 4), UiKit.dp(activity, 2), UiKit.dp(activity, 3))
+                    addView(ImageView(activity).apply {
+                        tag = "vector_image"
+                        scaleType = ImageView.ScaleType.FIT_CENTER
+                        setPadding(UiKit.dp(activity, 7), UiKit.dp(activity, 7), UiKit.dp(activity, 7), UiKit.dp(activity, 7))
+                    }, LinearLayout.LayoutParams(UiKit.dp(activity, 34), UiKit.dp(activity, 34)))
+                    addView(TextView(activity).apply {
+                        tag = "vector_label"
+                        textSize = 8.5f
+                        gravity = Gravity.CENTER
+                        maxLines = 1
+                        ellipsize = android.text.TextUtils.TruncateAt.END
+                    }, LinearLayout.LayoutParams(-1, UiKit.dp(activity, 18)))
+                }
+                cell.background = UiKit.rippleBackground(
+                    activity, palette,
+                    if (selected) palette.accentSoft else palette.surface,
+                    11f, if (selected) palette.accent else palette.outline
+                )
+                cell.findViewWithTag<ImageView>("vector_image")?.apply {
+                    setImageResource(AndroidVectorCatalog.resource(entry.name))
+                    imageTintList = android.content.res.ColorStateList.valueOf(palette.accent)
+                    contentDescription = entry.name
+                }
+                cell.findViewWithTag<TextView>("vector_label")?.apply {
+                    text = entry.name.removePrefix("ic_").replace('_', ' ')
+                    setTextColor(if (selected) palette.accent else palette.text)
+                }
+                cell.contentDescription = entry.name.removePrefix("ic_").replace('_', ' ')
+                cell.layoutParams = android.widget.AbsListView.LayoutParams(-1, UiKit.dp(activity, 58))
+                return cell
+            }
+        }
+        fun renderCategories() {
+            categoryRow.removeAllViews()
+            (listOf("All" to null) + AndroidVectorCatalog.categories.map { it to it }).forEach { (label, value) ->
+                categoryRow.addView(MilaComponents.choiceChip(
+                    activity, palette, label, activeCategory == value
+                ) {
+                    activeCategory = value
+                    filtered = if (value == null) entries else AndroidVectorCatalog.byCategory[value].orEmpty()
+                    renderCategories()
+                    adapter.notifyDataSetChanged()
+                }, LinearLayout.LayoutParams(-2, UiKit.dp(activity, 34)).apply {
+                    rightMargin = UiKit.dp(activity, 5)
+                })
+            }
+        }
+        renderCategories()
+        grid.adapter = adapter
+        panel.addView(grid, LinearLayout.LayoutParams(-1, UiKit.dp(activity, 350)))
+        dialog = AlertDialog.Builder(activity).setTitle("Android vector icons").setView(panel)
+            .setNegativeButton("Close", null).create()
+        grid.setOnItemClickListener { _, _, position, _ ->
+            val entry = filtered.getOrNull(position) ?: return@setOnItemClickListener
+            Profiles.setIcon(activity, profile.id, "vector:${entry.name}")
+            dialog.dismiss()
+            onChanged()
+        }
+        MilaSurfaceEngine.showDialog(dialog, palette, activity, 460)
+        dialog.window?.setLayout(
+            (activity.resources.displayMetrics.widthPixels - UiKit.dp(activity, 28)).coerceAtMost(UiKit.dp(activity, 460)),
+            UiKit.dp(activity, 470).coerceAtMost(activity.resources.displayMetrics.heightPixels - UiKit.dp(activity, 100))
+        )
+    }
+
 }

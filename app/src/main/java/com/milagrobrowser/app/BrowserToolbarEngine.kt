@@ -25,7 +25,7 @@ internal object BrowserToolbarEngine {
             else -> "top"
         }
         val enabled = ordered.filter { it in enabledButtons }
-        val moreAtBottom = morePosition == "bottom"
+        val moreAtBottom = morePosition.equals("bottom", ignoreCase = true)
         if (desktopInputMode) return Plan("desktop", enabled, emptyList(), false, false)
         return when (requested) {
             "buttons" -> Plan(
@@ -33,17 +33,19 @@ internal object BrowserToolbarEngine {
                 topButtons = emptyList(),
                 bottomButtons = enabled,
                 moreAtBottom = moreAtBottom,
-                dockAtTop = dockPosition == "top"
+                dockAtTop = dockPosition.equals("top", ignoreCase = true)
             )
             "split" -> Plan(
                 mode = "split",
                 topButtons = enabled.filter { it == "back" || it == "tabs" },
                 bottomButtons = enabled.filterNot { it == "back" || it == "tabs" },
-                moreAtBottom = moreAtBottom
+                moreAtBottom = moreAtBottom,
+                dockAtTop = dockPosition.equals("top", ignoreCase = true)
             )
             else -> Plan(
                 mode = "top",
-                topButtons = enabled.filter { it == "back" || it == "tabs" },
+                // Top mode must expose every enabled navigation action in the toolbar.
+                topButtons = enabled,
                 bottomButtons = emptyList(),
                 moreAtBottom = moreAtBottom
             )

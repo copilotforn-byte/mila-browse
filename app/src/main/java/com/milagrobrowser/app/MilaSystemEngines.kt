@@ -1,5 +1,7 @@
 package com.milagrobrowser.app
 
+import androidx.core.view.ViewCompat
+import androidx.core.view.WindowInsetsCompat
 import android.app.Activity
 import android.os.Build
 import android.view.View
@@ -216,9 +218,8 @@ internal object MilaWindowInsets {
     ) = MilaSurfaceEngine.installWindowInsets(root, baseLeft, baseTop, baseRight, baseBottom)
 
     fun isVisible(window: Window): Boolean {
-        if (Build.VERSION.SDK_INT >= 30) {
-            return window.decorView.rootWindowInsets?.isVisible(WindowInsets.Type.ime()) == true
-        }
+        val rootInsets = ViewCompat.getRootWindowInsets(window.decorView)
+        if (rootInsets != null) return rootInsets.isVisible(WindowInsetsCompat.Type.ime())
         val visible = android.graphics.Rect()
         window.decorView.getWindowVisibleDisplayFrame(visible)
         return window.decorView.rootView.height - visible.bottom >

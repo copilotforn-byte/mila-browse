@@ -21,8 +21,10 @@
     const refresh = iconRefresh.get(url.hostname);
     const suffix = refresh ? '?mila_refresh=' + refresh : '';
     return [
-      url.origin + '/favicon.ico' + suffix,
-      'https://www.google.com/s2/favicons?domain_url=' + encodeURIComponent(url.origin) + '&sz=128' + (refresh ? '&mila_refresh=' + refresh : '')
+      url.origin + '/apple-touch-icon.png' + suffix,
+      url.origin + '/android-chrome-512x512.png' + suffix,
+      url.origin + '/favicon-192x192.png' + suffix,
+      url.origin + '/favicon.png' + suffix
     ];
   }
 
@@ -45,6 +47,13 @@
       index += 1;
       if (index < sources.length) image.src = sources[index];
       else image.replaceWith(fallback);
+    };
+    image.onload = function () {
+      if (image.naturalWidth < 144 || image.naturalHeight < 144) {
+        index += 1;
+        if (index < sources.length) image.src = sources[index];
+        else image.replaceWith(fallback);
+      }
     };
     image.src = sources[0];
     return image;

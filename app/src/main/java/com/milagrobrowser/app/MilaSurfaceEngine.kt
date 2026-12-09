@@ -1,5 +1,9 @@
 package com.milagrobrowser.app
 
+import androidx.core.view.ViewCompat
+import androidx.core.view.WindowCompat
+import androidx.core.view.WindowInsetsCompat
+import androidx.core.view.WindowInsetsControllerCompat
 import android.app.Activity
 import android.app.AlertDialog
 import android.content.Context
@@ -27,6 +31,7 @@ import android.widget.PopupWindow
 import android.widget.ScrollView
 import android.widget.TextView
 import androidx.core.graphics.drawable.toDrawable
+import androidx.core.graphics.toColorInt
 
 /** A deterministic, palette-aware switch independent of OEM platform styling. */
 class MilaSwitch(
@@ -105,9 +110,14 @@ class MilaSwitch(
  */
 internal object MilaSurfaceEngine {
     const val ROUNDED_SQUARE_RADIUS_RATIO = 0.235f
-    const val PROFILE_APPS_ICON_SIZE_DP = 48
-    const val PROFILE_GRID_ICON_SIZE_DP = 48
-    const val PROFILE_LIST_ICON_SIZE_DP = 40
+    const val RADIUS_CARD_DP = 18f
+    const val RADIUS_DIALOG_DP = 22f
+    const val RADIUS_CONTROL_DP = 14f
+    const val RADIUS_CHIP_DP = 100f
+    const val RADIUS_MENU_DP = 20f
+    const val PROFILE_APPS_ICON_SIZE_DP = 34
+    const val PROFILE_GRID_ICON_SIZE_DP = 42
+    const val PROFILE_LIST_ICON_SIZE_DP = 36
     const val QUICK_ACCESS_ICON_SIZE_DP = 38
 
     fun profileIconSizeDp(layout: String): Int = when (layout) {
@@ -440,6 +450,11 @@ internal object MilaSurfaceEngine {
         } else activity.overridePendingTransition(0, 0)
     }
 
+    /**
+     * One edge-to-edge inset policy for Android 9 through current Android.
+     * Only stable system bars/cutout are applied to browser chrome; IME insets are
+     * deliberately excluded so the browser dock remains anchored to the window.
+     */
     fun installWindowInsets(
         root: View,
         baseLeft: Int = 0,
@@ -447,48 +462,33 @@ internal object MilaSurfaceEngine {
         baseRight: Int = 0,
         baseBottom: Int = 0
     ) {
-        root.setOnApplyWindowInsetsListener { view, insets ->
-            if (android.os.Build.VERSION.SDK_INT >= 30) {
-                val system = insets.getInsets(
-                    android.view.WindowInsets.Type.systemBars() or android.view.WindowInsets.Type.displayCutout()
-                )
-                view.setPadding(
-                    baseLeft + system.left,
-                    baseTop + system.top,
-                    baseRight + system.right,
-                    baseBottom + system.bottom
-                )
-            } else {
-                @Suppress("DEPRECATION")
-                val stableBottomInset = insets.stableInsetBottom
-                // Legacy systemWindowInsetBottom may include the IME. Keep browser
-                // chrome anchored to the stable navigation-bar inset on Android 9/10.
-                @Suppress("DEPRECATION")
-                view.setPadding(
-                    baseLeft + insets.systemWindowInsetLeft,
-                    baseTop + insets.systemWindowInsetTop,
-                    baseRight + insets.systemWindowInsetRight,
-                    baseBottom + stableBottomInset
-                )
-            }
+        ViewCompat.setOnApplyWindowInsetsListener(root) { view, insets ->
+            val barsAndCutout = WindowInsetsCompat.Type.systemBars() or
+                WindowInsetsCompat.Type.displayCutout()
+            val stable = insets.getInsetsIgnoringVisibility(barsAndCutout)
+            view.setPadding(
+                baseLeft + stable.left,
+                baseTop + stable.top,
+                baseRight + stable.right,
+                baseBottom + stable.bottom
+            )
             insets
         }
-        root.requestApplyInsets()
+        ViewCompat.requestApplyInsets(root)
     }
 
     fun applyWindow(window: Window, palette: Palette) {
         window.setWindowAnimations(
             if (AppPrefs.bool(window.context, "app_animations_enabled", true)) R.style.MilaWindowAnimations else 0
         )
-        if (android.os.Build.VERSION.SDK_INT >= 30) window.setDecorFitsSystemWindows(false)
-        window.statusBarColor = palette.background
-        window.navigationBarColor = palette.background
-        @Suppress("DEPRECATION")
-        run {
-            var flags = View.SYSTEM_UI_FLAG_LAYOUT_STABLE
-            if (!palette.isDark) flags = flags or View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR or View.SYSTEM_UI_FLAG_LIGHT_NAVIGATION_BAR
-            window.decorView.systemUiVisibility = flags
-        }
+        // WindowCompat applies the same edge-to-edge flags on Android 9/10/11+;
+        // don't overwrite them with a legacy systemUiVisibility assignment.
+        WindowCompat.setDecorFitsSystemWindows(window, false)
+        window.statusBarColor = Color.TRANSPARENT
+        window.navigationBarColor = Color.TRANSPARENT
+        val controller = WindowInsetsControllerCompat(window, window.decorView)
+        controller.isAppearanceLightStatusBars = !palette.isDark
+        controller.isAppearanceLightNavigationBars = !palette.isDark
         if (android.os.Build.VERSION.SDK_INT >= 29) {
             window.isNavigationBarContrastEnforced = false
             window.isStatusBarContrastEnforced = false
@@ -505,7 +505,7 @@ internal object MilaSurfaceEngine {
             setWindowAnimations(if (AppPrefs.bool(context, "app_animations_enabled", true)) R.style.MilaWindowAnimations else 0)
             addFlags(android.view.WindowManager.LayoutParams.FLAG_DIM_BEHIND)
             attributes = attributes.apply { dimAmount = 0.34f }
-            setBackgroundDrawable(shape(context, palette.elevated, 23f, palette.outline))
+            setBackgroundDrawable(roundedSurface(context, palette.surface, RADIUS_DIALOG_DP, palette.outline, 1))
             val visibleFrame = android.graphics.Rect()
             decorView.getWindowVisibleDisplayFrame(visibleFrame)
             val frameWidth = visibleFrame.width().takeIf { it > 0 } ?: context.resources.displayMetrics.widthPixels
@@ -588,6 +588,11 @@ internal object MilaSurfaceEngine {
     ): AlertDialog {
         if (!dialog.isShowing) dialog.show()
         styleDialog(dialog, palette, context, maxWidthDp)
+        dialog.window?.let { window ->
+            window.setBackgroundDrawable(roundedSurface(context, palette.surface, RADIUS_DIALOG_DP, palette.outline, 1))
+            window.setDimAmount(0.34f)
+            window.decorView.setBackgroundColor(Color.TRANSPARENT)
+        }
         return dialog
     }
 
@@ -838,7 +843,7 @@ internal object MilaSurfaceEngine {
 
         if (showRecentlyClosed) {
             val recentlyClosed = TextView(context).apply {
-                text = "Recently closed · $recentlyClosedCount"
+                text = context.getString(R.string.recently_closed_tabs_count, recentlyClosedCount)
                 textSize = 11.5f
                 typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
                 gravity = Gravity.CENTER_VERTICAL
@@ -882,40 +887,68 @@ internal object MilaSurfaceEngine {
             })
         }
 
-        tabs.forEach { item ->
-            val row = LinearLayout(context).apply {
-                orientation = LinearLayout.HORIZONTAL
-                gravity = Gravity.CENTER_VERTICAL
-                minimumHeight = UiKit.dp(context, if (compact) 50 else 58)
-                setPadding(UiKit.dp(context, 8), UiKit.dp(context, 5), UiKit.dp(context, 6), UiKit.dp(context, 5))
+        // Tabs are a task list, not a gallery grid: one stable row per tab keeps
+        // titles, state, More and Close controls reachable at every window width.
+        val tabColumns = 1
+        val cards = GridLayout(context).apply {
+            columnCount = tabColumns
+            useDefaultMargins = false
+            alignmentMode = GridLayout.ALIGN_BOUNDS
+        }
+        tabs.forEachIndexed { tabIndex, item ->
+            val card = LinearLayout(context).apply {
+                orientation = LinearLayout.VERTICAL
+                minimumHeight = UiKit.dp(context, if (compact) 76 else 84)
+                setPadding(UiKit.dp(context, 9), UiKit.dp(context, 7), UiKit.dp(context, 9), UiKit.dp(context, 7))
                 background = rowRipple(context, palette,
                     if (item.isSelected) palette.accentSoft else palette.surface,
-                    14f, if (item.isSelected) palette.accent else palette.outline)
+                    15f, if (item.isSelected) palette.accent else palette.outline)
                 isClickable = true
                 isFocusable = true
+                contentDescription = "${item.title}${if (item.isSelected) ", active tab" else ""}"
+                val heading = LinearLayout(context).apply {
+                    orientation = LinearLayout.HORIZONTAL
+                    gravity = Gravity.CENTER_VERTICAL
+                }
                 val icon = ImageView(context).apply {
                     scaleType = ImageView.ScaleType.FIT_CENTER
                     imageTintList = null
-                    background = roundedSquare(context, Color.TRANSPARENT, 38)
+                    background = roundedSquare(context, Color.TRANSPARENT, 34)
                     outlineProvider = android.view.ViewOutlineProvider.BACKGROUND
                     clipToOutline = true
-                    setPadding(UiKit.dp(context, 2), UiKit.dp(context, 2), UiKit.dp(context, 2), UiKit.dp(context, 2))
-                    if (item.isHome) setImageResource(R.drawable.mila_browse_logo)
-                    else item.favicon?.takeIf { !it.isRecycled && minOf(it.width, it.height) >= 48 }?.let(::setImageBitmap)
-                        ?: run {
+                    setPadding(UiKit.dp(context, 1), UiKit.dp(context, 1), UiKit.dp(context, 1), UiKit.dp(context, 1))
+                    if (item.isHome) {
+                        setImageResource(R.drawable.mila_browse_logo)
+                    } else {
+                        val original = item.favicon?.takeIf {
+                            !it.isRecycled && minOf(it.width, it.height) >= 144
+                        }
+                        if (original != null) {
+                            setImageBitmap(original)
+                        } else {
                             setImageResource(R.drawable.ic_public)
                             imageTintList = ColorStateList.valueOf(palette.muted)
+                            val host = item.host.trim().removePrefix("www.")
+                            if (host.isNotBlank() && !host.contains(' ')) {
+                                ProfileImageLoader.load(
+                                    context,
+                                    ProfileIconCatalog.faviconUrlForHost(host),
+                                    this,
+                                    placeholderTint = palette.muted
+                                )
+                            }
                         }
+                    }
                     contentDescription = if (item.isHome) "Mila Browse start page" else "Website icon"
                 }
-                addView(icon, LinearLayout.LayoutParams(UiKit.dp(context, 36), UiKit.dp(context, 36)).apply {
-                    rightMargin = UiKit.dp(context, 8)
+                addView(icon, LinearLayout.LayoutParams(UiKit.dp(context, 32), UiKit.dp(context, 32)).apply {
+                    rightMargin = UiKit.dp(context, 7)
                 })
                 val labels = LinearLayout(context).apply {
                     orientation = LinearLayout.VERTICAL
                     gravity = Gravity.CENTER_VERTICAL
                 }
-                labels.addView(UiKit.text(context, item.title.take(56), 12.5f, palette.text, true).apply {
+                labels.addView(UiKit.text(context, item.title.take(52), 12.5f, palette.text, true).apply {
                     maxLines = 1
                     ellipsize = TextUtils.TruncateAt.END
                 })
@@ -934,27 +967,65 @@ internal object MilaSurfaceEngine {
                 addView(labels, LinearLayout.LayoutParams(0, -2, 1f))
                 lateinit var menu: ImageView
                 menu = UiKit.iconButton(context, R.drawable.ic_more, palette,
-                    "Options for ${item.title}", 32, Color.TRANSPARENT) {
+                    "Options for ${item.title}", 30, Color.TRANSPARENT) {
                     onTabOptions(item.id, menu) { dialog.dismiss() }
-                }.apply { layoutParams = LinearLayout.LayoutParams(UiKit.dp(context, 32), UiKit.dp(context, 32)).apply {
-                    leftMargin = UiKit.dp(context, 2)
-                } }
-                addView(menu)
-                val close = UiKit.iconButton(context, R.drawable.ic_close, palette,
-                    "Close ${item.title}", 32, Color.TRANSPARENT) {
-                    dialog.dismiss()
-                    onCloseTab(item.id)
-                }.apply { layoutParams = LinearLayout.LayoutParams(UiKit.dp(context, 32), UiKit.dp(context, 32)).apply {
+                }.apply { layoutParams = LinearLayout.LayoutParams(UiKit.dp(context, 30), UiKit.dp(context, 34)).apply {
                     leftMargin = UiKit.dp(context, 1)
                 } }
-                addView(close)
+                heading.addView(menu)
+                val close = UiKit.iconButton(context, R.drawable.ic_close, palette,
+                    "Close ${item.title}", 30, Color.TRANSPARENT) {
+                    dialog.dismiss()
+                    onCloseTab(item.id)
+                }.apply { layoutParams = LinearLayout.LayoutParams(UiKit.dp(context, 30), UiKit.dp(context, 34)).apply {
+                    leftMargin = UiKit.dp(context, 1)
+                } }
+                heading.addView(close)
+                addView(heading, LinearLayout.LayoutParams(-1, -2))
+                if (item.isSelected) addView(UiKit.text(context, "ACTIVE TAB", 8.5f, palette.accent, true).apply {
+                    letterSpacing = 0.06f
+                    setPadding(UiKit.dp(context, 40), UiKit.dp(context, 3), 0, 0)
+                })
+                var swipeDownX = 0f
+                setOnTouchListener { view, event ->
+                    when (event.actionMasked) {
+                        android.view.MotionEvent.ACTION_DOWN -> {
+                            swipeDownX = event.rawX
+                            true
+                        }
+                        android.view.MotionEvent.ACTION_UP -> {
+                            val delta = event.rawX - swipeDownX
+                            if (delta < -UiKit.dp(context, 64).toFloat()) {
+                                dialog.dismiss()
+                                onCloseTab(item.id)
+                            } else {
+                                // Keep click and accessibility activation on the same path.
+                                view.performClick()
+                            }
+                            true
+                        }
+                        android.view.MotionEvent.ACTION_CANCEL -> true
+                        else -> true
+                    }
+                }
                 setOnClickListener { dialog.dismiss(); onSelectTab(item.id) }
+                setOnLongClickListener {
+                    onTabOptions(item.id, menu) { dialog.dismiss() }
+                    true
+                }
                 UiKit.quiet(this)
             }
-            panel.addView(row, LinearLayout.LayoutParams(-1, -2).apply {
-                bottomMargin = UiKit.dp(context, 5)
+            val rowIndex = tabIndex / tabColumns
+            val columnIndex = tabIndex % tabColumns
+            cards.addView(card, GridLayout.LayoutParams(
+                GridLayout.spec(rowIndex), GridLayout.spec(columnIndex, 1, 1f)
+            ).apply {
+                width = 0
+                height = -2
+                setMargins(UiKit.dp(context, 3), UiKit.dp(context, 3), UiKit.dp(context, 3), UiKit.dp(context, 3))
             })
         }
+        panel.addView(cards, LinearLayout.LayoutParams(-1, -2))
 
         scroller.addView(panel)
         dialog = AlertDialog.Builder(context)
@@ -1029,7 +1100,7 @@ internal object MilaSurfaceEngine {
             setPadding(UiKit.dp(context, 10), UiKit.dp(context, 10), UiKit.dp(context, 10), UiKit.dp(context, 10))
             overScrollMode = View.OVER_SCROLL_NEVER
             isVerticalScrollBarEnabled = false
-            selector = ColorDrawable(Color.TRANSPARENT)
+            selector = Color.TRANSPARENT.toDrawable()
         }
         grid.adapter = object : BaseAdapter() {
             override fun getCount(): Int = choices.size
@@ -1066,7 +1137,7 @@ internal object MilaSurfaceEngine {
                     gradient != null -> {
                         image.setImageDrawable(null)
                         image.background = gradientShape(
-                            intArrayOf(Color.parseColor(gradient.start), Color.parseColor(gradient.middle), Color.parseColor(gradient.end)),
+                            intArrayOf(gradient.start.toColorInt(), gradient.middle.toColorInt(), gradient.end.toColorInt()),
                             14f, context
                         )
                     }
@@ -1156,6 +1227,14 @@ internal object MilaSurfaceEngine {
         sizeDp: Int,
         strokeColor: Int? = null,
         strokeWidthDp: Int = 1
+    ): GradientDrawable = roundedSquareSurface(context, color, sizeDp.toFloat(), strokeColor, strokeWidthDp)
+
+    private fun roundedSquareSurface(
+        context: Context,
+        color: Int,
+        sizeDp: Float,
+        strokeColor: Int? = null,
+        strokeWidthDp: Int = 1
     ): GradientDrawable = roundedSurface(
         context, color, (sizeDp * ROUNDED_SQUARE_RADIUS_RATIO).coerceAtLeast(8f), strokeColor, strokeWidthDp
     )
@@ -1172,14 +1251,23 @@ internal object MilaSurfaceEngine {
         if (selected) palette.accent else null
     )
 
-    fun profileTileBackground(context: Context, palette: Palette, appsStyle: Boolean = false): RippleDrawable =
-        rowRipple(context, palette,
+    fun profileTileBackground(context: Context, palette: Palette, appsStyle: Boolean = false): GradientDrawable =
+        roundedSurface(
+            context,
             if (appsStyle) Color.TRANSPARENT else palette.surface,
-            if (appsStyle) 17f else 18f,
-            if (appsStyle) null else palette.outline)
+            if (appsStyle) 17f else RADIUS_CARD_DP,
+            if (appsStyle) null else palette.outline
+        )
+
+    fun profileTileForeground(context: Context, palette: Palette, appsStyle: Boolean = false): RippleDrawable =
+        RippleDrawable(
+            ColorStateList.valueOf(palette.accentSoft),
+            null,
+            roundedSurface(context, Color.WHITE, if (appsStyle) 17f else RADIUS_CARD_DP)
+        )
 
     fun profileTileHighlight(context: Context, palette: Palette): GradientDrawable =
-        roundedSurface(context, blendColor(palette.surface, palette.accent, 0.18f), 18f, palette.accent, 2)
+        roundedSurface(context, blendColor(palette.surface, palette.accent, 0.24f), RADIUS_CARD_DP, palette.accent, 2)
 
     fun itemPressSelector(context: Context, palette: Palette, radiusDp: Float = 16f): RippleDrawable =
         RippleDrawable(
@@ -1458,8 +1546,8 @@ internal object MilaSurfaceEngine {
             val row = LinearLayout(context).apply {
                 orientation = LinearLayout.HORIZONTAL
                 gravity = Gravity.CENTER_VERTICAL
-                minimumHeight = dp(context, 52)
-                setPadding(dp(context, 10), dp(context, 5), dp(context, 10), dp(context, 5))
+                minimumHeight = dp(context, 44)
+                setPadding(dp(context, 9), dp(context, 4), dp(context, 9), dp(context, 4))
                 background = RippleDrawable(
                     ColorStateList.valueOf(palette.accentSoft),
                     Color.TRANSPARENT.toDrawable(),
@@ -1471,15 +1559,15 @@ internal object MilaSurfaceEngine {
             }
             if (item.showIcon) {
                 val iconTile = FrameLayout(context).apply {
-                    background = iconTile(context, palette, 32, selected = item.checked)
+                    background = iconTile(context, palette, 26, selected = item.checked)
                     addView(ImageView(context).apply {
                         setImageResource(item.icon)
                         imageTintList = ColorStateList.valueOf(if (item.destructive) palette.danger else if (item.checked) palette.accent else palette.muted)
                         scaleType = ImageView.ScaleType.FIT_CENTER
-                    }, FrameLayout.LayoutParams(dp(context, 18), dp(context, 18), Gravity.CENTER))
+                    }, FrameLayout.LayoutParams(dp(context, 16), dp(context, 16), Gravity.CENTER))
                 }
-                row.addView(iconTile, LinearLayout.LayoutParams(dp(context, 32), dp(context, 32)).apply {
-                    rightMargin = dp(context, 10)
+                row.addView(iconTile, LinearLayout.LayoutParams(dp(context, 26), dp(context, 26)).apply {
+                    rightMargin = dp(context, 8)
                 })
             }
             val label = TextView(context).apply {
@@ -1500,7 +1588,7 @@ internal object MilaSurfaceEngine {
                     leftMargin = dp(context, 8)
                 })
             }
-            list.addView(row, LinearLayout.LayoutParams(-1, dp(context, 52)))
+            list.addView(row, LinearLayout.LayoutParams(-1, dp(context, 44)))
             row.setOnClickListener {
                 popupHolder[0]?.dismiss()
                 item.action.invoke()

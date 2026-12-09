@@ -7,4 +7,5 @@
     <string name="upload_wallpaper">Upload wallpaper</string>
     <string name="download_status_and_size">%1$s · %2$s</string>
     <string name="fetch_favicon">Fetch favicon</string>
+    <string name="recently_closed_tabs_count">Recently closed · %1$d</string>
 </resources>

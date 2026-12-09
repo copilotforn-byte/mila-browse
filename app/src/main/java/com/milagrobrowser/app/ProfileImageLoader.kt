@@ -22,7 +22,7 @@ import java.util.concurrent.Executors
 
 /** Original-resolution PNG/WebP icon loader with request coalescing and a versioned disk cache. */
 object ProfileImageLoader {
-    private const val CACHE_DIR = "profile-favicons-hires-v8"
+    private const val CACHE_DIR = "profile-favicons-hires-v10"
     private const val MAX_IMAGE_BYTES = 2 * 1024 * 1024
     private const val MAX_HTML_BYTES = 256 * 1024
     private const val CONNECT_TIMEOUT_MS = 2_200
@@ -183,10 +183,11 @@ object ProfileImageLoader {
             candidates += "https://$host/android-chrome-512x512.png"
             candidates += "https://$host/favicon-192x192.png"
             candidates += "https://$host/favicon-128x128.png"
+            candidates += "https://$host/favicon-256x256.png"
             candidates += "https://$host/favicon.png"
             candidates += "https://$host/favicon.webp"
         }
-        candidates += primaryUrl
+        if (!isFaviconProxy) candidates += primaryUrl
         if (!host.isNullOrBlank()) candidates += ProfileIconCatalog.faviconUrlForHost(host)
         if (!host.isNullOrBlank()) candidates += "https://$host/favicon.ico"
 
@@ -199,7 +200,7 @@ object ProfileImageLoader {
             val bitmap = decodeOriginalImage(bytes) ?: continue
             val shortSide = minOf(bitmap.width, bitmap.height)
             val longSide = maxOf(bitmap.width, bitmap.height)
-            if (shortSide < 48 || longSide <= 0) {
+            if (shortSide < 144 || longSide <= 0 || longSide.toFloat() / shortSide > 2.0f) {
                 bitmap.recycle()
                 continue
             }
@@ -216,25 +217,21 @@ object ProfileImageLoader {
                 bestBytes = bytes
                 bestScore = score
             } else bitmap.recycle()
-            // A square icon at 128px or above is already crisp at native app-icon sizes.
-            if (shortSide >= 128 && kotlin.math.abs(bitmap.width - bitmap.height) <= 12) break
         }
-        if (bestBitmap != null && bestBytes != null) {
-            runCatching { cacheFile.writeBytes(bestBytes!!) }
-            return bestBitmap
-        }
-        // Inspect metadata only after common high-resolution endpoints fail. Return
-        // the highest-resolution valid candidate; never stretch a 16px micro-icon.
-        if (!host.isNullOrBlank()) {
+        // If well-known endpoints only provide a 144px tile, inspect page metadata
+        // for a larger declared touch icon before accepting it. The proxy fallback
+        // is excluded for legacy profiles because it can upscale a tiny source.
+        if (!host.isNullOrBlank() && (bestBitmap == null || minOf(bestBitmap.width, bestBitmap.height) < 256)) {
             var discoveredBitmap: Bitmap? = null
             var discoveredBytes: ByteArray? = null
-            var discoveredScore = Int.MIN_VALUE
+            var discoveredScore = bestScore
             discoverPageIcons(pageUrl).take(4).forEach { candidate ->
                 val bytes = fetchBytes(candidate.url, "image/png,image/webp,image/*;q=0.8,*/*;q=0.2", MAX_IMAGE_BYTES)
                     ?: return@forEach
                 val bitmap = decodeOriginalImage(bytes) ?: return@forEach
                 val shortSide = minOf(bitmap.width, bitmap.height)
-                if (shortSide < 48) {
+                if (shortSide < 144 || bitmap.width.toFloat().coerceAtLeast(bitmap.height.toFloat()) /
+                    minOf(bitmap.width, bitmap.height).coerceAtLeast(1) > 2.0f) {
                     bitmap.recycle()
                     return@forEach
                 }
@@ -247,10 +244,16 @@ object ProfileImageLoader {
                 } else bitmap.recycle()
             }
             if (discoveredBitmap != null && discoveredBytes != null) {
-                runCatching { cacheFile.writeBytes(discoveredBytes!!) }
-                return discoveredBitmap
+                bestBitmap?.takeUnless { it.isRecycled }?.recycle()
+                bestBitmap = discoveredBitmap
+                bestBytes = discoveredBytes
             }
         }
+        if (bestBitmap != null && bestBytes != null) {
+            runCatching { cacheFile.writeBytes(bestBytes!!) }
+            return bestBitmap
+        }
+        bestBitmap?.takeUnless { it.isRecycled }?.recycle()
         return null
     }
 

@@ -365,44 +365,42 @@ object Profiles {
 
     fun options(context: Context, id: String): BrowserOptions {
         val p = prefs(context)
-        val g = context.getSharedPreferences("mila_browse_settings", Context.MODE_PRIVATE)
         return BrowserOptions(
-            javaScript = p.getBoolean("js_$id", g.getBoolean("default_js", true)),
-            desktopMode = p.getBoolean("desktop_$id", g.getBoolean("default_desktop", false)),
-            blockTrackers = p.getBoolean("trackers_$id", g.getBoolean("default_trackers", false)),
-            loadImages = p.getBoolean("images_$id", g.getBoolean("default_images", true)),
-            acceptCookies = p.getBoolean("cookies_$id", g.getBoolean("default_cookies", true)),
-            thirdPartyCookies = p.getBoolean("thirdparty_$id", g.getBoolean("default_thirdparty", true)),
-            allowPopups = p.getBoolean("popups_$id", g.getBoolean("default_popups", false)),
-            safeBrowsing = p.getBoolean("safe_$id", g.getBoolean("default_safe", true)),
-            allowAutoplay = p.getBoolean("autoplay_$id", g.getBoolean("default_autoplay", false)),
-            zoomControls = p.getBoolean("zoomcontrols_$id", g.getBoolean("default_zoom_controls", true)),
-            textZoom = p.getInt("zoom_$id", g.getInt("default_text_zoom", 100)).coerceIn(50, 200),
-            fontFamilyPreset = BrowserFontCatalog.normalize(p.getString("font_family_$id", g.getString("default_font_family", "system")) ?: "system"),
-            customUserAgent = p.getString("ua_$id", g.getString("default_custom_user_agent", "") ?: "") ?: "",
+            javaScript = p.getBoolean("js_$id", BrowserSettingsEngine.globalBoolean(context, "default_js", true)),
+            desktopMode = p.getBoolean("desktop_$id", BrowserSettingsEngine.globalBoolean(context, "default_desktop", false)),
+            blockTrackers = p.getBoolean("trackers_$id", BrowserSettingsEngine.globalBoolean(context, "default_trackers", false)),
+            loadImages = p.getBoolean("images_$id", BrowserSettingsEngine.globalBoolean(context, "default_images", true)),
+            acceptCookies = p.getBoolean("cookies_$id", BrowserSettingsEngine.globalBoolean(context, "default_cookies", true)),
+            thirdPartyCookies = p.getBoolean("thirdparty_$id", BrowserSettingsEngine.globalBoolean(context, "default_thirdparty", true)),
+            allowPopups = p.getBoolean("popups_$id", BrowserSettingsEngine.globalBoolean(context, "default_popups", false)),
+            safeBrowsing = p.getBoolean("safe_$id", BrowserSettingsEngine.globalBoolean(context, "default_safe", true)),
+            allowAutoplay = p.getBoolean("autoplay_$id", BrowserSettingsEngine.globalBoolean(context, "default_autoplay", false)),
+            zoomControls = p.getBoolean("zoomcontrols_$id", BrowserSettingsEngine.globalBoolean(context, "default_zoom_controls", true)),
+            textZoom = p.getInt("zoom_$id", BrowserSettingsEngine.globalInt(context, "default_text_zoom", 100)).coerceIn(50, 200),
+            fontFamilyPreset = BrowserFontCatalog.normalize(p.getString("font_family_$id", BrowserSettingsEngine.globalString(context, "default_font_family", "system")) ?: "system"),
+            customUserAgent = p.getString("ua_$id", BrowserSettingsEngine.globalString(context, "default_custom_user_agent", "")) ?: "",
             userAgentPreset = p.getString("ua_preset_$id", null)
-                ?: if (p.getBoolean("desktop_$id", g.getBoolean("default_desktop", false))) "desktop_chrome_windows"
-                else (g.getString("default_user_agent", "android_chrome") ?: "android_chrome"),
-            cacheMode = p.getString("cache_$id", g.getString("default_cache", "default")) ?: "default",
+                ?: if (p.getBoolean("desktop_$id", BrowserSettingsEngine.globalBoolean(context, "default_desktop", false))) "desktop_chrome_windows"
+                else (BrowserSettingsEngine.globalString(context, "default_user_agent", "android_chrome")),
+            cacheMode = p.getString("cache_$id", BrowserSettingsEngine.globalString(context, "default_cache", "default")) ?: "default",
             searchEngine = SearchEngineCatalog.normalizeOverride(p.getString("search_engine_$id", "") ?: ""),
-            searchSuggestions = p.getBoolean("suggestions_$id", g.getBoolean("search_suggestions", true)),
-            restoreLastSession = p.getBoolean("restore_session_$id", g.getBoolean("restore_last_session", true)),
-            useSystemAutofill = p.getBoolean("autofill_$id", g.getBoolean("system_autofill", true)),
-            translationLanguage = LanguageCatalog.normalize(p.getString("translate_language_$id", g.getString("translation_language", "en")) ?: "en"),
+            searchSuggestions = p.getBoolean("suggestions_$id", BrowserSettingsEngine.globalBoolean(context, "search_suggestions", true)),
+            restoreLastSession = p.getBoolean("restore_session_$id", BrowserSettingsEngine.globalBoolean(context, "restore_last_session", true)),
+            useSystemAutofill = p.getBoolean("autofill_$id", BrowserSettingsEngine.globalBoolean(context, "system_autofill", true)),
+            translationLanguage = LanguageCatalog.normalize(p.getString("translate_language_$id", BrowserSettingsEngine.globalString(context, "translation_language", "en")) ?: "en"),
             blockedHosts = p.getString("blocked_hosts_$id", "") ?: "",
             customCss = p.getString("custom_css_$id", "") ?: "",
-            darkWebPages = p.getBoolean("dark_pages_$id", g.getBoolean("default_dark_pages", false)),
+            darkWebPages = p.getBoolean("dark_pages_$id", BrowserSettingsEngine.globalBoolean(context, "default_dark_pages", false)),
             homeWallpaper = p.getString("wallpaper_$id", "") ?: "",
-            reduceMotion = p.getBoolean("motion_$id", g.getBoolean("default_reduce_motion", true)),
-            removeTransitions = p.getBoolean("transitions_$id", g.getBoolean("default_remove_transitions", false)),
-            removeVisualEffects = p.getBoolean("visual_effects_$id", g.getBoolean("default_remove_visual_effects", false)),
-            lightweightPages = p.getBoolean("lightweight_$id", g.getBoolean("default_lightweight_pages", true)),
-            disableWebsiteCss = p.getBoolean("disable_css_$id", g.getBoolean("default_disable_website_css", false))
+            reduceMotion = p.getBoolean("motion_$id", BrowserSettingsEngine.globalBoolean(context, "default_reduce_motion", true)),
+            removeTransitions = p.getBoolean("transitions_$id", BrowserSettingsEngine.globalBoolean(context, "default_remove_transitions", false)),
+            removeVisualEffects = p.getBoolean("visual_effects_$id", BrowserSettingsEngine.globalBoolean(context, "default_remove_visual_effects", false)),
+            lightweightPages = p.getBoolean("lightweight_$id", BrowserSettingsEngine.globalBoolean(context, "default_lightweight_pages", true)),
+            disableWebsiteCss = p.getBoolean("disable_css_$id", BrowserSettingsEngine.globalBoolean(context, "default_disable_website_css", false))
         )
     }
 
     fun saveOptions(context: Context, id: String, o: BrowserOptions) {
-        val global = context.getSharedPreferences("mila_browse_settings", Context.MODE_PRIVATE)
         prefs(context).edit {
             fun bool(key: String, value: Boolean, default: Boolean) {
                 if (value == default) remove("$key$id") else putBoolean("$key$id", value)
@@ -416,35 +414,35 @@ object Profiles {
 
             // Only persist profile overrides. Matching the app default removes the
             // profile key so future global changes continue to flow through.
-            bool("js_", o.javaScript, global.getBoolean("default_js", true))
-            bool("desktop_", o.desktopMode, global.getBoolean("default_desktop", false))
-            bool("trackers_", o.blockTrackers, global.getBoolean("default_trackers", false))
-            bool("images_", o.loadImages, global.getBoolean("default_images", true))
-            bool("cookies_", o.acceptCookies, global.getBoolean("default_cookies", true))
-            bool("thirdparty_", o.thirdPartyCookies, global.getBoolean("default_thirdparty", true))
-            bool("popups_", o.allowPopups, global.getBoolean("default_popups", false))
-            bool("safe_", o.safeBrowsing, global.getBoolean("default_safe", true))
-            bool("autoplay_", o.allowAutoplay, global.getBoolean("default_autoplay", false))
-            bool("zoomcontrols_", o.zoomControls, global.getBoolean("default_zoom_controls", true))
-            int("zoom_", o.textZoom, global.getInt("default_text_zoom", 100))
-            string("font_family_", BrowserFontCatalog.normalize(o.fontFamilyPreset), global.getString("default_font_family", "system") ?: "system")
-            string("ua_", o.customUserAgent.trim(), global.getString("default_custom_user_agent", "") ?: "")
-            string("ua_preset_", o.userAgentPreset, global.getString("default_user_agent", "android_chrome") ?: "android_chrome")
-            string("cache_", o.cacheMode, global.getString("default_cache", "default") ?: "default")
+            bool("js_", o.javaScript, BrowserSettingsEngine.globalBoolean(context, "default_js", true))
+            bool("desktop_", o.desktopMode, BrowserSettingsEngine.globalBoolean(context, "default_desktop", false))
+            bool("trackers_", o.blockTrackers, BrowserSettingsEngine.globalBoolean(context, "default_trackers", false))
+            bool("images_", o.loadImages, BrowserSettingsEngine.globalBoolean(context, "default_images", true))
+            bool("cookies_", o.acceptCookies, BrowserSettingsEngine.globalBoolean(context, "default_cookies", true))
+            bool("thirdparty_", o.thirdPartyCookies, BrowserSettingsEngine.globalBoolean(context, "default_thirdparty", true))
+            bool("popups_", o.allowPopups, BrowserSettingsEngine.globalBoolean(context, "default_popups", false))
+            bool("safe_", o.safeBrowsing, BrowserSettingsEngine.globalBoolean(context, "default_safe", true))
+            bool("autoplay_", o.allowAutoplay, BrowserSettingsEngine.globalBoolean(context, "default_autoplay", false))
+            bool("zoomcontrols_", o.zoomControls, BrowserSettingsEngine.globalBoolean(context, "default_zoom_controls", true))
+            int("zoom_", o.textZoom, BrowserSettingsEngine.globalInt(context, "default_text_zoom", 100))
+            string("font_family_", BrowserFontCatalog.normalize(o.fontFamilyPreset), BrowserSettingsEngine.globalString(context, "default_font_family", "system"))
+            string("ua_", o.customUserAgent.trim(), BrowserSettingsEngine.globalString(context, "default_custom_user_agent", ""))
+            string("ua_preset_", o.userAgentPreset, BrowserSettingsEngine.globalString(context, "default_user_agent", "android_chrome"))
+            string("cache_", o.cacheMode, BrowserSettingsEngine.globalString(context, "default_cache", "default"))
             string("search_engine_", o.searchEngine)
-            bool("suggestions_", o.searchSuggestions, global.getBoolean("search_suggestions", true))
-            bool("restore_session_", o.restoreLastSession, global.getBoolean("restore_last_session", true))
-            bool("autofill_", o.useSystemAutofill, global.getBoolean("system_autofill", true))
-            string("translate_language_", LanguageCatalog.normalize(o.translationLanguage), global.getString("translation_language", "en") ?: "en")
+            bool("suggestions_", o.searchSuggestions, BrowserSettingsEngine.globalBoolean(context, "search_suggestions", true))
+            bool("restore_session_", o.restoreLastSession, BrowserSettingsEngine.globalBoolean(context, "restore_last_session", true))
+            bool("autofill_", o.useSystemAutofill, BrowserSettingsEngine.globalBoolean(context, "system_autofill", true))
+            string("translate_language_", LanguageCatalog.normalize(o.translationLanguage), BrowserSettingsEngine.globalString(context, "translation_language", "en"))
             string("blocked_hosts_", o.blockedHosts.trim())
             string("custom_css_", o.customCss)
-            bool("dark_pages_", o.darkWebPages, global.getBoolean("default_dark_pages", false))
-            string("wallpaper_", o.homeWallpaper, global.getString("home_wallpaper", "") ?: "")
-            bool("motion_", o.reduceMotion, global.getBoolean("default_reduce_motion", true))
-            bool("transitions_", o.removeTransitions, global.getBoolean("default_remove_transitions", false))
-            bool("visual_effects_", o.removeVisualEffects, global.getBoolean("default_remove_visual_effects", false))
-            bool("lightweight_", o.lightweightPages, global.getBoolean("default_lightweight_pages", true))
-            bool("disable_css_", o.disableWebsiteCss, global.getBoolean("default_disable_website_css", false))
+            bool("dark_pages_", o.darkWebPages, BrowserSettingsEngine.globalBoolean(context, "default_dark_pages", false))
+            string("wallpaper_", o.homeWallpaper, BrowserSettingsEngine.globalString(context, "home_wallpaper", ""))
+            bool("motion_", o.reduceMotion, BrowserSettingsEngine.globalBoolean(context, "default_reduce_motion", true))
+            bool("transitions_", o.removeTransitions, BrowserSettingsEngine.globalBoolean(context, "default_remove_transitions", false))
+            bool("visual_effects_", o.removeVisualEffects, BrowserSettingsEngine.globalBoolean(context, "default_remove_visual_effects", false))
+            bool("lightweight_", o.lightweightPages, BrowserSettingsEngine.globalBoolean(context, "default_lightweight_pages", true))
+            bool("disable_css_", o.disableWebsiteCss, BrowserSettingsEngine.globalBoolean(context, "default_disable_website_css", false))
             // Every profile has 20 retained tabs and exactly 5 warm renderers.
             remove("max_open_tabs_$id")
         }

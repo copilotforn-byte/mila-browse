@@ -908,7 +908,7 @@ class SettingsActivity : MilaActivity() {
     private fun wallpaperLabel(): String = AppPrefs.string(this, "home_wallpaper", "").let { id -> if (id.isBlank()) "Plain" else wallpaperName(id) }
 
     private fun chooseToolbarLayout() {
-        val labels = arrayOf("Top bar", "Button bar", "Split bar")
+        val labels = arrayOf("Top bar", "Bottom bar", "Split bar")
         val values = arrayOf("top", "buttons", "split")
         val current = BrowserToolbarEngine.resolve(
             AppPrefs.string(this, "toolbar_layout", "top"),
@@ -1011,7 +1011,7 @@ class SettingsActivity : MilaActivity() {
             title = "Toolbar buttons",
             labels = toolbarButtonOptions.map { it.label },
             initial = initial,
-            toggleLabel = "Keep button bar at the top with the address toolbar",
+            toggleLabel = "Place the button bar at the top",
             toggleChecked = AppPrefs.string(this, "toolbar_dock_position", "bottom") == "top",
             onToggleChange = { value -> pendingDockAtTop = value },
             onApply = { checked ->

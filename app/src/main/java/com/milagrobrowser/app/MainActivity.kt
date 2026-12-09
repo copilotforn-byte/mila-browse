@@ -56,7 +56,7 @@ class MainActivity : MilaActivity() {
         AppPrefs.int(this, "density", 1),
         AppPrefs.int(this, "app_text_scale", 100),
         AppPrefs.string(this, "home_wallpaper", ""),
-        AppPrefs.string(this, "profile_view_style", "grid")
+        BrowserSettingsEngine.globalString(this, "profile_view_style", "grid")
     ).joinToString(":")
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -143,28 +143,29 @@ class MainActivity : MilaActivity() {
             UiKit.quiet(this)
             setOnClickListener { showContactDetails() }
         }
-        top.addView(logo, LinearLayout.LayoutParams(dp(36), dp(36)).apply { rightMargin = dp(8) })
+        top.addView(logo, LinearLayout.LayoutParams(dp(34), dp(34)).apply { rightMargin = dp(7) })
         top.addView(UiKit.text(this, "Mila Browse", 19f, palette.text, true).apply {
             maxLines = 1
+            minimumWidth = dp(104)
             ellipsize = android.text.TextUtils.TruncateAt.END
             isClickable = true
             isFocusable = true
             UiKit.quiet(this)
             setOnClickListener { showContactDetails() }
         }, LinearLayout.LayoutParams(0, -2, 1f))
-        val headerButtonSize = UiKit.touchTargetDp(this, 34)
-        top.addView(UiKit.iconButton(this, R.drawable.ic_incognito, palette, "Private browsing", 34, palette.surface) {
+        val headerButtonSize = UiKit.touchTargetDp(this, 32)
+        top.addView(UiKit.iconButton(this, R.drawable.ic_incognito, palette, "Private browsing", 28, palette.surface) {
             openPrivateSession()
         }.apply { layoutParams = LinearLayout.LayoutParams(headerButtonSize, headerButtonSize).apply { rightMargin = dp(4) } })
         lateinit var profileControlsButton: ImageView
         profileControlsButton = UiKit.iconButton(
-            this, R.drawable.ic_tune, palette, "Profile layout and sorting", 34, palette.surface
+            this, R.drawable.ic_tune, palette, "Profile layout and sorting", 28, palette.surface
         ) { showProfileControlsMenu(profileControlsButton) }
         profileControlsButton.layoutParams = LinearLayout.LayoutParams(headerButtonSize, headerButtonSize).apply {
             rightMargin = dp(4)
         }
         top.addView(profileControlsButton)
-        top.addView(UiKit.iconButton(this, R.drawable.ic_settings, palette, "Settings", 34, palette.surface) {
+        top.addView(UiKit.iconButton(this, R.drawable.ic_settings, palette, "Settings", 28, palette.surface) {
             startActivity(Intent(this, SettingsActivity::class.java))
             @Suppress("DEPRECATION")
             UiKit.applyActivityTransition(this)
@@ -214,22 +215,13 @@ class MainActivity : MilaActivity() {
             bottomMargin = dp(5)
         })
 
+        val profileLayout = currentProfileLayout()
         grid = GridView(this).apply {
-            val layoutSpec = BrowserLayoutPolicy.resolve(
-                resources.configuration.screenWidthDp,
-                resources.configuration.screenHeightDp,
-                resources.configuration.keyboard != android.content.res.Configuration.KEYBOARD_NOKEYS,
-                false
-            )
-            numColumns = when (AppPrefs.string(this@MainActivity, "profile_view_style", "grid")) {
-                "apps" -> (layoutSpec.profileGridColumns + 1).coerceAtMost(8)
-                "list" -> 1
-                else -> layoutSpec.profileGridColumns
-            }
-            horizontalSpacing = dp(8)
-            verticalSpacing = dp(8)
+            numColumns = profileLayout.columns
+            horizontalSpacing = dp(if (profileLayout.appsStyle) 5 else 8)
+            verticalSpacing = dp(if (profileLayout.appsStyle) 5 else 8)
             stretchMode = GridView.STRETCH_COLUMN_WIDTH
-            columnWidth = when (AppPrefs.string(this@MainActivity, "profile_view_style", "grid")) { "apps" -> dp(82); "list" -> dp(320); else -> dp(112) }
+            columnWidth = dp(profileLayout.columnWidthDp)
             setPadding(0, dp(8), 0, dp(8))
             clipToPadding = false
             overScrollMode = View.OVER_SCROLL_NEVER
@@ -237,7 +229,7 @@ class MainActivity : MilaActivity() {
             isClickable = true
             isFocusable = true
             isLongClickable = true
-            selector = MilaSurfaceEngine.itemPressSelector(this@MainActivity, palette, 18f)
+            selector = Color.TRANSPARENT.toDrawable()
             isAnimationCacheEnabled = false
             layoutAnimation = null
         }
@@ -375,6 +367,12 @@ class MainActivity : MilaActivity() {
         renderProfiles()
     }
 
+    private fun currentProfileLayout(): ProfileLayoutSpec = ProfileLayoutEngine.resolve(
+        AppPrefs.string(this, "profile_view_style", "grid"),
+        resources.configuration.screenWidthDp,
+        resources.configuration.screenHeightDp
+    )
+
     private fun renderProfiles(forceRebind: Boolean = false) {
         if (!::grid.isInitialized) return
         profileAdapter?.refresh(forceRebind)
@@ -395,23 +393,28 @@ class MainActivity : MilaActivity() {
         override fun getItemId(position: Int): Long = items[position].id.hashCode().toLong()
         override fun getView(position: Int, convertView: View?, parent: android.view.ViewGroup): View {
             val profile = items[position]
-            val style = AppPrefs.string(this@MainActivity, "profile_view_style", "grid")
+            val layout = currentProfileLayout()
+            val style = layout.style
             val tile = (convertView as? ProfileTileFrame)?.takeIf { it.tag == "profile_tile:$style" } ?: profileTile(profile)
-            tile.layoutParams = android.widget.AbsListView.LayoutParams(-1, when (style) { "list" -> dp(64); "apps" -> dp(96); else -> dp(112) })
+            tile.layoutParams = android.widget.AbsListView.LayoutParams(-1, dp(layout.itemHeightDp))
             bindProfileTile(tile, profile)
             return tile
         }
     }
 
     private fun profileTile(profile: BrowserProfile): ProfileTileFrame {
-        val style = AppPrefs.string(this, "profile_view_style", "grid")
-        val listStyle = style == "list"
-        val iconSize = MilaSurfaceEngine.profileIconSizeDp(style)
+        val layout = currentProfileLayout()
+        val style = layout.style
+        val listStyle = layout.listStyle
+        val iconSize = layout.iconSizeDp
         val itemPalette = Palette.from(this, profile.colorIndex)
         val frame = ProfileTileFrame(this).apply {
             tag = "profile_tile:$style"
-            minimumHeight = dp(if (listStyle) 64 else 90)
+            minimumHeight = dp(layout.itemHeightDp)
             background = MilaSurfaceEngine.profileTileBackground(this@MainActivity, itemPalette, appsStyle = style == "apps")
+            foreground = MilaSurfaceEngine.profileTileForeground(this@MainActivity, itemPalette, appsStyle = style == "apps")
+            outlineProvider = android.view.ViewOutlineProvider.BACKGROUND
+            clipToOutline = true
             isDuplicateParentStateEnabled = true
             isClickable = false
             isFocusable = false
@@ -439,7 +442,7 @@ class MainActivity : MilaActivity() {
             isLongClickable = false
         }
         row.addView(icon, LinearLayout.LayoutParams(dp(iconSize), dp(iconSize)).apply { if (listStyle) rightMargin = dp(13) else bottomMargin = dp(if (style == "apps") 4 else 6) })
-        row.addView(UiKit.text(this, profile.title, if (style == "apps") 11f else 13f, itemPalette.text, true).apply {
+        row.addView(UiKit.text(this, profile.title, layout.titleSizeSp, itemPalette.text, true).apply {
             tag = "profile_title"; gravity = if (listStyle) Gravity.CENTER_VERTICAL else Gravity.CENTER
             textAlignment = if (listStyle) View.TEXT_ALIGNMENT_VIEW_START else View.TEXT_ALIGNMENT_CENTER
             includeFontPadding = false; maxLines = 1; ellipsize = android.text.TextUtils.TruncateAt.END
@@ -467,11 +470,15 @@ class MainActivity : MilaActivity() {
     }
 
     private fun bindProfileTile(tile: ProfileTileFrame, profile: BrowserProfile) {
-        val style = AppPrefs.string(this, "profile_view_style", "grid")
-        val listStyle = style == "list"
-        val iconSize = MilaSurfaceEngine.profileIconSizeDp(style)
+        val layout = currentProfileLayout()
+        val style = layout.style
+        val listStyle = layout.listStyle
+        val iconSize = layout.iconSizeDp
         val itemPalette = Palette.from(this, profile.colorIndex)
         tile.background = MilaSurfaceEngine.profileTileBackground(this, itemPalette, appsStyle = style == "apps")
+        tile.foreground = MilaSurfaceEngine.profileTileForeground(this, itemPalette, appsStyle = style == "apps")
+        tile.outlineProvider = android.view.ViewOutlineProvider.BACKGROUND
+        tile.clipToOutline = true
         tile.isDuplicateParentStateEnabled = true
         tile.findViewWithTag<ImageView>("profile_drag_handle")?.apply {
             visibility = if (reorderMode) View.VISIBLE else View.GONE
@@ -488,19 +495,28 @@ class MainActivity : MilaActivity() {
         icon.scaleType = ImageView.ScaleType.FIT_CENTER; icon.setPadding(0, 0, 0, 0)
         icon.background = UiKit.faviconShape(this, iconSize); icon.outlineProvider = android.view.ViewOutlineProvider.BACKGROUND; icon.clipToOutline = true
         icon.contentDescription = profile.iconTitle?.takeIf(String::isNotBlank) ?: "${profile.title} website icon"
-        val source = profile.iconUri?.takeIf(String::isNotBlank) ?: ProfileIconCatalog.faviconUrl(profile.icon)
-        ProfileImageLoader.load(this, source, icon, placeholderTint = itemPalette.accent) { loaded ->
-            if (!loaded && icon.getTag(R.id.profile_image_uri) == source) {
-                icon.setImageResource(R.drawable.ic_public)
-                icon.imageTintList = android.content.res.ColorStateList.valueOf(itemPalette.accent)
-                icon.scaleType = ImageView.ScaleType.CENTER_INSIDE
-                icon.setPadding(dp(11), dp(11), dp(11), dp(11))
+        val vector = ProfileIconCatalog.vectorDrawable(profile.icon)
+        if (vector != null) {
+            icon.setImageResource(vector)
+            icon.imageTintList = android.content.res.ColorStateList.valueOf(itemPalette.accent)
+            icon.scaleType = ImageView.ScaleType.CENTER_INSIDE
+            icon.setPadding(dp(8), dp(8), dp(8), dp(8))
+            icon.setTag(R.id.profile_image_uri, profile.icon)
+        } else {
+            val source = profile.iconUri?.takeIf(String::isNotBlank) ?: ProfileIconCatalog.faviconUrl(profile.icon)
+            ProfileImageLoader.load(this, source, icon, placeholderTint = itemPalette.accent) { loaded ->
+                if (!loaded && icon.getTag(R.id.profile_image_uri) == source) {
+                    icon.setImageResource(R.drawable.ic_public)
+                    icon.imageTintList = android.content.res.ColorStateList.valueOf(itemPalette.accent)
+                    icon.scaleType = ImageView.ScaleType.CENTER_INSIDE
+                    icon.setPadding(dp(11), dp(11), dp(11), dp(11))
+                }
             }
         }
         val title = tile.findViewWithTag<TextView>("profile_title")?.apply {
             text = profile.title
             setTextColor(itemPalette.text)
-            textSize = if (style == "apps") 11f else 13f
+            textSize = layout.titleSizeSp
             gravity = if (listStyle) Gravity.CENTER_VERTICAL else Gravity.CENTER
             textAlignment = if (listStyle) View.TEXT_ALIGNMENT_VIEW_START else View.TEXT_ALIGNMENT_CENTER
             isClickable = false
@@ -607,11 +623,11 @@ class MainActivity : MilaActivity() {
 
 
     private fun setProfileViewStyle(style: String) {
-        if (style !in setOf("grid", "apps", "list")) return
-        if (AppPrefs.string(this, "profile_view_style", "grid") == style) return
-        AppPrefs.putString(this, "profile_view_style", style)
-        layoutSignature = currentLayoutSignature()
+        val normalized = ProfileLayoutEngine.normalize(style)
+        BrowserSettingsEngine.putGlobalString(this, "profile_view_style", normalized)
+        layoutSignature = ""
         buildScreen()
+        if (::grid.isInitialized) renderProfiles(forceRebind = true)
     }
 
     private fun showContactDetails() {
@@ -733,6 +749,8 @@ class MainActivity : MilaActivity() {
         val originalBackground = anchor.background?.constantState?.newDrawable(resources)?.mutate()
             ?: anchor.background
         anchor.background = MilaSurfaceEngine.profileTileHighlight(this, profilePalette)
+        anchor.outlineProvider = android.view.ViewOutlineProvider.BACKGROUND
+        anchor.clipToOutline = true
         val popup = runCatching {
             MilaSurfaceEngine.showMenu(this, anchor, profilePalette, actions, widthDp = 252, maxHeightDp = 500,
                 heading = profile.title)
@@ -741,7 +759,10 @@ class MainActivity : MilaActivity() {
                 maxHeightDp = 500, heading = "${profile.title} options")
         }
         popup.setOnDismissListener {
-            if (anchor.isAttachedToWindow && originalBackground != null) anchor.background = originalBackground
+            if (anchor.isAttachedToWindow && originalBackground != null) {
+                anchor.background = originalBackground
+                anchor.invalidateOutline()
+            }
         }
     }
 
