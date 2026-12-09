@@ -80,7 +80,7 @@ class SettingsActivity : MilaActivity() {
         setBackHandler(::navigateBack, dismissImeFirst = false)
         profileId = intent.getStringExtra(EXTRA_PROFILE_ID)?.takeIf { it.isNotBlank() }
         if (isProfileMode) {
-            profileOptions = Profiles.options(this, profileId!!)
+            profileOptions = BrowserSettingsEngine.readProfile(this, profileId!!)
             selectedCategory = "Profile"
         }
         palette = Palette.from(this, launchAccent)
@@ -174,7 +174,7 @@ class SettingsActivity : MilaActivity() {
                 clipToPadding = false
                 addView(categoryStrip)
             }
-            root.addView(categoryScroller, LinearLayout.LayoutParams(-1, dp(52)).apply { topMargin = dp(10); bottomMargin = dp(3) })
+            root.addView(categoryScroller, LinearLayout.LayoutParams(-1, dp(44)).apply { topMargin = dp(6); bottomMargin = dp(2) })
             settingsScroll = ScrollView(this).apply { overScrollMode = View.OVER_SCROLL_NEVER; isFillViewport = true; layoutTransition = null }
             contentHost = LinearLayout(this).apply {
                 layoutTransition = null
@@ -218,7 +218,7 @@ class SettingsActivity : MilaActivity() {
                 val chip = LinearLayout(this).apply {
                     orientation = LinearLayout.HORIZONTAL
                     gravity = Gravity.CENTER_VERTICAL
-                    setPadding(dp(8), dp(5), dp(13), dp(5))
+                    setPadding(dp(6), dp(4), dp(10), dp(4))
                     isClickable = true
                     isFocusable = true
                     stateListAnimator = null
@@ -226,14 +226,14 @@ class SettingsActivity : MilaActivity() {
                     UiKit.quiet(this)
                     val iconFrame = FrameLayout(this@SettingsActivity).apply {
                         tag = "category_icon_frame"
-                        background = MilaSurfaceEngine.iconTile(this@SettingsActivity, palette, 32)
+                        background = MilaSurfaceEngine.iconTile(this@SettingsActivity, palette, 26)
                         addView(ImageView(this@SettingsActivity).apply {
                             tag = "category_icon"
                             setImageResource(categoryIcon(category))
                             scaleType = ImageView.ScaleType.FIT_CENTER
-                        }, FrameLayout.LayoutParams(dp(19), dp(19), Gravity.CENTER))
+                        }, FrameLayout.LayoutParams(dp(16), dp(16), Gravity.CENTER))
                     }
-                    addView(iconFrame, LinearLayout.LayoutParams(dp(32), dp(32)).apply { rightMargin = dp(8) })
+                    addView(iconFrame, LinearLayout.LayoutParams(dp(26), dp(26)).apply { rightMargin = dp(6) })
                     addView(UiKit.text(this@SettingsActivity, category, 12.5f, palette.text, true).apply {
                         tag = "category_label"
                         maxLines = 1
@@ -253,7 +253,7 @@ class SettingsActivity : MilaActivity() {
                 if (selected) palette.accent else palette.outline
             )
             chip.findViewWithTag<FrameLayout>("category_icon_frame")?.background =
-                MilaSurfaceEngine.roundedSquare(this, if (selected) palette.accent else palette.field, 32)
+                MilaSurfaceEngine.roundedSquare(this, if (selected) palette.accent else palette.field, 26)
             chip.findViewWithTag<ImageView>("category_icon")?.imageTintList = android.content.res.ColorStateList.valueOf(
                 if (selected) UiKit.onAccent(palette) else palette.muted
             )
@@ -356,9 +356,9 @@ class SettingsActivity : MilaActivity() {
                     row("User agent", UserAgentCatalog.label(AppPrefs.string(this@SettingsActivity, "default_user_agent", "android_chrome")), "") { chooseGlobalUserAgent() }
                     divider(this)
                     toggleRow("Request desktop sites", "", UserAgentCatalog.isDesktop(AppPrefs.string(this@SettingsActivity, "default_user_agent", "android_chrome"))) { enabled ->
-                        AppPrefs.putBool(this@SettingsActivity, "default_desktop", enabled)
-                        AppPrefs.putString(this@SettingsActivity, "default_custom_user_agent", "")
-                        AppPrefs.putString(this@SettingsActivity, "default_user_agent", if (enabled) "desktop_chrome_windows" else "android_chrome")
+                        BrowserSettingsEngine.putGlobalBoolean(this@SettingsActivity, "default_desktop", enabled)
+                        BrowserSettingsEngine.putGlobalString(this@SettingsActivity, "default_custom_user_agent", "")
+                        BrowserSettingsEngine.putGlobalString(this@SettingsActivity, "default_user_agent", if (enabled) "desktop_chrome_windows" else "android_chrome")
                         buildScreen()
                     }
                     divider(this)
@@ -379,24 +379,24 @@ class SettingsActivity : MilaActivity() {
                 section(content, "Display and interaction")
                 card(content) {
                     toggleRow("App animations", "", AppPrefs.bool(this@SettingsActivity, "app_animations_enabled", true)) {
-                        AppPrefs.putBool(this@SettingsActivity, "app_animations_enabled", it)
+                        BrowserSettingsEngine.putGlobalBoolean(this@SettingsActivity, "app_animations_enabled", it)
                         UiKit.applyWindow(window, palette)
                     }
                     divider(this)
                     toggleRow("Bold interface text", "", AppPrefs.bool(this@SettingsActivity, "accessibility_bold_text", false)) {
-                        AppPrefs.putBool(this@SettingsActivity, "accessibility_bold_text", it)
+                        BrowserSettingsEngine.putGlobalBoolean(this@SettingsActivity, "accessibility_bold_text", it)
                         buildScreen()
                     }
                     divider(this)
                     toggleRow("Higher contrast", "", AppPrefs.bool(this@SettingsActivity, "accessibility_high_contrast", false)) {
-                        AppPrefs.putBool(this@SettingsActivity, "accessibility_high_contrast", it)
+                        BrowserSettingsEngine.putGlobalBoolean(this@SettingsActivity, "accessibility_high_contrast", it)
                         palette = Palette.from(this@SettingsActivity, profileAccentIndex())
                         UiKit.applyWindow(window, palette)
                         buildScreen()
                     }
                     divider(this)
                     toggleRow("Larger touch targets", "", AppPrefs.bool(this@SettingsActivity, "accessibility_large_targets", false)) {
-                        AppPrefs.putBool(this@SettingsActivity, "accessibility_large_targets", it)
+                        BrowserSettingsEngine.putGlobalBoolean(this@SettingsActivity, "accessibility_large_targets", it)
                         buildScreen()
                     }
                 }
@@ -615,7 +615,7 @@ class SettingsActivity : MilaActivity() {
                     require(bytes.size in 1..16_000_000) { "Backup file is too large or empty" }
                     val result = ProfileDataTransfer.importJson(this, profileId ?: error("No profile selected"),
                         String(bytes, Charsets.UTF_8), replace)
-                    profileOptions = Profiles.options(this, profileId!!)
+                    profileOptions = BrowserSettingsEngine.readProfile(this, profileId!!)
                     palette = Palette.from(this, profileAccentIndex())
                     UiKit.applyAccentTheme(this, profileAccentIndex())
                     UiKit.applyWindow(window, palette)
@@ -681,8 +681,8 @@ class SettingsActivity : MilaActivity() {
     }
 
     private fun updateProfile(change: BrowserOptions.() -> BrowserOptions) {
-        profileOptions = profileOptions.change()
-        Profiles.saveOptions(this, profileId ?: return, profileOptions)
+        val id = profileId ?: return
+        profileOptions = BrowserSettingsEngine.updateProfile(this, id, profileOptions, change)
     }
 
     private fun headerButton(symbol: String, description: String, action: () -> Unit): TextView = TextView(this).apply {
@@ -722,7 +722,7 @@ class SettingsActivity : MilaActivity() {
     }
 
     private fun LinearLayout.toggleRow(title: String, subtitle: String, checked: Boolean, onChange: (Boolean) -> Unit) {
-        addView(MilaComponents.settingsToggleRow(this@SettingsActivity, palette, title, checked, "", null, onChange))
+        addView(MilaComponents.settingsToggleRow(this@SettingsActivity, palette, title, checked, subtitle, null, onChange))
     }
 
     private fun divider(parent: LinearLayout) {
@@ -737,12 +737,8 @@ class SettingsActivity : MilaActivity() {
 
     private data class WallpaperItem(val id: String, val title: String)
 
-    private val wallpapers = listOf(
-        WallpaperItem("wp_01", "Deep Teal"), WallpaperItem("wp_02", "Blue Hour"),
-        WallpaperItem("wp_03", "Violet"), WallpaperItem("wp_04", "Warm Ember"),
-        WallpaperItem("wp_05", "Forest"), WallpaperItem("wp_06", "Lagoon"),
-        WallpaperItem("wp_07", "Orchid"), WallpaperItem("wp_08", "Sandstone")
-    ) + MilaWallpapers.gradients.map { WallpaperItem(it.id, it.title) }
+    private val wallpapers = MilaWallpapers.photos.map { WallpaperItem(it.first, it.second) } +
+        MilaWallpapers.gradients.map { WallpaperItem(it.id, it.title) }
 
     private fun chooseProfileColour(anchor: View) {
         val id = profileId ?: return
@@ -883,7 +879,7 @@ class SettingsActivity : MilaActivity() {
             loadThumbnail = ::loadWallpaperThumb,
             onChoose = { id ->
                 if (isProfileMode) updateProfile { copy(homeWallpaper = id) }
-                else AppPrefs.putString(this, "home_wallpaper", id)
+                else BrowserSettingsEngine.putGlobalString(this, "home_wallpaper", id)
                 buildScreen()
             },
             uploadLabel = if (isProfileMode) getString(R.string.upload_wallpaper) else null,
@@ -921,7 +917,7 @@ class SettingsActivity : MilaActivity() {
             desktopInputMode = false
         ).mode
         showChoices("Toolbar position", labels, values.indexOf(current).coerceAtLeast(0)) { index ->
-            AppPrefs.putString(this, "toolbar_layout", values[index])
+            BrowserSettingsEngine.putGlobalString(this, "toolbar_layout", values[index])
             buildScreen()
         }
     }
@@ -931,7 +927,7 @@ class SettingsActivity : MilaActivity() {
         val labels = arrayOf("System", "Light", "Dark", "AMOLED")
         val values = arrayOf("system", "light", "dark", "amoled")
         showChoices("Theme", labels, values.indexOf(AppPrefs.string(this, "theme", "system")).coerceAtLeast(0)) { index ->
-            AppPrefs.putString(this, "theme", values[index]); recreate()
+            BrowserSettingsEngine.putGlobalString(this, "theme", values[index]); recreate()
         }
     }
 
@@ -940,9 +936,9 @@ class SettingsActivity : MilaActivity() {
         val selected = AppPrefs.int(this, "accent", 0).coerceIn(Palette.ACCENT_NAMES.indices)
         val anchor = selectionAnchor ?: root
         MilaSurfaceEngine.showPalette(this, anchor, palette, selected, title = "Accent colour") { index ->
-            AppPrefs.putInt(this, "accent", index)
-            AppPrefs.putString(this, "accent_hex", "")
-            AppPrefs.putBool(this, "dynamic_color", false)
+            BrowserSettingsEngine.putGlobalInt(this, "accent", index)
+            BrowserSettingsEngine.putGlobalString(this, "accent_hex", "")
+            BrowserSettingsEngine.putGlobalBoolean(this, "dynamic_color", false)
             palette = Palette.from(this, profileAccentIndex())
             UiKit.applyAccentTheme(this, profileAccentIndex())
             UiKit.applyWindow(window, palette)
@@ -954,7 +950,7 @@ class SettingsActivity : MilaActivity() {
     private fun chooseTintStrength() {
         val labels = Palette.INTENSITY_LEVEL_NAMES
         showChoices("Tint strength", labels, Palette.tintIndex(this)) { index ->
-            AppPrefs.putInt(this, "accent_intensity_v3", index.coerceIn(labels.indices))
+            BrowserSettingsEngine.putGlobalInt(this, "accent_intensity_v3", index.coerceIn(labels.indices))
             palette = Palette.from(this, profileAccentIndex())
             UiKit.applyAccentTheme(this, profileAccentIndex())
             UiKit.applyWindow(window, palette)
@@ -968,19 +964,19 @@ class SettingsActivity : MilaActivity() {
         val labels = arrayOf("Off", "1 tab", "2 tabs", "3 tabs", "4 tabs", "5 tabs")
         val selected = AppPrefs.int(this, "warm_background_tabs", 5).coerceIn(values.indices)
         showChoices("Active background tabs", labels, selected) { index ->
-            AppPrefs.putInt(this, "warm_background_tabs", values[index])
+            BrowserSettingsEngine.putGlobalInt(this, "warm_background_tabs", values[index])
             buildScreen()
         }
     }
 
     private fun chooseDensity() = showChoices("Layout density", arrayOf("Compact", "Comfortable", "Spacious"), AppPrefs.int(this, "density", 1)) { index ->
-        AppPrefs.putInt(this, "density", index); recreate()
+        BrowserSettingsEngine.putGlobalInt(this, "density", index); recreate()
     }
 
     private fun chooseAppTextScale() {
         val values = intArrayOf(85, 90, 95, 100, 105, 110, 115, 120, 130, 140)
         showChoices("App text size", values.map { "$it%" }.toTypedArray(), values.indexOf(AppPrefs.int(this, "app_text_scale", 100)).coerceAtLeast(0)) { index ->
-            AppPrefs.putInt(this, "app_text_scale", values[index]); recreate()
+            BrowserSettingsEngine.putGlobalInt(this, "app_text_scale", values[index]); recreate()
         }
     }
 
@@ -989,7 +985,7 @@ class SettingsActivity : MilaActivity() {
         val labels = arrayOf("Top bar", "Bottom bar")
         val values = arrayOf("top", "bottom")
         showChoices("More button position", labels, values.indexOf(AppPrefs.string(this, "more_position", "top")).coerceAtLeast(0)) { index ->
-            AppPrefs.putString(this, "more_position", values[index]); buildScreen()
+            BrowserSettingsEngine.putGlobalString(this, "more_position", values[index]); buildScreen()
         }
     }
 
@@ -1020,9 +1016,9 @@ class SettingsActivity : MilaActivity() {
             onToggleChange = { value -> pendingDockAtTop = value },
             onApply = { checked ->
                 toolbarButtonOptions.forEachIndexed { index, option ->
-                    AppPrefs.putBool(this, "toolbar_button_${option.key}", checked[index])
+                    BrowserSettingsEngine.putGlobalBoolean(this, "toolbar_button_${option.key}", checked[index])
                 }
-                AppPrefs.putString(this, "toolbar_dock_position", if (pendingDockAtTop) "top" else "bottom")
+                BrowserSettingsEngine.putGlobalString(this, "toolbar_dock_position", if (pendingDockAtTop) "top" else "bottom")
                 buildScreen()
             }
         )
@@ -1041,7 +1037,7 @@ class SettingsActivity : MilaActivity() {
         }
         showMultiSelectPopup("Choose More tools", moreToolOptions.map { it.label }, initial) { checked ->
             moreToolOptions.forEachIndexed { index, option ->
-                AppPrefs.putBool(this, "more_tool_${option.key}", checked[index])
+                BrowserSettingsEngine.putGlobalBoolean(this, "more_tool_${option.key}", checked[index])
             }
             buildScreen()
         }
@@ -1076,8 +1072,8 @@ class SettingsActivity : MilaActivity() {
         val values = arrayOf("tap", "long_press", "both")
         val legacyDefault = if (AppPrefs.bool(this, "more_long_press", false)) "both" else "tap"
         showChoices("More button behaviour", labels, values.indexOf(AppPrefs.string(this, "more_trigger", legacyDefault)).coerceAtLeast(0)) { index ->
-            AppPrefs.putString(this, "more_trigger", values[index])
-            AppPrefs.putBool(this, "more_long_press", values[index] == "both")
+            BrowserSettingsEngine.putGlobalString(this, "more_trigger", values[index])
+            BrowserSettingsEngine.putGlobalBoolean(this, "more_long_press", values[index] == "both")
             buildScreen()
         }
     }
@@ -1086,7 +1082,7 @@ class SettingsActivity : MilaActivity() {
         val labels = arrayOf("Show profile actions", "Open profile", "Disabled")
         val values = arrayOf("menu", "open", "off")
         showChoices("Profile long-press", labels, values.indexOf(AppPrefs.string(this, "profile_long_press_action", "menu")).coerceAtLeast(0)) { index ->
-            AppPrefs.putString(this, "profile_long_press_action", values[index])
+            BrowserSettingsEngine.putGlobalString(this, "profile_long_press_action", values[index])
             buildScreen()
         }
     }
@@ -1095,7 +1091,7 @@ class SettingsActivity : MilaActivity() {
         val labels = arrayOf("Show link actions", "Open in new tab", "Open in background", "Copy link", "Share link", "Disabled")
         val values = arrayOf("menu", "open_tab", "open_background", "copy", "share", "off")
         showChoices("Link long-press", labels, values.indexOf(AppPrefs.string(this, "link_long_press_action", "menu")).coerceAtLeast(0)) { index ->
-            AppPrefs.putString(this, "link_long_press_action", values[index])
+            BrowserSettingsEngine.putGlobalString(this, "link_long_press_action", values[index])
             buildScreen()
         }
     }
@@ -1107,7 +1103,7 @@ class SettingsActivity : MilaActivity() {
         val selected = values.indexOf(SearchEngineCatalog.normalize(AppPrefs.string(this, "search_engine", SearchEngineCatalog.DEFAULT_ID)))
             .coerceAtLeast(0)
         showChoices("Search engine", labels, selected) { index ->
-            AppPrefs.putString(this, "search_engine", values[index])
+            BrowserSettingsEngine.putGlobalString(this, "search_engine", values[index])
             buildScreen()
         }
     }
@@ -1132,14 +1128,14 @@ class SettingsActivity : MilaActivity() {
                 editTextDialog("Custom user agent", AppPrefs.string(this, "default_custom_user_agent", ""), "Paste a user-agent string") { value ->
                     if (value.isBlank()) Toast.makeText(this, "Enter a user-agent string", Toast.LENGTH_SHORT).show()
                     else {
-                        AppPrefs.putString(this, "default_custom_user_agent", value.take(512))
-                        AppPrefs.putString(this, "default_user_agent", "custom")
+                        BrowserSettingsEngine.putGlobalString(this, "default_custom_user_agent", value.take(512))
+                        BrowserSettingsEngine.putGlobalString(this, "default_user_agent", "custom")
                         buildScreen()
                     }
                 }
             } else {
-                AppPrefs.putString(this, "default_custom_user_agent", "")
-                AppPrefs.putString(this, "default_user_agent", UserAgentCatalog.presets[index].id)
+                BrowserSettingsEngine.putGlobalString(this, "default_custom_user_agent", "")
+                BrowserSettingsEngine.putGlobalString(this, "default_user_agent", UserAgentCatalog.presets[index].id)
                 buildScreen()
             }
         }
@@ -1208,7 +1204,7 @@ class SettingsActivity : MilaActivity() {
     private fun chooseDefaultTextZoom() {
         val values = intArrayOf(75, 80, 85, 90, 95, 100, 105, 110, 115, 120, 125, 130, 140, 150)
         showChoices("Default text zoom", values.map { "$it%" }.toTypedArray(), values.indexOf(AppPrefs.int(this, "default_text_zoom", 100)).coerceAtLeast(0)) { index ->
-            AppPrefs.putInt(this, "default_text_zoom", values[index]); buildScreen()
+            BrowserSettingsEngine.putGlobalInt(this, "default_text_zoom", values[index]); buildScreen()
         }
     }
 
@@ -1218,7 +1214,7 @@ class SettingsActivity : MilaActivity() {
             it.id == AppPrefs.string(this, "default_font_family", "system")
         }.coerceAtLeast(0)
         showSingleColumnChoices("Default font family", labels, selected) { index ->
-            AppPrefs.putString(this, "default_font_family", BrowserFontCatalog.presets[index].id)
+            BrowserSettingsEngine.putGlobalString(this, "default_font_family", BrowserFontCatalog.presets[index].id)
             buildScreen()
         }
     }
@@ -1230,7 +1226,7 @@ class SettingsActivity : MilaActivity() {
         val selected = LanguageCatalog.languages.indexOfFirst { it.code == current }.coerceAtLeast(0)
         showSingleColumnChoices("Translate pages to", labels, selected) { index ->
             val code = LanguageCatalog.languages[index].code
-            if (targetProfileId == null) AppPrefs.putString(this, "translation_language", code)
+            if (targetProfileId == null) BrowserSettingsEngine.putGlobalString(this, "translation_language", code)
             else updateProfile { copy(translationLanguage = code) }
             buildScreen()
         }
@@ -1249,7 +1245,7 @@ class SettingsActivity : MilaActivity() {
                 val cleaned = input.text.toString().trim().split('/').filter { it.isNotBlank() && it != "." && it != ".." }
                     .map { it.replace(Regex("[^A-Za-z0-9 _-]"), "_").trim().take(32) }
                     .filter { it.isNotBlank() }.take(2).joinToString("/")
-                AppPrefs.putString(this, "download_subfolder", cleaned)
+                BrowserSettingsEngine.putGlobalString(this, "download_subfolder", cleaned)
                 buildScreen()
             }.create().also(::show)
     }
@@ -1332,14 +1328,14 @@ class SettingsActivity : MilaActivity() {
         val labels = arrayOf("Comfortable", "Compact")
         val values = arrayOf("comfortable", "compact")
         showChoices("Tab list", labels, values.indexOf(AppPrefs.string(this, "tab_style", "comfortable")).coerceAtLeast(0)) { index ->
-            AppPrefs.putString(this, "tab_style", values[index])
+            BrowserSettingsEngine.putGlobalString(this, "tab_style", values[index])
             buildScreen()
         }
     }
 
 
     private fun setGlobal(key: String, value: Boolean) {
-        AppPrefs.putBool(this, key, value)
+        BrowserSettingsEngine.putGlobalBoolean(this, key, value)
     }
 
     private fun confirmClearBrowserCache() {
@@ -1387,7 +1383,7 @@ class SettingsActivity : MilaActivity() {
         AlertDialog.Builder(this).setTitle("Reset settings?")
             .setNegativeButton("Cancel", null).setPositiveButton("Reset") { _, _ ->
                 Profiles.resetOptions(this, profileId ?: return@setPositiveButton)
-                profileOptions = Profiles.options(this, profileId!!)
+                profileOptions = BrowserSettingsEngine.readProfile(this, profileId!!)
                 buildScreen()
             }.create().also(::show)
     }
@@ -1395,33 +1391,33 @@ class SettingsActivity : MilaActivity() {
     private fun confirmResetSettings() {
         AlertDialog.Builder(this).setTitle("Reset settings?")
             .setNegativeButton("Cancel", null).setPositiveButton("Reset") { _, _ ->
-                listOf("theme", "accent_hex", "search_engine", "custom_search_url").forEach { AppPrefs.putString(this, it, "") }
-                AppPrefs.putString(this, "home_wallpaper", "")
-                AppPrefs.putString(this, "toolbar_layout", "top")
-                AppPrefs.putString(this, "toolbar_dock_position", "bottom")
-                AppPrefs.putString(this, "more_position", "top")
-                toolbarButtonOptions.forEach { AppPrefs.putBool(this, "toolbar_button_${it.key}", true) }
-                listOf("accent", "density", "app_text_scale", "default_text_zoom").forEach { key -> AppPrefs.putInt(this, key, when (key) { "app_text_scale", "default_text_zoom" -> 100; "density" -> 1; else -> 0 }) }
-                AppPrefs.putString(this, "default_cache", "default")
-                AppPrefs.putString(this, "default_font_family", "system")
-                AppPrefs.putString(this, "translation_language", "en")
-                AppPrefs.putString(this, "download_subfolder", "")
-                AppPrefs.putBool(this, "system_autofill", true)
-                AppPrefs.putBool(this, "default_desktop", false)
-                AppPrefs.putBool(this, "restore_last_session", true)
-                AppPrefs.putBool(this, "search_suggestions", true)
-                AppPrefs.putInt(this, "warm_background_tabs", 5)
-                AppPrefs.putBool(this, "accessibility_bold_text", false)
-                AppPrefs.putBool(this, "accessibility_high_contrast", false)
-                AppPrefs.putBool(this, "accessibility_large_targets", false)
-                AppPrefs.putString(this, "default_user_agent", "android_chrome")
-                AppPrefs.putString(this, "default_custom_user_agent", "")
-                AppPrefs.putInt(this, "max_tabs", 5)
-                AppPrefs.putBool(this, "dynamic_color", Build.VERSION.SDK_INT >= 31)
-                AppPrefs.putBool(this, "keep_background_tabs", true)
-                AppPrefs.putBool(this, "restore_tabs", true)
-                AppPrefs.putBool(this, "open_links_background", false)
-                listOf("default_js", "default_images", "default_cookies", "default_thirdparty", "default_safe", "default_popups", "default_autoplay", "default_trackers", "default_dark_pages", "default_zoom_controls").forEach { AppPrefs.putBool(this, it, keyDefault(it)) }
+                listOf("theme", "accent_hex", "search_engine", "custom_search_url").forEach { BrowserSettingsEngine.putGlobalString(this, it, "") }
+                BrowserSettingsEngine.putGlobalString(this, "home_wallpaper", "")
+                BrowserSettingsEngine.putGlobalString(this, "toolbar_layout", "top")
+                BrowserSettingsEngine.putGlobalString(this, "toolbar_dock_position", "bottom")
+                BrowserSettingsEngine.putGlobalString(this, "more_position", "top")
+                toolbarButtonOptions.forEach { BrowserSettingsEngine.putGlobalBoolean(this, "toolbar_button_${it.key}", true) }
+                listOf("accent", "density", "app_text_scale", "default_text_zoom").forEach { key -> BrowserSettingsEngine.putGlobalInt(this, key, when (key) { "app_text_scale", "default_text_zoom" -> 100; "density" -> 1; else -> 0 }) }
+                BrowserSettingsEngine.putGlobalString(this, "default_cache", "default")
+                BrowserSettingsEngine.putGlobalString(this, "default_font_family", "system")
+                BrowserSettingsEngine.putGlobalString(this, "translation_language", "en")
+                BrowserSettingsEngine.putGlobalString(this, "download_subfolder", "")
+                BrowserSettingsEngine.putGlobalBoolean(this, "system_autofill", true)
+                BrowserSettingsEngine.putGlobalBoolean(this, "default_desktop", false)
+                BrowserSettingsEngine.putGlobalBoolean(this, "restore_last_session", true)
+                BrowserSettingsEngine.putGlobalBoolean(this, "search_suggestions", true)
+                BrowserSettingsEngine.putGlobalInt(this, "warm_background_tabs", 5)
+                BrowserSettingsEngine.putGlobalBoolean(this, "accessibility_bold_text", false)
+                BrowserSettingsEngine.putGlobalBoolean(this, "accessibility_high_contrast", false)
+                BrowserSettingsEngine.putGlobalBoolean(this, "accessibility_large_targets", false)
+                BrowserSettingsEngine.putGlobalString(this, "default_user_agent", "android_chrome")
+                BrowserSettingsEngine.putGlobalString(this, "default_custom_user_agent", "")
+                BrowserSettingsEngine.putGlobalInt(this, "max_tabs", 5)
+                BrowserSettingsEngine.putGlobalBoolean(this, "dynamic_color", Build.VERSION.SDK_INT >= 31)
+                BrowserSettingsEngine.putGlobalBoolean(this, "keep_background_tabs", true)
+                BrowserSettingsEngine.putGlobalBoolean(this, "restore_tabs", true)
+                BrowserSettingsEngine.putGlobalBoolean(this, "open_links_background", false)
+                listOf("default_js", "default_images", "default_cookies", "default_thirdparty", "default_safe", "default_popups", "default_autoplay", "default_trackers", "default_dark_pages", "default_zoom_controls").forEach { BrowserSettingsEngine.putGlobalBoolean(this, it, keyDefault(it)) }
                 recreate()
             }.create().also(::show)
     }

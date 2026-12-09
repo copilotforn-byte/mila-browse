@@ -29,7 +29,7 @@ object ProfileDataTransfer {
 
     fun exportJson(context: Context, profileId: String): String {
         require(Profiles.all(context).any { it.id == profileId }) { "Profile does not exist." }
-        val options = Profiles.options(context, profileId)
+        val options = BrowserSettingsEngine.readProfile(context, profileId)
         val profile = Profiles.all(context).first { it.id == profileId }
         val settings = JSONObject().apply {
             put("javaScript", options.javaScript)
@@ -209,7 +209,7 @@ object ProfileDataTransfer {
     }
 
     private fun importSettings(context: Context, profileId: String, json: JSONObject) {
-        val current = Profiles.options(context, profileId)
+        val current = BrowserSettingsEngine.readProfile(context, profileId)
         fun bool(key: String, fallback: Boolean) = json.opt(key).takeIf { it is Boolean } as? Boolean ?: fallback
         fun boundedInt(key: String, fallback: Int, min: Int, max: Int) =
             json.optInt(key, fallback).coerceIn(min, max)
@@ -229,7 +229,7 @@ object ProfileDataTransfer {
             .takeIf { it.isBlank() || it.matches(Regex("wp_0[1-8]")) || MilaWallpapers.find(it) != null }
             ?: current.homeWallpaper
 
-        Profiles.saveOptions(context, profileId, current.copy(
+        BrowserSettingsEngine.saveProfile(context, profileId, current.copy(
             javaScript = bool("javaScript", current.javaScript),
             desktopMode = bool("desktopMode", current.desktopMode),
             blockTrackers = bool("blockTrackers", current.blockTrackers),

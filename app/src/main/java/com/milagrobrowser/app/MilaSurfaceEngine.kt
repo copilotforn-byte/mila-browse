@@ -104,7 +104,34 @@ class MilaSwitch(
  * Screen activities supply data and callbacks, never their own popup geometry.
  */
 internal object MilaSurfaceEngine {
+    const val ROUNDED_SQUARE_RADIUS_RATIO = 0.235f
+    const val PROFILE_APPS_ICON_SIZE_DP = 48
+    const val PROFILE_GRID_ICON_SIZE_DP = 48
+    const val PROFILE_LIST_ICON_SIZE_DP = 40
+    const val QUICK_ACCESS_ICON_SIZE_DP = 38
+
+    fun profileIconSizeDp(layout: String): Int = when (layout) {
+        "list" -> PROFILE_LIST_ICON_SIZE_DP
+        "apps" -> PROFILE_APPS_ICON_SIZE_DP
+        else -> PROFILE_GRID_ICON_SIZE_DP
+    }
+
+    fun profileIconRadiusPercent(): Float = ROUNDED_SQUARE_RADIUS_RATIO * 100f
     data class WallpaperChoice(val id: String, val title: String)
+
+    data class BrowserTabItem(
+        val id: String,
+        val title: String,
+        val host: String,
+        val detail: String,
+        val isSelected: Boolean,
+        val isHome: Boolean,
+        val isLoading: Boolean,
+        val isUnresponsive: Boolean,
+        val isPinned: Boolean,
+        val group: String,
+        val favicon: Bitmap? = null
+    )
 
     data class ToggleItem(
         val key: String,
@@ -126,9 +153,9 @@ internal object MilaSurfaceEngine {
     ): LinearLayout = LinearLayout(context).apply {
         orientation = LinearLayout.HORIZONTAL
         gravity = Gravity.CENTER_VERTICAL
-        val backSize = UiKit.touchTargetDp(context, 40)
-        addView(UiKit.iconButton(context, R.drawable.ic_back, palette, "Back", 40, palette.surface, onBack),
-            LinearLayout.LayoutParams(backSize, backSize).apply { rightMargin = UiKit.dp(context, 8) })
+        val backSize = UiKit.touchTargetDp(context, 34)
+        addView(UiKit.iconButton(context, R.drawable.ic_back, palette, "Back", 34, palette.surface, onBack),
+            LinearLayout.LayoutParams(backSize, backSize).apply { rightMargin = UiKit.dp(context, 6) })
         addView(UiKit.brandLogo(context, 30), LinearLayout.LayoutParams(
             UiKit.dp(context, 30), UiKit.dp(context, 30)
         ).apply { rightMargin = UiKit.dp(context, 9) })
@@ -143,9 +170,9 @@ internal object MilaSurfaceEngine {
         }
         addView(heading, LinearLayout.LayoutParams(0, -2, 1f))
         actions.forEach { item ->
-            val touchSize = UiKit.touchTargetDp(context, 40)
-            addView(UiKit.iconButton(context, item.icon, palette, item.description, 40, palette.surface, item.action),
-                LinearLayout.LayoutParams(touchSize, touchSize).apply { leftMargin = UiKit.dp(context, 5) })
+            val touchSize = UiKit.touchTargetDp(context, 34)
+            addView(UiKit.iconButton(context, item.icon, palette, item.description, 34, palette.surface, item.action),
+                LinearLayout.LayoutParams(touchSize, touchSize).apply { leftMargin = UiKit.dp(context, 4) })
         }
         quiet(this)
     }
@@ -771,6 +798,189 @@ internal object MilaSurfaceEngine {
         return popup
     }
 
+    fun showTabSwitcher(
+        context: Context,
+        palette: Palette,
+        tabs: List<BrowserTabItem>,
+        totalTabCount: Int,
+        maxTabCount: Int,
+        groups: List<String>,
+        selectedGroup: String?,
+        compact: Boolean,
+        recentlyClosedCount: Int,
+        showRecentlyClosed: Boolean,
+        onSelectGroup: (String?) -> Unit,
+        onSelectTab: (String) -> Unit,
+        onCloseTab: (String) -> Unit,
+        onTabOptions: (String, View, () -> Unit) -> Unit,
+        onRecentlyClosed: () -> Unit,
+        onNewTab: () -> Unit
+    ): AlertDialog {
+        lateinit var dialog: AlertDialog
+        val panel = LinearLayout(context).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(UiKit.dp(context, 12), UiKit.dp(context, 7), UiKit.dp(context, 12), UiKit.dp(context, 10))
+        }
+        val scroller = ScrollView(context).apply {
+            overScrollMode = View.OVER_SCROLL_NEVER
+            isFillViewport = false
+            isVerticalScrollBarEnabled = false
+        }
+        val summary = LinearLayout(context).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+            setPadding(UiKit.dp(context, 5), UiKit.dp(context, 6), UiKit.dp(context, 5), UiKit.dp(context, 10))
+            addView(UiKit.text(context, "Tabs", 15f, palette.text, true),
+                LinearLayout.LayoutParams(0, -2, 1f))
+            addView(UiKit.text(context, "$totalTabCount / $maxTabCount", 10.5f, palette.accent, true))
+        }
+        panel.addView(summary, LinearLayout.LayoutParams(-1, -2))
+
+        if (showRecentlyClosed) {
+            val recentlyClosed = TextView(context).apply {
+                text = "Recently closed · $recentlyClosedCount"
+                textSize = 11.5f
+                typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
+                gravity = Gravity.CENTER_VERTICAL
+                minHeight = UiKit.touchTargetDp(context, 34)
+                setPadding(UiKit.dp(context, 10), UiKit.dp(context, 5), UiKit.dp(context, 10), UiKit.dp(context, 5))
+                setTextColor(if (recentlyClosedCount > 0) palette.accent else palette.muted)
+                background = rowRipple(context, palette, palette.field, 12f, palette.outline)
+                isClickable = true
+                isFocusable = true
+                contentDescription = "Recently closed tabs, $recentlyClosedCount"
+                UiKit.quiet(this)
+                setOnClickListener { dialog.dismiss(); onRecentlyClosed() }
+            }
+            panel.addView(recentlyClosed, LinearLayout.LayoutParams(-2, -2).apply { bottomMargin = UiKit.dp(context, 7) })
+        }
+
+        if (groups.isNotEmpty()) {
+            val groupScroll = android.widget.HorizontalScrollView(context).apply {
+                isHorizontalScrollBarEnabled = false
+                clipToPadding = false
+                overScrollMode = View.OVER_SCROLL_NEVER
+            }
+            val strip = LinearLayout(context).apply {
+                orientation = LinearLayout.HORIZONTAL
+                gravity = Gravity.CENTER_VERTICAL
+            }
+            (listOf("All tabs") + groups).forEach { label ->
+                val isAll = label == "All tabs"
+                val selected = if (isAll) selectedGroup.isNullOrBlank() else selectedGroup == label
+                val chip = choiceChip(context, palette, label, selected) {
+                    dialog.dismiss()
+                    onSelectGroup(if (isAll) null else label)
+                }
+                strip.addView(chip, LinearLayout.LayoutParams(-2, UiKit.touchTargetDp(context, 32)).apply {
+                    rightMargin = UiKit.dp(context, 5)
+                })
+            }
+            groupScroll.addView(strip)
+            panel.addView(groupScroll, LinearLayout.LayoutParams(-1, UiKit.touchTargetDp(context, 36)).apply {
+                bottomMargin = UiKit.dp(context, 7)
+            })
+        }
+
+        tabs.forEach { item ->
+            val row = LinearLayout(context).apply {
+                orientation = LinearLayout.HORIZONTAL
+                gravity = Gravity.CENTER_VERTICAL
+                minimumHeight = UiKit.dp(context, if (compact) 50 else 58)
+                setPadding(UiKit.dp(context, 8), UiKit.dp(context, 5), UiKit.dp(context, 6), UiKit.dp(context, 5))
+                background = rowRipple(context, palette,
+                    if (item.isSelected) palette.accentSoft else palette.surface,
+                    14f, if (item.isSelected) palette.accent else palette.outline)
+                isClickable = true
+                isFocusable = true
+                val icon = ImageView(context).apply {
+                    scaleType = ImageView.ScaleType.FIT_CENTER
+                    imageTintList = null
+                    background = roundedSquare(context, Color.TRANSPARENT, 38)
+                    outlineProvider = android.view.ViewOutlineProvider.BACKGROUND
+                    clipToOutline = true
+                    setPadding(UiKit.dp(context, 2), UiKit.dp(context, 2), UiKit.dp(context, 2), UiKit.dp(context, 2))
+                    if (item.isHome) setImageResource(R.drawable.mila_browse_logo)
+                    else item.favicon?.takeIf { !it.isRecycled && minOf(it.width, it.height) >= 48 }?.let(::setImageBitmap)
+                        ?: run {
+                            setImageResource(R.drawable.ic_public)
+                            imageTintList = ColorStateList.valueOf(palette.muted)
+                        }
+                    contentDescription = if (item.isHome) "Mila Browse start page" else "Website icon"
+                }
+                addView(icon, LinearLayout.LayoutParams(UiKit.dp(context, 36), UiKit.dp(context, 36)).apply {
+                    rightMargin = UiKit.dp(context, 8)
+                })
+                val labels = LinearLayout(context).apply {
+                    orientation = LinearLayout.VERTICAL
+                    gravity = Gravity.CENTER_VERTICAL
+                }
+                labels.addView(UiKit.text(context, item.title.take(56), 12.5f, palette.text, true).apply {
+                    maxLines = 1
+                    ellipsize = TextUtils.TruncateAt.END
+                })
+                val detail = listOfNotNull(
+                    if (item.isPinned) "Pinned" else null,
+                    item.group.takeIf { it.isNotBlank() },
+                    item.detail.takeIf { it.isNotBlank() }
+                ).joinToString(" · ")
+                if (detail.isNotBlank()) labels.addView(UiKit.text(
+                    context, detail, 9.5f, if (item.isSelected) palette.accent else palette.muted
+                ).apply {
+                    setPadding(0, UiKit.dp(context, 2), 0, 0)
+                    maxLines = 1
+                    ellipsize = TextUtils.TruncateAt.END
+                })
+                addView(labels, LinearLayout.LayoutParams(0, -2, 1f))
+                lateinit var menu: ImageView
+                menu = UiKit.iconButton(context, R.drawable.ic_more, palette,
+                    "Options for ${item.title}", 32, Color.TRANSPARENT) {
+                    onTabOptions(item.id, menu) { dialog.dismiss() }
+                }.apply { layoutParams = LinearLayout.LayoutParams(UiKit.dp(context, 32), UiKit.dp(context, 32)).apply {
+                    leftMargin = UiKit.dp(context, 2)
+                } }
+                addView(menu)
+                val close = UiKit.iconButton(context, R.drawable.ic_close, palette,
+                    "Close ${item.title}", 32, Color.TRANSPARENT) {
+                    dialog.dismiss()
+                    onCloseTab(item.id)
+                }.apply { layoutParams = LinearLayout.LayoutParams(UiKit.dp(context, 32), UiKit.dp(context, 32)).apply {
+                    leftMargin = UiKit.dp(context, 1)
+                } }
+                addView(close)
+                setOnClickListener { dialog.dismiss(); onSelectTab(item.id) }
+                UiKit.quiet(this)
+            }
+            panel.addView(row, LinearLayout.LayoutParams(-1, -2).apply {
+                bottomMargin = UiKit.dp(context, 5)
+            })
+        }
+
+        scroller.addView(panel)
+        dialog = AlertDialog.Builder(context)
+            .setView(scroller)
+            .setPositiveButton("New tab", null)
+            .setNegativeButton("Done", null)
+            .create()
+        dialog.setOnShowListener {
+            dialog.getButton(AlertDialog.BUTTON_POSITIVE).apply {
+                setTextColor(palette.accent)
+                setOnClickListener { dialog.dismiss(); onNewTab() }
+            }
+            dialog.getButton(AlertDialog.BUTTON_NEGATIVE).setTextColor(palette.muted)
+        }
+        showDialog(dialog, palette, context, maxWidthDp = 470)
+        val maxHeight = minOf(
+            context.resources.displayMetrics.heightPixels - UiKit.dp(context, 112),
+            UiKit.dp(context, 620)
+        ).coerceAtLeast(UiKit.dp(context, 260))
+        dialog.window?.setLayout(
+            (context.resources.displayMetrics.widthPixels - UiKit.dp(context, 28)).coerceAtMost(UiKit.dp(context, 470)),
+            maxHeight
+        )
+        return dialog
+    }
+
     fun showWallpaperPicker(
         context: Context,
         anchor: View,
@@ -917,14 +1127,14 @@ internal object MilaSurfaceEngine {
     ): GradientDrawable = roundedSurface(context, color, radiusDp, strokeColor, strokeWidthDp)
 
     /** Shared proportional corner geometry for native shapes and Canvas-drawn artwork. */
-    fun roundedCornerRadius(width: Float, height: Float, ratio: Float = 0.235f): Float =
+    fun roundedCornerRadius(width: Float, height: Float, ratio: Float = ROUNDED_SQUARE_RADIUS_RATIO): Float =
         minOf(width.coerceAtLeast(0f), height.coerceAtLeast(0f)) * ratio.coerceIn(0f, 0.5f)
 
     fun drawRoundedRect(
         canvas: android.graphics.Canvas,
         rect: android.graphics.RectF,
         paint: android.graphics.Paint,
-        ratio: Float = 0.235f
+        ratio: Float = ROUNDED_SQUARE_RADIUS_RATIO
     ) {
         val radius = roundedCornerRadius(rect.width(), rect.height(), ratio)
         canvas.drawRoundRect(rect, radius, radius, paint)
@@ -934,7 +1144,7 @@ internal object MilaSurfaceEngine {
         path: android.graphics.Path,
         rect: android.graphics.RectF,
         direction: android.graphics.Path.Direction = android.graphics.Path.Direction.CW,
-        ratio: Float = 0.235f
+        ratio: Float = ROUNDED_SQUARE_RADIUS_RATIO
     ) {
         val radius = roundedCornerRadius(rect.width(), rect.height(), ratio)
         path.addRoundRect(rect, radius, radius, direction)
@@ -947,7 +1157,7 @@ internal object MilaSurfaceEngine {
         strokeColor: Int? = null,
         strokeWidthDp: Int = 1
     ): GradientDrawable = roundedSurface(
-        context, color, (sizeDp * 0.235f).coerceAtLeast(8f), strokeColor, strokeWidthDp
+        context, color, (sizeDp * ROUNDED_SQUARE_RADIUS_RATIO).coerceAtLeast(8f), strokeColor, strokeWidthDp
     )
 
     fun iconTile(

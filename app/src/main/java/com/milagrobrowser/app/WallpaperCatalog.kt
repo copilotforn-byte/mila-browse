@@ -9,6 +9,18 @@ data class MilaWallpaper(
 )
 
 object MilaWallpapers {
+    // Photo presets and gradients are kept in one catalog for Settings, dashboard
+    // previews and every profile's start page.
+    val photos = listOf(
+        "wp_01" to "Deep Teal", "wp_02" to "Blue Hour", "wp_03" to "Violet",
+        "wp_04" to "Warm Ember", "wp_05" to "Forest", "wp_06" to "Lagoon",
+        "wp_07" to "Orchid", "wp_08" to "Sandstone"
+    )
+
+    fun isPhotoPreset(id: String): Boolean = photos.any { it.first == id }
+    fun photoTitle(id: String): String? = photos.firstOrNull { it.first == id }?.second
+    fun assetPath(id: String): String? = id.takeIf(::isPhotoPreset)?.let { "/assets/wallpapers/$it.webp" }
+
     // Each preset uses three coordinated stops, with no raster work or runtime blur.
     val gradients = listOf(
         MilaWallpaper("grad_01", "Aurora", "#0F766E", "#4338CA", "#0EA5E9"),

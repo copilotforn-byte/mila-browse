@@ -136,15 +136,15 @@ class MainActivity : MilaActivity() {
             setPadding(inset, dp(12), inset, dp(12))
         }
         val top = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL }
-        val logo = UiKit.brandLogo(this, 42, 9f).apply {
+        val logo = UiKit.brandLogo(this, 36, 9f).apply {
             contentDescription = "Mila Browse contacts"
             isClickable = true
             isFocusable = true
             UiKit.quiet(this)
             setOnClickListener { showContactDetails() }
         }
-        top.addView(logo, LinearLayout.LayoutParams(dp(42), dp(42)).apply { rightMargin = dp(11) })
-        top.addView(UiKit.text(this, "Mila Browse", 22f, palette.text, true).apply {
+        top.addView(logo, LinearLayout.LayoutParams(dp(36), dp(36)).apply { rightMargin = dp(8) })
+        top.addView(UiKit.text(this, "Mila Browse", 19f, palette.text, true).apply {
             maxLines = 1
             ellipsize = android.text.TextUtils.TruncateAt.END
             isClickable = true
@@ -152,36 +152,23 @@ class MainActivity : MilaActivity() {
             UiKit.quiet(this)
             setOnClickListener { showContactDetails() }
         }, LinearLayout.LayoutParams(0, -2, 1f))
-        val headerButtonSize = UiKit.touchTargetDp(this, 42)
-        top.addView(UiKit.iconButton(this, R.drawable.ic_incognito, palette, "Private browsing") {
+        val headerButtonSize = UiKit.touchTargetDp(this, 34)
+        top.addView(UiKit.iconButton(this, R.drawable.ic_incognito, palette, "Private browsing", 34, palette.surface) {
             openPrivateSession()
-        }.apply { layoutParams = LinearLayout.LayoutParams(headerButtonSize, headerButtonSize).apply { rightMargin = dp(6) } })
-        val activeProfileStyle = AppPrefs.string(this, "profile_view_style", "grid")
-        val profileStyleIcon = when (activeProfileStyle) {
-            "apps" -> R.drawable.ic_apps
-            "list" -> R.drawable.ic_view_list
-            else -> R.drawable.ic_grid_view
+        }.apply { layoutParams = LinearLayout.LayoutParams(headerButtonSize, headerButtonSize).apply { rightMargin = dp(4) } })
+        lateinit var profileControlsButton: ImageView
+        profileControlsButton = UiKit.iconButton(
+            this, R.drawable.ic_tune, palette, "Profile layout and sorting", 34, palette.surface
+        ) { showProfileControlsMenu(profileControlsButton) }
+        profileControlsButton.layoutParams = LinearLayout.LayoutParams(headerButtonSize, headerButtonSize).apply {
+            rightMargin = dp(4)
         }
-        lateinit var profileStyleButton: ImageView
-        profileStyleButton = UiKit.iconButton(
-            this, profileStyleIcon, palette,
-            "Profile layout: ${activeProfileStyle.replaceFirstChar { it.uppercase() }}. Change layout"
-        ) { showProfileStyleMenu(profileStyleButton) }
-        profileStyleButton.layoutParams = LinearLayout.LayoutParams(headerButtonSize, headerButtonSize).apply {
-            rightMargin = dp(6)
-        }
-        top.addView(profileStyleButton)
-        lateinit var sortButton: ImageView
-        sortButton = UiKit.iconButton(this, R.drawable.ic_sort, palette, "Sort and arrange profiles") {
-            showProfileSortMenu(sortButton)
-        }
-        sortButton.layoutParams = LinearLayout.LayoutParams(headerButtonSize, headerButtonSize).apply { rightMargin = dp(6) }
-        top.addView(sortButton)
-        top.addView(UiKit.iconButton(this, R.drawable.ic_settings, palette, "Settings") {
+        top.addView(profileControlsButton)
+        top.addView(UiKit.iconButton(this, R.drawable.ic_settings, palette, "Settings", 34, palette.surface) {
             startActivity(Intent(this, SettingsActivity::class.java))
             @Suppress("DEPRECATION")
             UiKit.applyActivityTransition(this)
-        })
+        }.apply { layoutParams = LinearLayout.LayoutParams(headerButtonSize, headerButtonSize) })
         root.addView(top)
 
         val addProfile = MilaComponents.primaryAction(
@@ -419,7 +406,7 @@ class MainActivity : MilaActivity() {
     private fun profileTile(profile: BrowserProfile): ProfileTileFrame {
         val style = AppPrefs.string(this, "profile_view_style", "grid")
         val listStyle = style == "list"
-        val iconSize = if (listStyle) 42 else if (style == "apps") 56 else 56
+        val iconSize = MilaSurfaceEngine.profileIconSizeDp(style)
         val itemPalette = Palette.from(this, profile.colorIndex)
         val frame = ProfileTileFrame(this).apply {
             tag = "profile_tile:$style"
@@ -482,7 +469,7 @@ class MainActivity : MilaActivity() {
     private fun bindProfileTile(tile: ProfileTileFrame, profile: BrowserProfile) {
         val style = AppPrefs.string(this, "profile_view_style", "grid")
         val listStyle = style == "list"
-        val iconSize = if (listStyle) 42 else if (style == "apps") 56 else 56
+        val iconSize = MilaSurfaceEngine.profileIconSizeDp(style)
         val itemPalette = Palette.from(this, profile.colorIndex)
         tile.background = MilaSurfaceEngine.profileTileBackground(this, itemPalette, appsStyle = style == "apps")
         tile.isDuplicateParentStateEnabled = true
@@ -538,54 +525,57 @@ class MainActivity : MilaActivity() {
             "Open ${profile.title} profile. Long press for profile actions"
     }
 
-    private fun showProfileSortMenu(anchor: View) {
-        val current = Profiles.sortMode(this)
-        val modes = listOf(
-            Triple("recent", "Recently used", "Activity"),
-            Triple("least_recent", "Least recently used", "Activity"),
-            Triple("most_used", "Most used", "Activity"),
-            Triple("least_used", "Least used", "Activity"),
-            Triple("newest", "Newest profiles", "Created"),
-            Triple("oldest", "Oldest profiles", "Created"),
-            Triple("az", "Name · A to Z", "Name"),
-            Triple("za", "Name · Z to A", "Name"),
-            Triple("color", "Profile colour", "Appearance")
-        )
-        val actions = modes.map { (mode, label, section) ->
-            UiKit.FloatingMenuItem(
-                title = label,
-                icon = 0,
-                action = { setProfileSortMode(mode) },
-                checked = current == mode,
-                section = section,
-                showIcon = false
+    private fun showProfileControlsMenu(anchor: View) {
+        val currentStyle = AppPrefs.string(this, "profile_view_style", "grid")
+        val currentSort = Profiles.sortMode(this)
+        val items = mutableListOf<UiKit.FloatingMenuItem>()
+        listOf(
+            Triple("grid", "Grid layout", R.drawable.ic_grid_view),
+            Triple("apps", "Apps layout", R.drawable.ic_apps),
+            Triple("list", "List layout", R.drawable.ic_view_list)
+        ).forEach { (value, label, icon) ->
+            items += UiKit.FloatingMenuItem(
+                title = label, icon = icon,
+                action = { setProfileViewStyle(value) },
+                checked = currentStyle == value,
+                section = "Profile layout"
             )
-        }.toMutableList()
-        actions += UiKit.FloatingMenuItem(
-            title = "Arrange manually",
-            icon = R.drawable.ic_drag_handle,
-            action = { enterProfileReorderMode() },
-            checked = current == "manual",
-            section = "Custom order",
-            showIcon = true
+        }
+        val sortModes = listOf(
+            Triple("recent", "Recently used", R.drawable.ic_history),
+            Triple("least_recent", "Least recently used", R.drawable.ic_history),
+            Triple("most_used", "Most used", R.drawable.ic_sort),
+            Triple("least_used", "Least used", R.drawable.ic_sort),
+            Triple("newest", "Newest profiles", R.drawable.ic_event),
+            Triple("oldest", "Oldest profiles", R.drawable.ic_event),
+            Triple("az", "Name · A to Z", R.drawable.ic_sort),
+            Triple("za", "Name · Z to A", R.drawable.ic_sort),
+            Triple("color", "Profile colour", R.drawable.ic_palette)
         )
-        if (current == "manual") actions += UiKit.FloatingMenuItem(
-            title = "Reset manual order",
-            icon = R.drawable.ic_refresh,
-            action = { resetManualProfileOrder() },
-            section = "Custom order",
-            showIcon = true
+        sortModes.forEach { (mode, label, icon) ->
+            items += UiKit.FloatingMenuItem(
+                title = label, icon = icon,
+                action = { setProfileSortMode(mode) },
+                checked = currentSort == mode,
+                section = "Sort profiles"
+            )
+        }
+        items += UiKit.FloatingMenuItem(
+            title = "Arrange manually", icon = R.drawable.ic_drag_handle,
+            action = { enterProfileReorderMode() },
+            checked = currentSort == "manual", section = "Sort profiles"
+        )
+        if (currentSort == "manual") items += UiKit.FloatingMenuItem(
+            title = "Reset manual order", icon = R.drawable.ic_refresh,
+            action = { resetManualProfileOrder() }, section = "Sort profiles"
         )
         MilaSurfaceEngine.showMenu(
-            context = this,
-            anchor = anchor,
-            palette = palette,
-            items = actions,
-            widthDp = 272,
-            maxHeightDp = 560,
-            heading = "Sort profiles"
+            context = this, anchor = anchor, palette = palette,
+            items = items, widthDp = 266, maxHeightDp = 560,
+            heading = "Profiles"
         )
     }
+
 
     private fun setProfileSortMode(mode: String) {
         Profiles.setSortMode(this, mode)
@@ -615,21 +605,6 @@ class MainActivity : MilaActivity() {
         renderProfiles(forceRebind = true)
     }
 
-    private fun showProfileStyleMenu(anchor: View) {
-        val modes = listOf("grid", "apps", "list")
-        val labels = listOf("Grid", "Apps", "List")
-        val selected = modes.indexOf(AppPrefs.string(this, "profile_view_style", "grid")).coerceAtLeast(0)
-        MilaSurfaceEngine.showSelection(
-            context = this,
-            anchor = anchor,
-            palette = palette,
-            title = "Profile layout",
-            labels = labels,
-            selectedIndex = selected,
-            onSelect = { index -> setProfileViewStyle(modes[index]) },
-            maxHeightDp = 230
-        )
-    }
 
     private fun setProfileViewStyle(style: String) {
         if (style !in setOf("grid", "apps", "list")) return
@@ -731,7 +706,7 @@ class MainActivity : MilaActivity() {
             UiKit.FloatingMenuItem("Open profile", R.drawable.ic_public, action = { openProfile(profile) }, section = "Session"),
             UiKit.FloatingMenuItem("Stop profile", R.drawable.ic_stop, action = { stopProfile(profile) }, section = "Session"),
             UiKit.FloatingMenuItem("Profile icon", R.drawable.ic_public, action = { ProfileIconPicker.show(this, profile) { renderProfiles() } }, section = "Profile"),
-            UiKit.FloatingMenuItem("Profile colour", R.drawable.ic_color_lens, action = { chooseProfileColour(profile, anchor) }, section = "Profile"),
+            UiKit.FloatingMenuItem("Profile colour", R.drawable.ic_palette, action = { chooseProfileColour(profile, anchor) }, section = "Profile"),
             UiKit.FloatingMenuItem("Customize profile", R.drawable.ic_tune, action = {
                 startActivity(Intent(this, SettingsActivity::class.java)
                     .putExtra(SettingsActivity.EXTRA_PROFILE_ID, profile.id))
@@ -1005,7 +980,7 @@ class MainActivity : MilaActivity() {
             return MilaSurfaceEngine.wallpaperGradient(this,
                 intArrayOf(wallpaper.start.toColorInt(), wallpaper.middle.toColorInt(), wallpaper.end.toColorInt()))
         }
-        if (!id.matches(Regex("wp_[0-9]{2}"))) return palette.background.toDrawable()
+        if (!MilaWallpapers.isPhotoPreset(id)) return palette.background.toDrawable()
         val bitmap = runCatching {
             val decode = BitmapFactory.Options().apply { inSampleSize = 2 }
             assets.open("wallpapers/$id.webp").use { BitmapFactory.decodeStream(it, null, decode) }

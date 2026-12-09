@@ -5,55 +5,28 @@
   <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,viewport-fit=cover">
   <meta name="color-scheme" content="dark light">
   <meta name="theme-color" content="#171d23">
-  <title>New tab</title>
-  <link rel="stylesheet" href="/assets/home/style.css?v=082">
+  <title>Mila Browse</title>
+  <link rel="stylesheet" href="/assets/home/style.css?v=084">
 </head>
 <body>
   <main class="page">
+    <header class="brand-header" aria-label="Mila Browse">
+      <span class="brand-name">Mila Browse</span>
+    </header>
     <form class="search" role="search" onsubmit="doSearch(event)">
       <span class="search-mark" aria-hidden="true"></span>
       <input id="query" type="search" autocomplete="off" autocapitalize="none" spellcheck="false" placeholder="Search or enter address">
       <button type="submit" class="search-submit" aria-label="Search"><span aria-hidden="true">→</span></button>
     </form>
-
-    <div class="sections" id="sections">
-      <section class="section-card quick-card" id="quick-card">
-        <header class="section-header">
-          <button class="section-toggle" type="button" aria-expanded="true" aria-controls="quick-panel" onclick="togglePanel('quick')">
-            <span class="section-symbol quick-symbol" aria-hidden="true"><i></i><i></i><i></i><i></i></span>
-            <span class="section-label">Quick access</span>
-          </button>
-          <button id="add-shortcut-button" class="section-add" type="button" aria-label="Add quick access" onclick="addShortcut()">+</button>
-        </header>
-        <div class="section-panel" id="quick-panel">
-          <div class="shortcuts" id="shortcuts"></div>
-          <div id="quick-empty" class="empty-label" hidden>No quick access</div>
-        </div>
-      </section>
-
-      <section class="section-card" id="bookmarks-card">
-        <header class="section-header">
-          <button class="section-toggle" type="button" aria-expanded="true" aria-controls="bookmarks-panel" onclick="togglePanel('bookmarks')">
-            <span class="section-symbol bookmark-symbol" aria-hidden="true"></span>
-            <span class="section-label">Bookmarks</span>
-          </button>
-          <button class="section-view" type="button" onclick="showAll('bookmarks')" hidden>View all</button>
-        </header>
-        <div class="section-panel" id="bookmarks-panel"><div class="link-list" id="bookmarks"></div></div>
-      </section>
-
-      <section class="section-card" id="recent-card">
-        <header class="section-header">
-          <button class="section-toggle" type="button" aria-expanded="true" aria-controls="recent-panel" onclick="togglePanel('recent')">
-            <span class="section-symbol recent-symbol" aria-hidden="true"></span>
-            <span class="section-label">Recent visits</span>
-          </button>
-          <button class="section-view" type="button" onclick="showAll('recent')" hidden>View all</button>
-        </header>
-        <div class="section-panel" id="recent-panel"><div class="link-list" id="recent"></div></div>
-      </section>
-    </div>
+    <section class="quick-access" id="quick-access" aria-labelledby="quick-access-title">
+      <header class="quick-header">
+        <h1 id="quick-access-title">Quick Access</h1>
+        <button id="add-shortcut-button" class="add-shortcut" type="button" aria-label="Add Quick Access" onclick="addShortcut()">+</button>
+      </header>
+      <div class="quick-grid" id="shortcuts"></div>
+      <div id="quick-empty" class="empty-label" hidden>No Quick Access</div>
+    </section>
   </main>
-  <script src="/assets/home/home.js?v=082"></script>
+  <script src="/assets/home/home.js?v=084"></script>
 </body>
 </html>

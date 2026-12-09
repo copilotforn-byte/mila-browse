@@ -267,19 +267,37 @@ fun main() {
         check(ProfileSortPolicy.sort(profiles, "least_used", emptyList()).map { it.id } == listOf("unused", "newest", "middle", "older"))
         check(ProfileSortPolicy.sort(profiles, "color", emptyList()).map { it.id } == listOf("unused", "middle", "newest", "older"))
         check(ProfileSortPolicy.sort(profiles, "manual", listOf("middle", "older", "newest", "unused")).map { it.id } == listOf("middle", "older", "newest", "unused"))
-        check(BrowserOptionsToggleCatalog.quickSettings.size == 20)
-        check(BrowserOptionsToggleCatalog.quickSettings.map { it.key }.distinct().size == 20)
-        check(BrowserMenuToolCatalog.all.size == 20)
-        check(BrowserMenuToolCatalog.all.map { it.key }.distinct().size == 20)
+        check(BrowserMenuToolCatalog.all.size == 19)
+        check(BrowserMenuToolCatalog.all.map { it.key }.distinct().size == 19)
         check(BrowserMenuToolCatalog.all.all { BrowserMenuToolCatalog.isSupported(it.key) })
-        BrowserOptionsToggleCatalog.quickSettings.forEach { option ->
-            val baseline = BrowserOptions()
-            val initial = option.enabled(baseline)
-            val changed = option.update(baseline, !initial)
-            check(option.enabled(changed) == !initial)
-            val restored = option.update(changed, initial)
-            check(option.enabled(restored) == initial)
-        }
+        check(!BrowserMenuToolCatalog.isSupported("quick_settings"))
+        check(MilaWallpapers.photos.size == 8)
+        check(MilaWallpapers.photos.all { MilaWallpapers.isPhotoPreset(it.first) })
+        check(MilaWallpapers.gradients.size == 18)
+        check(MilaWallpapers.find("grad_01") != null && MilaWallpapers.find("gradient_missing") == null)
+        check(!MilaWallpapers.isPhotoPreset("wp_99"))
+        check(BrowserSettingsEngine.supportedGlobalBooleanKeys.size >= 25)
+        check(setOf(
+            "confirm_external_links", "open_links_background", "tab_show_domain",
+            "restore_last_session", "search_suggestions", "system_autofill",
+            "default_js", "default_images", "default_desktop", "default_dark_pages",
+            "default_zoom_controls", "default_popups", "default_autoplay",
+            "app_animations_enabled", "accessibility_bold_text", "accessibility_high_contrast",
+            "accessibility_large_targets", "default_trackers", "default_cookies",
+            "default_thirdparty", "default_safe", "web_cache_enabled",
+            "default_reduce_motion", "default_remove_transitions", "default_remove_visual_effects",
+            "default_lightweight_pages", "default_disable_website_css"
+        ).all { it in BrowserSettingsEngine.supportedGlobalBooleanKeys })
+        check(setOf(
+            "accent_hex", "custom_search_url", "default_cache", "default_custom_user_agent",
+            "default_font_family", "default_user_agent", "download_subfolder", "home_wallpaper",
+            "link_long_press_action", "more_position", "more_trigger", "profile_long_press_action",
+            "search_engine", "tab_style", "theme", "toolbar_dock_position", "toolbar_layout", "translation_language"
+        ).all { it in BrowserSettingsEngine.supportedGlobalStringKeys })
+        check(setOf(
+            "accent", "accent_intensity_v3", "app_text_scale", "default_text_zoom", "density",
+            "max_tabs", "warm_background_tabs"
+        ).all { it in BrowserSettingsEngine.supportedGlobalIntKeys })
         val equalTime = listOf(
             BrowserProfile("id-z", "Same", 0, createdAt = 500L),
             BrowserProfile("id-a", "Same", 0, createdAt = 500L),
@@ -397,6 +415,11 @@ fun main() {
     }
     run {
         check(kotlin.math.abs(MilaSurfaceEngine.roundedCornerRadius(100f, 100f) - 23.5f) < 0.01f)
+        check(MilaSurfaceEngine.profileIconSizeDp("apps") == 48)
+        check(MilaSurfaceEngine.profileIconSizeDp("grid") == 48)
+        check(MilaSurfaceEngine.profileIconSizeDp("list") == 40)
+        check(MilaSurfaceEngine.QUICK_ACCESS_ICON_SIZE_DP == 38)
+        check(kotlin.math.abs(MilaSurfaceEngine.profileIconRadiusPercent() - 23.5f) < 0.01f)
         check(kotlin.math.abs(MilaSurfaceEngine.roundedCornerRadius(100f, 40f) - 9.4f) < 0.01f)
         check(kotlin.math.abs(MilaSurfaceEngine.roundedCornerRadius(40f, 100f) - 9.4f) < 0.01f)
         check(MilaSurfaceEngine.roundedCornerRadius(0f, 100f) == 0f)
@@ -434,5 +457,5 @@ fun main() {
         check(desktop.mode == "desktop" && desktop.topButtons == listOf("back", "forward", "tabs", "home", "new_tab"))
         check(desktop.bottomButtons.isEmpty() && !desktop.moreAtBottom && !desktop.dockAtTop)
     }
-    println("Browser core checks passed: address 19, suggestions 4, UI 7, navigation 22, recovery 7, renderer pool 5, popup 5, memory 6, search 6, profile route 17, tabs 9, adaptive 12, profile sort 13, slot-00 10, back engine 13, browser engine 13, profile resume 6, page optimization 5, font policy 6, history navigation 5, cache fallback 5, popup geometry 10, toolbar engine 23, profile sort 20, quick settings 60, more tools 40, rounded geometry 4, tab labels 8")
+    println("Browser core checks passed: address 19, suggestions 4, UI 7, navigation 22, recovery 7, renderer pool 5, popup 5, memory 6, search 6, profile route 17, tabs 9, adaptive 12, profile sort 13, slot-00 10, back engine 13, browser engine 13, profile resume 6, page optimization 5, font policy 6, history navigation 5, cache fallback 5, popup geometry 10, toolbar engine 23, profile sort 20, settings registry 52, more tools 38, rounded geometry 4, tab labels 8, wallpapers 23, profile UI geometry 5")
 }

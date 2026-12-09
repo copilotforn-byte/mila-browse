@@ -1,7 +1,7 @@
 # Mila Browse — Architecture Audit and Repair Plan
 
 **Baseline examined:** 0.20.52 source  
-**Status:** source-level UI and toolbar repair now present in 0.20.64; physical-device behavior remains unverified
+**Status:** shared start-page, Settings and tab UI repair now present in 0.20.65; physical-device behavior remains unverified
 
 ## Findings from the source
 
@@ -47,12 +47,32 @@
 - Centralized the proportional corner geometry for native drawables, ripples, rounded-square icon/favicons, selected marks, wallpaper preview cards and custom Canvas illustrations in `MilaSurfaceEngine`. `FlatIllustrations` and the Android task/Recents icon now call the same Canvas rounded-rectangle helper. The only zero-radius surfaces are intentional full-bleed wallpapers and divider lines.
 - Moved the `MilaSwitch` implementation into `MilaSurfaceEngine`. `MilaComponents` and `UiKit` now provide compatibility delegates; settings rows, quick-setting rows and toggle surfaces share the same switch state, track/thumb geometry and callback flow.
 - Replaced square platform CheckBox selection marks in multi-select surfaces with shared rounded selection tiles. Toolbar buttons, More tools, accent colours, sort choices, wallpaper selection and generic choices use the central popup and panel geometry.
-- Added a 20-entry `BrowserOptionsToggleCatalog`. Quick Settings rows are generated from typed `BrowserOptions` getter/updater definitions, persist to the active profile, and apply updated WebView/cookie/page settings across live tabs. Policy checks assert every registered toggle changes and restores its mapped model field.
-- Added `BrowserMenuToolCatalog` as the common 20-entry More-tools source for the settings picker and browser menu. All 20 catalogue keys are checked against runtime dispatch gates, including private-session availability.
+- The 20-entry Quick Settings catalogue added during the previous iteration has been removed in 0.20.65. No new Quick Settings panel is exposed; browser settings remain in their existing categories and are now routed through `BrowserSettingsEngine`.
+- `BrowserMenuToolCatalog` supplies the 19 supported More tools to both the settings picker and browser menu. The obsolete Quick Settings menu entry has been removed.
 - Added `toolbar_dock_position` with a default of `bottom`. The toggle is in Toolbar buttons selection, applies only to Button-bar mode, and is checked on browser resume. More-button placement remains independent, including the top-dock/bottom-More combination.
 - Extended persistent profile usage tracking with last-use timestamps and open counts. Sort options now include recently/least recently used, most/least used, newest/oldest, A–Z/Z–A, colour and manual order. Reset manual order restores the newest-first order before returning to manual mode.
 - Long-pressing a profile applies an accent surface and rounded outline to that profile tile only; the shared menu's own tool rows are not highlighted. The highlight is restored on popup dismissal.
 - Wired the page-switcher address preference into both its fallback title and secondary domain line; a policy helper covers the enabled/disabled cases.
+
+## Shared Quick Access, Settings and tabs — 0.20.65
+
+- Rebuilt the shared WebView start page to contain the Mila Browse wordmark, search and one Quick Access section only. All normal profile WebViews load the same versioned HTML/CSS/JS; the native bridge supplies profile-specific Quick Access data, theme and wallpaper. Incognito uses the same start page renderer with Quick Access hidden.
+- Quick Access icon corner radius and size are sourced from `MilaSurfaceEngine` and passed through the home bridge, matching the native profile-grid geometry. Native profile tile icon size is now 48dp in Grid/Apps and 40dp in List; Quick Access glyphs are 38dp.
+- Removed the previously introduced Quick Settings panel/catalogue and removed its More-menu entry. No new Quick Settings options were added. Existing controls stay in their current Settings categories.
+- Added `BrowserSettingsEngine` as the validated read/write boundary for global boolean/string/integer settings and profile `BrowserOptions`. SettingsActivity routes all preference mutations through it; BrowserActivity and ProfileDataTransfer use it for profile reads/writes. BrowserActivity refreshes the resolved profile options and applies mutable settings to live WebViews on resume.
+- Settings toggles and rows share the `MilaSurfaceEngine` switch/row renderer. Fixed the row facade dropping subtitles. Existing setting actions (toolbar, accent, wallpaper, text/UA, downloads, permissions, profile settings, data actions) remain in their original screens rather than being copied into another panel.
+- Centralized the 8 photo and 18 gradient wallpaper presets in `MilaWallpapers`. The common `MilaSurfaceEngine.showWallpaperPicker` handles global and profile wallpaper choices; the same catalog resolves the dashboard and profile home wallpaper URLs/gradients.
+- Added `MilaSurfaceEngine.showTabSwitcher` as the shared tab-list renderer. BrowserActivity passes tab view models and callbacks, while the browser/tab session remains profile-local. The same renderer is inherited by Incognito and process-slot browser activities. Compact/comfortable rows, selection, favicon, groups, recently closed, close and More actions are rendered centrally.
+- Replaced separate profile layout and sort header buttons with one compact controls icon that opens both sections in the shared floating-menu renderer. Reduced the incognito/settings controls, Settings category icons, profile icon dimensions and Quick Access favicon dimensions. The dashboard and start-page header wordmark now visibly reads “Mila Browse”.
+
+## Verification performed — 0.20.65
+
+- Clean `verifyBrowserCorePolicies`, `:app:lintRelease` and `:app:assembleRelease`: passed.
+- Policy runner includes the shared settings registry, 19 More-tool definitions, toolbar policy, profile sort, common tab-label behavior, 8 photo/18 gradient wallpaper catalog entries and profile/Quick Access icon geometry.
+- `:app:lintRelease`: **0 errors, 16 warnings**. Kotlin compiler deprecation and unused-result notices remain; no blanket warning suppression was added.
+- Release APK package/version/minSdk/targetSdk manifest values checked. APK Signature Scheme v3 verification and ZIP alignment passed.
+- Public GoFile folder `https://gofile.io/d/jzJDlTCV` was opened and its downloaded APK compared byte-for-byte to the signed local build. SHA-256: `6669a094e362038a30c746c39abbcbc803aa017407adf2f89126b397b571fd73`.
+- A desktop browser preview checked the wordmark, search field and Quick Access-only start page. Physical Android install, native profile switching, Google sign-in, WebView cookie isolation, Android 9/10 keyboard behavior and live tab stress have not been device-tested in this environment.
 
 ## Verification performed — 0.20.64
 

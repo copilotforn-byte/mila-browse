@@ -1,4 +1,4 @@
-# Mila Browse 0.20.64
+# Mila Browse 0.20.65
 
 Mila Browse is a native Android browser built on the device's Android System WebView. The engine is supplied by Android / the installed WebView provider; Mila Browse does not bundle a second Chromium engine.
 
@@ -28,7 +28,7 @@ Blob URLs are not advertised as supported by the HTTP DownloadManager path.
 
 The profile dashboard supports Grid, Apps and List views with the website favicon as the only icon artwork, clipped to a rounded square without a coloured tile. Website favicons appear throughout profile cards, tabs, bookmarks, recent pages and Quick Access, using cached PNG/WebP sources. The profile icon picker includes a searchable site catalog and custom website favicon entry. The start page uses each profile’s live accent palette and removes its section arrows. App tint has three ordered strengths: Soft, Medium and Strong (maximum). The launcher, profile bootstrap, Recents task card and app header use the December 8 glossy gradient ribbon mark as a transparent foreground with no baked-in tile. Android applies the rounded adaptive-icon mask over the AMOLED dark launcher background; the OS app-launch splash remains dark. The Android Material VectorDrawable pack contains 97 alphabetically catalogued resources with its Apache-2.0 attribution retained.
 
-## Shared native UI engine — 0.20.64
+## Shared native UI engine — 0.20.65
 
 - `MilaSurfaceEngine` owns the native visual primitives and component renderers: shapes, gradients, ripples, cards, settings headers/rows/toggles, chips, editor fields, action buttons, dialogs, floating menus, selections, multi-selects, colour palettes, wallpaper galleries, and anchored/input popups.
 - `MilaComponents` and `UiKit` are compatibility facades for older call sites. They delegate rendering and geometry into the same engine; they do not maintain separate card, dialog or popup implementations.
@@ -37,11 +37,21 @@ The profile dashboard supports Grid, Apps and List views with the website favico
 ## Unified rounded surfaces, controls and profile tools — 0.20.64
 
 - `MilaSurfaceEngine` owns the single proportional rounded-corner geometry for native shape/ripple drawables, icons, favicon masks, selection marks, settings controls, task imagery and Canvas-drawn flat illustrations. `UiKit`, `MilaComponents` and the window-inset facade delegate to it.
-- The app's only custom `PopupWindow` constructors are in `MilaSurfaceEngine`; dialog, floating-menu, selection, multi-select, palette, wallpaper and quick-settings surfaces use its geometry and component renderers.
-- Quick Settings now has 20 registry-backed switches, each mapped to a real `BrowserOptions` field, persisted through the profile store and applied to active tabs. The 20 More tools share one catalogue between their settings picker and browser-menu dispatcher.
+- The app's only custom `PopupWindow` constructors are in `MilaSurfaceEngine`; dialog, floating-menu, selection, multi-select, palette and wallpaper surfaces use its geometry and component renderers.
+- The 19 More tools share one catalogue between their settings picker and browser-menu dispatcher. No separate Quick Settings panel is added; the full set of browser controls belongs in Settings.
 - The Toolbar buttons picker contains a switch to place the entire button dock at the top with the address toolbar or keep it at the bottom. The preference is applied on return from Settings; More-button placement remains independent.
 - Profile sorting includes recently used, least recently used, most used, least used, newest, oldest, A–Z, Z–A, colour and manual order. Last-use time and open counts are persisted. The profile tile alone receives a rounded accent outline while its long-press menu is open.
 - The Page switcher address toggle now controls both the website-host fallback title and the secondary host line.
+
+## Quick Access, unified settings and shared tabs — 0.20.65
+
+- The start page is now a single shared WebView asset for all profiles. It contains the Mila Browse wordmark, search field and **Quick Access only**; Bookmarks and Recent Visits are no longer separate start-page sections. Quick Access remains profile-specific in storage but uses one renderer across profiles.
+- Quick Access icons and native profile icons use the same `MilaSurfaceEngine` radius and icon sizing contract. The shared surface engine exposes the rounded-square ratio and compact icon dimensions to the native profile grid and the WebView home bridge.
+- Settings remain in their existing categories. No extra Quick Settings panel or new 20-switch catalogue is added. Existing global boolean/string/integer writes are validated by `BrowserSettingsEngine`; profile options are read, updated and saved through the same boundary, then applied to live WebViews through `BrowserWebViewConfigurator` and BrowserActivity's resume path.
+- Toolbar, accessibility, browsing, privacy, performance and profile toggles use the shared Mila switch and settings-row component. The settings row now preserves each option's description instead of discarding it.
+- The wallpaper presets are defined once by `MilaWallpapers` (8 photo presets and 18 gradient presets). Settings uses the common `MilaSurfaceEngine` wallpaper picker, while dashboard and profile start pages resolve images/gradients through the same catalog.
+- The tabs switcher is rendered by `MilaSurfaceEngine.showTabSwitcher`. BrowserActivity supplies data and actions; the common renderer is used in every profile and Incognito. Tab session state, groups, recently closed items and actions stay scoped to the active profile/session.
+- Profile layout and sorting are now opened from one small header icon. Incognito and Settings header controls are also compact. The visible header wordmark reads “Mila Browse”.
 
 ## Native interface and navigation
 
@@ -67,23 +77,24 @@ Some identity providers reject OAuth requests inside embedded WebViews. In parti
 ```
 
 - Application ID: `com.milagrobrowser.app`
-- Version: `0.20.64` (versionCode 94)
+- Version: `0.20.65` (versionCode 95)
 - Minimum Android: 9 (API 28)
 
 ## Verification
 
-For **0.20.64**, a clean `verifyBrowserCorePolicies`, `lintRelease` and `assembleRelease` run passed. The policy runner includes regression coverage for the 20 Quick Settings bindings, the 20 More-tool catalogue entries, 10 profile sort modes, top/bottom button-dock placement, rounded-corner geometry and page-switcher address visibility. Android lint reports **0 errors and 14 warnings**; Kotlin compiler deprecation/unused-result notices remain visible and were not suppressed.
+For **0.20.65**, a clean `verifyBrowserCorePolicies`, `lintRelease` and `assembleRelease` run passed. The policy runner covers profile sorting, toolbar placement, the Settings key registries, More-tool dispatch, rounded geometry, profile/Quick Access icon sizing, wallpaper catalogs and tab-label behavior. Android lint reports **0 errors and 16 warnings**; existing Kotlin deprecation/unused-result notices remain visible and were not suppressed.
 
-The signed **0.20.64 APK is 817,385 bytes**, package `com.milagrobrowser.app`, versionCode 94, minSdk 28 and targetSdk 37. APK Signature Scheme v3 verification and ZIP alignment passed. The public [GoFile download](https://gofile.io/d/5IWH80up) was opened, downloaded and compared byte-for-byte with the local signed APK. SHA-256: `90b28ab0a25a27ba58386281a97a4bdf6fd89c66649c522f4e4cb94705e725b8`. MD5: `1b3fc0fb766e641da846720c0eceb84d`. The APK uses the same Android Debug keystore certificate as prior development releases; this is not a production-managed signing certificate.
+The signed **0.20.65 APK is 809,193 bytes**, package `com.milagrobrowser.app`, versionCode 95, minSdk 28 and targetSdk 37. APK Signature Scheme v3 verification and ZIP alignment passed. The public [GoFile download](https://gofile.io/d/jzJDlTCV) was opened and downloaded; the downloaded APK was compared byte-for-byte with the locally signed file. SHA-256: `6669a094e362038a30c746c39abbcbc803aa017407adf2f89126b397b571fd73`. MD5: `fcc0c667b760a28fed5ebd045267eeff`. The APK uses the same Android Debug keystore certificate as prior development releases; this is not a production-managed signing certificate.
 
-No physical Android install, native screenshot/interaction pass, Android System WebView provider matrix, multi-profile cookie-isolation stress test or real-device keyboard test was run. The successful build and JVM policy checks do not replace those device tests. For reference, the earlier 0.20.61 release's separate GoFile/download verification and test scope are documented in the project history.
+The start page was checked in a desktop browser preview. No physical Android install, native screenshot/interaction pass, Android System WebView provider matrix, multi-profile cookie-isolation stress test or real-device keyboard test was run. Successful compilation and JVM policy checks do not replace those device tests.
+
 
 
 ## Icon assets
 
 - Native Android icons are VectorDrawable resources in `res/drawable`, named alphabetically and mapped through `IconCatalog.kt` categories (Navigation, Browser, Profiles, Devices, Appearance, Content and Common).
 - Reused glyphs resolve through resource aliases, avoiding duplicate path data.
-- The start page uses CSS-drawn search, grid, bookmark and history glyphs; native screens use shared VectorDrawable resources. Wallpaper previews contain only raster WebP photographs or CSS gradients, with no vector icon overlays. The APK does not carry a separate SVG icon directory.
+- The start page uses a CSS search glyph and a single Quick Access grid. Native screens use shared VectorDrawable resources. Wallpaper previews contain only raster WebP photographs or CSS gradients, with no vector icon overlays. The APK does not carry a separate SVG icon directory.
 
 ## Reliability corrections in 0.20.47
 

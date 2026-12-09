@@ -50,43 +50,6 @@ data class BrowserOptions(
     val disableWebsiteCss: Boolean = false
 )
 
-internal data class BrowserOptionToggle(
-    val key: String,
-    val title: String,
-    val group: String,
-    val description: String,
-    val enabled: (BrowserOptions) -> Boolean,
-    val update: (BrowserOptions, Boolean) -> BrowserOptions,
-    val refreshScripts: Boolean = false
-)
-
-internal object BrowserOptionsToggleCatalog {
-    val quickSettings: List<BrowserOptionToggle> = listOf(
-        BrowserOptionToggle("javascript", "JavaScript", "Page", "Allow pages to run JavaScript.", { it.javaScript }, { o, v -> o.copy(javaScript = v) }, true),
-        BrowserOptionToggle("desktop_site", "Desktop site", "Page", "Request desktop versions of websites.", { it.desktopMode }, { o, v -> o.copy(desktopMode = v, userAgentPreset = if (v) "desktop_chrome_windows" else "android_chrome", customUserAgent = "") }, true),
-        BrowserOptionToggle("images", "Load images", "Page", "Allow websites to load images.", { it.loadImages }, { o, v -> o.copy(loadImages = v) }),
-        BrowserOptionToggle("dark_pages", "Dark webpages", "Page", "Use dark rendering when supported by the website.", { it.darkWebPages }, { o, v -> o.copy(darkWebPages = v) }),
-        BrowserOptionToggle("zoom_controls", "Zoom controls", "Page", "Show built-in WebView zoom controls.", { it.zoomControls }, { o, v -> o.copy(zoomControls = v) }),
-        BrowserOptionToggle("cookies", "Accept cookies", "Privacy", "Allow websites to store cookies.", { it.acceptCookies }, { o, v -> o.copy(acceptCookies = v) }),
-        BrowserOptionToggle("third_party_cookies", "Third-party cookies", "Privacy", "Allow cookies from embedded third-party sites.", { it.thirdPartyCookies }, { o, v -> o.copy(thirdPartyCookies = v) }),
-        BrowserOptionToggle("popups", "Allow pop-ups", "Privacy", "Allow website-created popup windows.", { it.allowPopups }, { o, v -> o.copy(allowPopups = v) }),
-        BrowserOptionToggle("tracking", "Tracking protection", "Privacy", "Block known tracking requests.", { it.blockTrackers }, { o, v -> o.copy(blockTrackers = v) }),
-        BrowserOptionToggle("safe_browsing", "Safe Browsing", "Privacy", "Enable WebView Safe Browsing checks.", { it.safeBrowsing }, { o, v -> o.copy(safeBrowsing = v) }),
-        BrowserOptionToggle("autoplay", "Autoplay media", "Privacy", "Allow media to play without a user gesture.", { it.allowAutoplay }, { o, v -> o.copy(allowAutoplay = v) }),
-        BrowserOptionToggle("autofill", "Android password autofill", "Privacy", "Allow the Android autofill service to fill sign-ins.", { it.useSystemAutofill }, { o, v -> o.copy(useSystemAutofill = v) }),
-        BrowserOptionToggle("search_suggestions", "Search suggestions", "Session", "Show saved history and search suggestions.", { it.searchSuggestions }, { o, v -> o.copy(searchSuggestions = v) }),
-        BrowserOptionToggle("restore_tabs", "Restore open tabs", "Session", "Restore this profile's tabs on next launch.", { it.restoreLastSession }, { o, v -> o.copy(restoreLastSession = v) }),
-        BrowserOptionToggle("website_cache", "Use saved website cache", "Performance", "Use cached website resources when available.", { it.cacheMode != "disabled" }, { o, v -> o.copy(cacheMode = if (v) "default" else "disabled") }),
-        BrowserOptionToggle("reduce_motion", "Disable website animations", "Performance", "Reduce animated page motion.", { it.reduceMotion }, { o, v -> o.copy(reduceMotion = v) }),
-        BrowserOptionToggle("transitions", "Disable page transitions", "Performance", "Remove CSS transitions and animations.", { it.removeTransitions }, { o, v -> o.copy(removeTransitions = v) }),
-        BrowserOptionToggle("visual_effects", "Remove blur and shadows", "Performance", "Remove expensive blur and shadow effects.", { it.removeVisualEffects }, { o, v -> o.copy(removeVisualEffects = v) }),
-        BrowserOptionToggle("lightweight", "Lightweight pages", "Performance", "Apply Mila's lightweight page rules.", { it.lightweightPages }, { o, v -> o.copy(lightweightPages = v) }),
-        BrowserOptionToggle("disable_css", "Disable page CSS", "Performance", "Disable website stylesheets.", { it.disableWebsiteCss }, { o, v -> o.copy(disableWebsiteCss = v) })
-    )
-
-    fun byKey(key: String): BrowserOptionToggle? = quickSettings.firstOrNull { it.key == key }
-}
-
 internal data class BrowserMenuToolDefinition(
     val key: String,
     val label: String,
@@ -113,7 +76,6 @@ internal object BrowserMenuToolCatalog {
         BrowserMenuToolDefinition("reset_zoom", "Reset zoom", true),
         BrowserMenuToolDefinition("print_page", "Print page", true),
         BrowserMenuToolDefinition("scripts", "Scripts"),
-        BrowserMenuToolDefinition("quick_settings", "Quick settings"),
         BrowserMenuToolDefinition("profile_settings", "Settings"),
         BrowserMenuToolDefinition("switch_profile", "Switch profile")
     )
