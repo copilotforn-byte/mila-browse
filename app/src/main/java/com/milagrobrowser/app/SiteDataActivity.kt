@@ -1,7 +1,6 @@
 package com.milagrobrowser.app
 
 import android.app.Activity
-import android.app.AlertDialog
 import android.os.Bundle
 import android.view.Gravity
 import android.view.View
@@ -211,12 +210,9 @@ open class SiteDataActivity : MilaActivity() {
                 UiKit.dp(this@SiteDataActivity, 14), UiKit.dp(this@SiteDataActivity, 11))
             background = UiKit.inputBackground(this@SiteDataActivity, palette, 13f)
         }
-        val dialog = AlertDialog.Builder(this).setTitle("Clear website data")
-            .setView(input).setNegativeButton("Cancel", null).setPositiveButton("Continue", null).create()
-        dialog.setOnShowListener {
-            dialog.getButton(AlertDialog.BUTTON_POSITIVE).setTextColor(palette.accent)
-            dialog.getButton(AlertDialog.BUTTON_NEGATIVE).setTextColor(palette.muted)
-            dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener {
+        MilaSurfaceEngine.showMilaDialog(this, palette, "Clear website data", input, listOf(
+            MilaDialogAction("Cancel"),
+            MilaDialogAction("Continue", primary = true, dismissOnClick = false) { dialog ->
                 val origin = SitePermissionStore.normalizeOrigin(input.text.toString().trim())
                 if (origin.isBlank()) {
                     Toast.makeText(this, "Enter a valid website address", Toast.LENGTH_SHORT).show()
@@ -225,21 +221,14 @@ open class SiteDataActivity : MilaActivity() {
                     confirmDeleteSite(OriginEntry(origin, 0L, 0L))
                 }
             }
-        }
-        dialog.show()
-        MilaSurfaceEngine.showDialog(dialog, palette, this, 440)
+        ), maxWidthDp = 440)
     }
 
     private fun confirmDeleteSite(entry: OriginEntry) {
         val host = runCatching { entry.origin.toUri().host.orEmpty() }.getOrDefault(entry.origin)
-        val dialog = AlertDialog.Builder(this)
-            .setTitle("Delete data for $host?")
-            .setMessage("This removes cookies, cache and JavaScript storage for this domain and its subdomains when the installed WebView provider supports complete per-site deletion. It may sign you out.")
-            .setNegativeButton("Cancel", null)
-            .setPositiveButton("Delete") { _, _ -> deleteSite(entry.origin) }
-            .create()
-        dialog.show()
-        MilaSurfaceEngine.showDialog(dialog, palette, this, 460)
+        MilaSurfaceEngine.showConfirmDialog(this, palette, "Delete data for $host?", "Delete", destructive = true, onConfirm = {
+            deleteSite(entry.origin)
+        })
     }
 
     private fun deleteSite(origin: String) {

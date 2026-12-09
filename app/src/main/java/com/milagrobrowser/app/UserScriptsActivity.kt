@@ -2,7 +2,7 @@ package com.milagrobrowser.app
 
 import androidx.core.net.toUri
 import android.app.Activity
-import android.app.AlertDialog
+import android.app.Dialog
 import android.content.Intent
 import android.net.Uri
 import android.provider.OpenableColumns
@@ -13,8 +13,6 @@ import android.view.Gravity
 import android.view.View
 import android.view.WindowInsets
 import android.widget.EditText
-import android.widget.ArrayAdapter
-import android.widget.Spinner
 import android.widget.ImageView
 import android.widget.LinearLayout
 import android.widget.ScrollView
@@ -105,9 +103,8 @@ class UserScriptsActivity : MilaActivity() {
             return
         }
         scripts.forEachIndexed { index, script ->
-            val hostLabel = script.matches.take(2).joinToString(" · ").ifBlank { "Choose websites" }
             val row = MilaComponents.settingsToggleRow(
-                this, palette, script.name, script.enabled, hostLabel,
+                this, palette, script.name, script.enabled, "",
                 MilaComponents.HeaderAction(R.drawable.ic_edit, "Edit ${script.name}") { showEditor(script) }
             ) { checked ->
                 UserScriptStore.toggle(this@UserScriptsActivity, profileId, script.id, checked)
@@ -136,16 +133,24 @@ class UserScriptsActivity : MilaActivity() {
                 minLines = if (multiline) 3 else 1,
                 maxLines = if (multiline) 5 else 1
             )
-        val name = field("Name", current.name)
-        val matches = field("Run on — URL pattern or /regular expression/", current.matches.joinToString("\n"), true)
-        val excludes = field("Do not run on — optional", current.excludes.joinToString("\n"), true)
+        val name = field("", current.name)
+        val matches = field("", current.matches.joinToString("\n"), true)
+        val excludes = field("", current.excludes.joinToString("\n"), true)
         val runAtValues = listOf("document-start", "document-end", "document-idle")
-        val runAtSpinner = Spinner(this).apply {
-            adapter = ArrayAdapter(this@UserScriptsActivity, android.R.layout.simple_spinner_dropdown_item,
-                listOf("Document start", "Document end", "Document idle"))
-            setSelection(runAtValues.indexOf(UserScriptStore.normalizeRunAt(current.runAt)).coerceAtLeast(0))
+        val runAtLabels = listOf("Document start", "Document end", "Document idle")
+        var runAtIndex = runAtValues.indexOf(UserScriptStore.normalizeRunAt(current.runAt)).coerceAtLeast(0)
+        lateinit var runAtRow: LinearLayout
+        runAtRow = MilaComponents.settingsRow(this, palette, "Run timing", runAtLabels[runAtIndex]) { anchor ->
+            MilaSurfaceEngine.showSelection(
+                context = this, anchor = anchor, palette = palette, title = "Run timing",
+                labels = runAtLabels, selectedIndex = runAtIndex,
+                onSelect = { index ->
+                    runAtIndex = index
+                    runAtRow.findViewWithTag<android.widget.TextView>("mila_settings_value")?.text = runAtLabels[index]
+                }
+            )
         }
-        val code = field("JavaScript", current.code, true).apply {
+        val code = field("", current.code, true).apply {
             minLines = 8
             maxLines = 12
             typeface = android.graphics.Typeface.MONOSPACE
@@ -155,11 +160,13 @@ class UserScriptsActivity : MilaActivity() {
         }
         var enabledValue = current.enabled
         val enabledControl = MilaComponents.switchControl(this, palette, "Enabled", current.enabled) { enabledValue = it }
-        listOf("Name", "Websites and @include patterns", "Excluded websites", "Run timing", "JavaScript").forEach { panel.addView(UiKit.text(this, it, 12f, palette.muted, true).apply { setPadding(dp(2), dp(10), 0, dp(5)) }) }
+        listOf("Name", "Websites and @include patterns", "Excluded websites", "Run timing", "JavaScript").forEach {
+            panel.addView(UiKit.text(this, it, 12f, palette.muted, true).apply { setPadding(dp(2), dp(10), 0, dp(5)) })
+        }
         panel.addView(name, LinearLayout.LayoutParams(-1, dp(46)))
         panel.addView(matches, LinearLayout.LayoutParams(-1, dp(82)).apply { topMargin = dp(6) })
         panel.addView(excludes, LinearLayout.LayoutParams(-1, dp(72)).apply { topMargin = dp(6) })
-        panel.addView(runAtSpinner, LinearLayout.LayoutParams(-1, dp(46)).apply { topMargin = dp(6) })
+        panel.addView(runAtRow, LinearLayout.LayoutParams(-1, UiKit.touchTargetDp(this, 48)).apply { topMargin = dp(6) })
         panel.addView(code, LinearLayout.LayoutParams(-1, dp(190)).apply { topMargin = dp(6) })
         panel.addView(LinearLayout(this).apply {
             gravity = Gravity.CENTER_VERTICAL
@@ -167,74 +174,39 @@ class UserScriptsActivity : MilaActivity() {
             addView(enabledControl, LinearLayout.LayoutParams(dp(58), UiKit.touchTargetDp(this@UserScriptsActivity, 48)))
         }.apply { setPadding(0, dp(10), 0, 0) })
         val scroll = ScrollView(this).apply { overScrollMode = View.OVER_SCROLL_NEVER; addView(panel) }
-        val dialog = AlertDialog.Builder(this).setTitle(if (existing == null) "New script" else "Edit script")
-            .setView(scroll).setNegativeButton("Cancel", null).setPositiveButton("Save", null)
-            .setNeutralButton(if (existing == null) "" else "Delete", null).create()
-        dialog.setOnShowListener {
-            styleDialogWindow(dialog)
-            dialog.getButton(AlertDialog.BUTTON_POSITIVE).setTextColor(palette.accent)
-            dialog.getButton(AlertDialog.BUTTON_NEGATIVE).setTextColor(palette.muted)
-            dialog.getButton(AlertDialog.BUTTON_NEUTRAL)?.setTextColor(palette.accent)
-            dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener {
-                val matchList = matches.text.toString().lines().map { it.trim() }.filter { it.isNotBlank() }
-                val excludeList = excludes.text.toString().lines().map { it.trim() }.filter { it.isNotBlank() }
-                val source = code.text.toString().trim()
-                if (name.text.isNullOrBlank() || matchList.isEmpty() || source.isBlank()) {
-                    Toast.makeText(this, "Add a name, website and JavaScript code.", Toast.LENGTH_LONG).show(); return@setOnClickListener
-                }
-                if (matchList.any { !UserScriptStore.validMatch(it) } || excludeList.any { !UserScriptStore.validMatch(it) }) {
-                    Toast.makeText(this, "Use a URL pattern or a valid /regular expression/.", Toast.LENGTH_LONG).show(); return@setOnClickListener
-                }
-                UserScriptStore.save(this, profileId, current.copy(
-                    name = name.text.toString().trim(), matches = matchList, excludes = excludeList,
-                    code = source, enabled = enabledValue,
-                    runAt = runAtValues.getOrElse(runAtSpinner.selectedItemPosition) { "document-end" }
-                ))
-                dialog.dismiss(); render()
+        val actions = mutableListOf<MilaDialogAction>()
+        if (existing != null) actions += MilaDialogAction("Delete", destructive = true) { confirmDelete(existing) }
+        actions += MilaDialogAction("Cancel")
+        actions += MilaDialogAction("Save", primary = true, dismissOnClick = false) { dialog ->
+            val matchList = matches.text.toString().lines().map { it.trim() }.filter { it.isNotBlank() }
+            val excludeList = excludes.text.toString().lines().map { it.trim() }.filter { it.isNotBlank() }
+            val source = code.text.toString().trim()
+            if (name.text.isNullOrBlank() || matchList.isEmpty() || source.isBlank()) {
+                Toast.makeText(this, "Add a name, website and JavaScript code.", Toast.LENGTH_LONG).show()
+                return@MilaDialogAction
             }
-            if (existing == null) dialog.getButton(AlertDialog.BUTTON_NEUTRAL)?.visibility = View.GONE
-            else dialog.getButton(AlertDialog.BUTTON_NEUTRAL).setOnClickListener { dialog.dismiss(); confirmDelete(existing) }
+            if (matchList.any { !UserScriptStore.validMatch(it) } || excludeList.any { !UserScriptStore.validMatch(it) }) {
+                Toast.makeText(this, "Use a URL pattern or a valid /regular expression/.", Toast.LENGTH_LONG).show()
+                return@MilaDialogAction
+            }
+            UserScriptStore.save(this, profileId, current.copy(
+                name = name.text.toString().trim(), matches = matchList, excludes = excludeList,
+                code = source, enabled = enabledValue, runAt = runAtValues[runAtIndex]
+            ))
+            dialog.dismiss()
+            render()
         }
-        dialog.show()
-        styleDialogWindow(dialog)
+        MilaSurfaceEngine.showMilaDialog(
+            this, palette, if (existing == null) "New script" else "Edit script", scroll, actions,
+            maxWidthDp = 460, maxHeightFraction = 0.84f
+        )
     }
 
     private fun showScriptActions(script: UserScript) {
-        val panel = LinearLayout(this).apply {
-            orientation = LinearLayout.VERTICAL
-            setPadding(dp(12), dp(6), dp(12), dp(8))
-        }
-        lateinit var dialog: AlertDialog
-        listOf("Edit" to { showEditor(script) }, "Delete" to { confirmDelete(script) }).forEach { (label, action) ->
-            val row = LinearLayout(this).apply {
-                gravity = Gravity.CENTER_VERTICAL
-                minimumHeight = dp(48)
-                setPadding(dp(14), dp(8), dp(14), dp(8))
-                background = UiKit.shape(palette.surface, 14f, null, context = this@UserScriptsActivity)
-                addView(UiKit.text(this@UserScriptsActivity, label, 14f, palette.text, true))
-                setOnClickListener { dialog.dismiss(); action() }
-                UiKit.quiet(this)
-            }
-            panel.addView(row, LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = dp(5) })
-        }
-        dialog = AlertDialog.Builder(this).setTitle(script.name).setView(panel).setNegativeButton("Done", null).create()
-        showDialog(dialog)
-    }
-
-    private fun showDialog(dialog: AlertDialog) {
-        dialog.setOnShowListener {
-            styleDialogWindow(dialog)
-            listOf(AlertDialog.BUTTON_POSITIVE, AlertDialog.BUTTON_NEGATIVE, AlertDialog.BUTTON_NEUTRAL).forEach { which ->
-                dialog.getButton(which)?.setTextColor(palette.accent)
-            }
-        }
-        dialog.show()
-        MilaSurfaceEngine.showDialog(dialog, palette, this, 460)
-    }
-
-    private fun styleDialogWindow(dialog: AlertDialog) {
-        MilaSurfaceEngine.showDialog(dialog, palette, this, 460)
-        dialog.window?.setLayout((resources.displayMetrics.widthPixels - dp(28)).coerceAtMost(dp(460)), -2)
+        MilaSurfaceEngine.showMenu(this, list, palette, listOf(
+            UiKit.FloatingMenuItem("Edit", R.drawable.ic_edit, action = { showEditor(script) }),
+            UiKit.FloatingMenuItem("Delete", R.drawable.ic_delete, action = { confirmDelete(script) }, destructive = true)
+        ), widthDp = 238, maxHeightDp = 200, heading = script.name)
     }
 
     private fun importScript() {
@@ -302,21 +274,18 @@ class UserScriptsActivity : MilaActivity() {
         )
         val warnings = UserScriptStore.metadataWarnings(source)
         if (warnings.isEmpty()) showEditor(script) else {
-            val dialog = AlertDialog.Builder(this)
-                .setTitle("Some script features may not work")
-                .setMessage(warnings.joinToString("\\n"))
-                .setPositiveButton("Continue") { _, _ -> showEditor(script) }
-                .setNegativeButton("Cancel", null).create()
-            showDialog(dialog)
+            MilaSurfaceEngine.showMilaDialog(this, palette, "Some script features may not work", actions = listOf(
+                MilaDialogAction("Cancel"),
+                MilaDialogAction("Continue", primary = true) { showEditor(script) }
+            ))
         }
     }
 
     private fun confirmDelete(script: UserScript) {
-        val dialog = AlertDialog.Builder(this).setTitle("Delete " + script.name + "?")
-            .setNegativeButton("Cancel", null).setPositiveButton("Delete") { _, _ ->
-                UserScriptStore.remove(this, profileId, script.id); render()
-            }.create()
-        showDialog(dialog)
+        MilaSurfaceEngine.showConfirmDialog(this, palette, "Delete ${script.name}?", "Delete", destructive = true, onConfirm = {
+            UserScriptStore.remove(this, profileId, script.id)
+            render()
+        })
     }
 
     private fun profileName() = Profiles.all(this).firstOrNull { it.id == profileId }?.title ?: "Profile"

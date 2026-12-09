@@ -89,13 +89,9 @@ class SitePermissionsActivity : MilaActivity() {
                     card.addView(View(this).apply { setBackgroundColor(palette.outline) },
                         LinearLayout.LayoutParams(-1, UiKit.dp(this@SitePermissionsActivity, 1)))
                 }
-                val subtitle = buildList {
-                    add(if (entry.allowed) "Allowed" else "Blocked")
-                    if (profileId == null) add(profile.title)
-                }.joinToString(" · ")
                 val row = MilaComponents.settingsToggleRow(
                     this@SitePermissionsActivity, palette, capabilityLabel(entry.capability), entry.allowed,
-                    subtitle,
+                    "",
                     MilaComponents.HeaderAction(R.drawable.ic_close,
                         "Forget ${entry.capability} permission for ${entry.origin}") {
                         SitePermissionStore.remove(this@SitePermissionsActivity, profile.id, entry.origin, entry.capability)
@@ -123,17 +119,10 @@ class SitePermissionsActivity : MilaActivity() {
     }
 
     private fun confirmReset() {
-        val dialog = android.app.AlertDialog.Builder(this)
-            .setTitle("Reset site permissions?")
-            .setMessage("Saved allow and block decisions will be removed. Sites will ask again next time.")
-            .setNegativeButton("Cancel", null)
-            .setPositiveButton("Reset") { _, _ ->
-                val profiles = profileId?.let { id -> Profiles.all(this).filter { it.id == id } } ?: Profiles.all(this)
-                profiles.forEach { profile -> SitePermissionStore.clearProfile(this, profile.id) }
-                renderEntries()
-            }
-            .create()
-        dialog.show()
-        MilaSurfaceEngine.showDialog(dialog, palette, this, 440)
+        MilaSurfaceEngine.showConfirmDialog(this, palette, "Reset site permissions?", "Reset", destructive = true, onConfirm = {
+            val profiles = profileId?.let { id -> Profiles.all(this).filter { it.id == id } } ?: Profiles.all(this)
+            profiles.forEach { profile -> SitePermissionStore.clearProfile(this, profile.id) }
+            renderEntries()
+        })
     }
 }

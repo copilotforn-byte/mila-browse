@@ -4,7 +4,7 @@ import androidx.core.graphics.drawable.toDrawable
 import androidx.core.net.toUri
 import android.Manifest
 import android.app.Activity
-import android.app.AlertDialog
+import android.app.Dialog
 import android.content.Context
 import android.content.res.Configuration
 import android.content.ClipData
@@ -335,16 +335,10 @@ open class BrowserActivity : MilaActivity(), ProfileSessionOwner {
         // adaptive launcher icon supplies a white tile.
         window.setBackgroundDrawable(Color.BLACK.toDrawable())
         val root = FrameLayout(this).apply { setBackgroundColor(Color.BLACK) }
-        val mark = ImageView(this).apply {
-            setImageResource(R.drawable.mila_browse_logo)
-            imageTintList = null
-            background = Color.TRANSPARENT.toDrawable()
-            clipToOutline = false
-            scaleType = ImageView.ScaleType.FIT_CENTER
-            setPadding(0, 0, 0, 0)
-            contentDescription = ""
-        }
-        root.addView(mark, FrameLayout.LayoutParams(dp(78), dp(78), Gravity.CENTER))
+        val mark = UiKit.brandLogo(this).apply { contentDescription = "" }
+        root.addView(mark, FrameLayout.LayoutParams(
+            dp(MilaDesignTokens.Size.BRAND_LOGO_SIZE), dp(MilaDesignTokens.Size.BRAND_LOGO_SIZE), Gravity.CENTER
+        ))
         profileLoadingOverlay = root
         setContentView(root)
     }
@@ -353,15 +347,10 @@ open class BrowserActivity : MilaActivity(), ProfileSessionOwner {
         setBackgroundColor(Color.BLACK)
         isClickable = true
         isFocusable = true
-        addView(ImageView(this@BrowserActivity).apply {
-            setImageResource(R.drawable.mila_browse_logo)
-            imageTintList = null
-            background = Color.TRANSPARENT.toDrawable()
-            clipToOutline = false
-            scaleType = ImageView.ScaleType.FIT_CENTER
-            setPadding(0, 0, 0, 0)
-            contentDescription = ""
-        }, FrameLayout.LayoutParams(dp(78), dp(78), Gravity.CENTER))
+        addView(UiKit.brandLogo(this@BrowserActivity).apply { contentDescription = "" },
+            FrameLayout.LayoutParams(
+                dp(MilaDesignTokens.Size.BRAND_LOGO_SIZE), dp(MilaDesignTokens.Size.BRAND_LOGO_SIZE), Gravity.CENTER
+            ))
     }
 
     private fun hideProfileLoadingOverlay() {
@@ -1418,32 +1407,23 @@ open class BrowserActivity : MilaActivity(), ProfileSessionOwner {
         }
         panel.addView(titleInput, LinearLayout.LayoutParams(-1, dp(48)).apply { bottomMargin = dp(10) })
         panel.addView(urlInput, LinearLayout.LayoutParams(-1, dp(48)))
-        lateinit var dialog: AlertDialog
-        dialog = AlertDialog.Builder(this).setTitle("Add to Quick access").setView(panel)
-            .setNegativeButton("Cancel", null).setPositiveButton("Save", null).create()
-        dialog.setOnShowListener {
-            dialog.window?.setWindowAnimations(if (AppPrefs.bool(this, "app_animations_enabled", true)) R.style.MilaWindowAnimations else 0)
-            dialog.getButton(AlertDialog.BUTTON_POSITIVE).setTextColor(palette.accent)
-            dialog.getButton(AlertDialog.BUTTON_NEGATIVE).setTextColor(palette.muted)
-            dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener {
+        lateinit var dialog: Dialog
+        dialog = MilaSurfaceEngine.showMilaDialog(this, palette, "Add to Quick access", panel, listOf(
+            MilaDialogAction("Cancel"),
+            MilaDialogAction("Save", primary = true, dismissOnClick = false) { activeDialog ->
                 var url = urlInput.text.toString().trim()
                 if (url.isNotBlank() && !url.matches(Regex("^[a-zA-Z][a-zA-Z0-9+.-]*://.*"))) url = "https://$url"
-                val uri = runCatching { url.toUri() }.getOrNull()
-                val parsed = uri ?: run {
+                val parsed = runCatching { url.toUri() }.getOrNull()
+                if (parsed == null || parsed.scheme !in listOf("http", "https") || parsed.host.isNullOrBlank()) {
                     urlInput.error = "Enter a valid website address"
-                    return@setOnClickListener
+                    return@MilaDialogAction
                 }
-                if (parsed.scheme !in listOf("http", "https") || parsed.host.isNullOrBlank()) {
-                    urlInput.error = "Enter a valid website address"
-                    return@setOnClickListener
-                }
-                Profiles.addQuickLink(this, profileId, titleInput.text.toString().ifBlank { parsed.host.orEmpty().removePrefix("www.") }, parsed.toString())
-                dialog.dismiss()
+                Profiles.addQuickLink(this, profileId,
+                    titleInput.text.toString().ifBlank { parsed.host.orEmpty().removePrefix("www.") }, parsed.toString())
+                activeDialog.dismiss()
                 refreshHome(tab)
             }
-        }
-        showBrowserDialog(dialog)
-        dialog.window?.setLayout((resources.displayMetrics.widthPixels - dp(30)).coerceAtMost(dp(430)), -2)
+        ), maxWidthDp = 430)
     }
 
     private fun showShortcutActions(tab: BrowserTab, url: String) {
@@ -1461,14 +1441,15 @@ open class BrowserActivity : MilaActivity(), ProfileSessionOwner {
                     background = UiKit.inputBackground(this@BrowserActivity, palette, 14f)
             backgroundTintList = android.content.res.ColorStateList.valueOf(android.graphics.Color.TRANSPARENT)
                 }
-                val dialog = AlertDialog.Builder(this).setTitle("Rename website").setView(field)
-                    .setNegativeButton("Cancel", null).setPositiveButton("Save") { _, _ ->
+                MilaSurfaceEngine.showMilaDialog(this, palette, "Rename website", field, listOf(
+                    MilaDialogAction("Cancel"),
+                    MilaDialogAction("Save", primary = true) {
                         val latest = Profiles.quickLinks(this, profileId).filterNot { it.url == url }.toMutableList()
                         latest.add(0, Profiles.QuickLink(field.text.toString().trim().ifBlank { current.title }, url))
                         Profiles.saveQuickLinks(this, profileId, latest)
                         refreshHome(tab)
-                    }.create()
-                showBrowserDialog(dialog)
+                    }
+                ), maxWidthDp = 430)
             },
             "Remove from Quick access" to {
                 Profiles.removeQuickLink(this, profileId, url)
@@ -1524,11 +1505,6 @@ open class BrowserActivity : MilaActivity(), ProfileSessionOwner {
         }, heading = title)
     }
 
-    private fun showBrowserDialog(dialog: AlertDialog) {
-        if (!dialog.isShowing) dialog.show()
-        MilaSurfaceEngine.showDialog(dialog, palette, this, 460)
-    }
-
     private fun navigateFromHome(tab: BrowserTab, raw: String) {
         // The built-in start page is a transient new-tab surface, not a browser history
         // destination. Clear it after the target document commits so Back never revives
@@ -1548,19 +1524,13 @@ open class BrowserActivity : MilaActivity(), ProfileSessionOwner {
             true -> requestAndroidGeolocation(origin, callback)
             null -> {
                 val host = SitePermissionStore.normalizeOrigin(origin).ifBlank { origin }
-                val dialog = AlertDialog.Builder(this)
-                    .setTitle("Allow location?")
-                    .setMessage("$host wants to access your location.")
-                    .setNegativeButton("Block") { _, _ ->
+                MilaSurfaceEngine.showMilaDialog(this, palette, "Allow location?", actions = listOf(
+                    MilaDialogAction("Block", destructive = true, onClick = {
                         if (!isPrivateSession) SitePermissionStore.set(this, profileId, origin, "location", false)
                         callback.invoke(origin, false, false)
-                    }
-                    .setPositiveButton("Allow") { _, _ ->
-                        requestAndroidGeolocation(origin, callback)
-                    }
-                    .setOnCancelListener { callback.invoke(origin, false, false) }
-                    .create()
-                showBrowserDialog(dialog)
+                    }),
+                    MilaDialogAction("Allow", primary = true) { requestAndroidGeolocation(origin, callback) }
+                ), onCancel = { callback.invoke(origin, false, false) })
             }
         }
     }
@@ -1606,17 +1576,13 @@ open class BrowserActivity : MilaActivity(), ProfileSessionOwner {
             return
         }
         val capabilityText = capabilities.joinToString(" and ") { it }
-        val dialog = AlertDialog.Builder(this)
-            .setTitle("Allow $capabilityText?")
-            .setMessage("${SitePermissionStore.normalizeOrigin(origin).ifBlank { origin }} wants to use $capabilityText.")
-            .setNegativeButton("Block") { _, _ ->
+        MilaSurfaceEngine.showMilaDialog(this, palette, "Allow $capabilityText?", actions = listOf(
+            MilaDialogAction("Block", destructive = true, onClick = {
                 if (!isPrivateSession) capabilities.forEach { SitePermissionStore.set(this, profileId, origin, it, false) }
                 request.deny()
-            }
-            .setPositiveButton("Allow") { _, _ -> grantWebMediaPermission(request, origin, capabilities) }
-            .setOnCancelListener { request.deny() }
-            .create()
-        showBrowserDialog(dialog)
+            }),
+            MilaDialogAction("Allow", primary = true) { grantWebMediaPermission(request, origin, capabilities) }
+        ), onCancel = { request.deny() })
     }
 
     private fun grantWebMediaPermission(request: PermissionRequest, origin: String, capabilities: Set<String>) {
@@ -2479,10 +2445,9 @@ open class BrowserActivity : MilaActivity(), ProfileSessionOwner {
         val panel = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(dp(12), dp(8), dp(12), dp(10)) }
         if (files.isEmpty()) {
             panel.addView(UiKit.text(this, "No offline pages yet", 15f, palette.text, true).apply { gravity = Gravity.CENTER; setPadding(0, dp(28), 0, dp(8)) })
-            panel.addView(UiKit.text(this, "Save a page from the More menu to read it without internet", 12f, palette.muted).apply { gravity = Gravity.CENTER; setPadding(dp(18), 0, dp(18), dp(26)) })
         }
         val scroll = android.widget.ScrollView(this).apply { overScrollMode = View.OVER_SCROLL_NEVER; isVerticalScrollBarEnabled = false }
-        lateinit var dialog: AlertDialog
+        lateinit var dialog: Dialog
         files.forEach { file ->
             val row = LinearLayout(this).apply {
                 orientation = LinearLayout.HORIZONTAL
@@ -2525,10 +2490,8 @@ open class BrowserActivity : MilaActivity(), ProfileSessionOwner {
             panel.addView(row, LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = dp(7) })
         }
         scroll.addView(panel)
-        dialog = AlertDialog.Builder(this).setTitle("Offline pages · ${files.size}")
-            .setView(scroll).setNegativeButton("Done", null).create()
-        showBrowserDialog(dialog)
-        dialog.window?.setLayout((resources.displayMetrics.widthPixels - dp(28)).coerceAtMost(dp(470)), dp(480).coerceAtMost(resources.displayMetrics.heightPixels - dp(120)))
+        dialog = MilaSurfaceEngine.showMilaDialog(this, palette, "Offline pages · ${files.size}", scroll,
+            listOf(MilaDialogAction("Done")), maxWidthDp = 470, maxHeightFraction = 0.82f)
     }
 
     private fun showTabs() {
@@ -2695,13 +2658,9 @@ open class BrowserActivity : MilaActivity(), ProfileSessionOwner {
             setPadding(dp(14), dp(11), dp(14), dp(11))
             background = UiKit.inputBackground(this@BrowserActivity, palette, 13f)
         }
-        val dialog = AlertDialog.Builder(this).setTitle("New tab group").setView(input)
-            .setNegativeButton("Cancel", null)
-            .setPositiveButton("Create", null).create()
-        dialog.setOnShowListener {
-            dialog.getButton(AlertDialog.BUTTON_POSITIVE).setTextColor(palette.accent)
-            dialog.getButton(AlertDialog.BUTTON_NEGATIVE).setTextColor(palette.muted)
-            dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener {
+        MilaSurfaceEngine.showMilaDialog(this, palette, "New tab group", input, listOf(
+            MilaDialogAction("Cancel"),
+            MilaDialogAction("Create", primary = true, dismissOnClick = false) { activeDialog ->
                 val name = input.text.toString().trim().take(32)
                 when {
                     name.isBlank() -> Toast.makeText(this, "Enter a group name", Toast.LENGTH_SHORT).show()
@@ -2709,14 +2668,12 @@ open class BrowserActivity : MilaActivity(), ProfileSessionOwner {
                         Toast.makeText(this, "That group already exists", Toast.LENGTH_SHORT).show()
                     else -> {
                         BrowserTabLibrary.setGroup(this, profileId, tab.sessionId, name)
-                        dialog.dismiss()
+                        activeDialog.dismiss()
                         refreshTabList()
                     }
                 }
             }
-        }
-        showBrowserDialog(dialog)
-        dialog.window?.setLayout((resources.displayMetrics.widthPixels - dp(44)).coerceAtMost(dp(420)), -2)
+        ), maxWidthDp = 420)
     }
 
     private fun showRecentlyClosedTabs() {
@@ -2734,7 +2691,7 @@ open class BrowserActivity : MilaActivity(), ProfileSessionOwner {
             overScrollMode = View.OVER_SCROLL_NEVER
             isVerticalScrollBarEnabled = false
         }
-        lateinit var dialog: AlertDialog
+        lateinit var dialog: Dialog
         entries.forEach { entry ->
             val host = runCatching { entry.url.toUri().host?.removePrefix("www.").orEmpty() }.getOrDefault("")
             val title = entry.title.ifBlank { host.ifBlank { entry.url } }
@@ -2747,9 +2704,6 @@ open class BrowserActivity : MilaActivity(), ProfileSessionOwner {
                 val labels = LinearLayout(this@BrowserActivity).apply { orientation = LinearLayout.VERTICAL }
                 labels.addView(UiKit.text(this@BrowserActivity, title.take(54), 13f, palette.text, true).apply {
                     maxLines = 1; ellipsize = android.text.TextUtils.TruncateAt.END
-                })
-                labels.addView(UiKit.text(this@BrowserActivity, host.ifBlank { entry.url }, 10.5f, palette.muted).apply {
-                    maxLines = 1; ellipsize = android.text.TextUtils.TruncateAt.END; setPadding(0, dp(3), 0, 0)
                 })
                 addView(labels, LinearLayout.LayoutParams(0, -2, 1f))
                 addView(UiKit.iconButton(this@BrowserActivity, R.drawable.ic_close, palette, "Forget recently closed tab", 34) {
@@ -2766,23 +2720,12 @@ open class BrowserActivity : MilaActivity(), ProfileSessionOwner {
             panel.addView(row, LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = dp(6) })
         }
         scroll.addView(panel)
-        dialog = AlertDialog.Builder(this).setTitle("Recently closed · ${entries.size}")
-            .setView(scroll).setNeutralButton("Clear", null).setNegativeButton("Done", null).create()
-        dialog.setOnShowListener {
-            dialog.window?.apply {
-                setWindowAnimations(if (AppPrefs.bool(this@BrowserActivity, "app_animations_enabled", true)) R.style.MilaWindowAnimations else 0)
-                setBackgroundDrawable(UiKit.shape(palette.surface, 22f, null, context = this@BrowserActivity))
-                setLayout((resources.displayMetrics.widthPixels - dp(28)).coerceAtMost(dp(470)),
-                    dp(460).coerceAtMost(resources.displayMetrics.heightPixels - dp(100)))
-            }
-            dialog.getButton(AlertDialog.BUTTON_NEUTRAL).setTextColor(palette.accent)
-            dialog.getButton(AlertDialog.BUTTON_NEGATIVE).setTextColor(palette.muted)
-            dialog.getButton(AlertDialog.BUTTON_NEUTRAL).setOnClickListener {
+        dialog = MilaSurfaceEngine.showMilaDialog(this, palette, "Recently closed · ${entries.size}", scroll, listOf(
+            MilaDialogAction("Clear", destructive = true) {
                 BrowserTabLibrary.clearRecentlyClosed(this, profileId)
-                dialog.dismiss()
-            }
-        }
-        showBrowserDialog(dialog)
+            },
+            MilaDialogAction("Done")
+        ), maxWidthDp = 470, maxHeightFraction = 0.76f)
     }
 
     private fun restoreClosedTab(entry: ClosedBrowserTab) {
@@ -3112,7 +3055,7 @@ open class BrowserActivity : MilaActivity(), ProfileSessionOwner {
         val bookmarkEntries = if (!history) BookmarkFoldersStore.list(this, profileId, bookmarkFolderFilter) else emptyList()
         val entries = if (history) historyEntries.map { it.url } else bookmarkEntries.map { it.url }
         val panel = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(dp(12), dp(8), dp(12), dp(10)) }
-        lateinit var dialog: AlertDialog
+        lateinit var dialog: Dialog
 
         if (!history) {
             val folderScroller = android.widget.HorizontalScrollView(this).apply {
@@ -3184,11 +3127,6 @@ open class BrowserActivity : MilaActivity(), ProfileSessionOwner {
                 labels.addView(UiKit.text(this@BrowserActivity, pageTitle, 13.5f, palette.text, true).apply {
                     maxLines = 1; ellipsize = android.text.TextUtils.TruncateAt.END
                 })
-                val detail = if (bookmark?.folder?.let { it != BookmarkFoldersStore.DEFAULT_FOLDER } == true)
-                    "${host.ifBlank { url }} · ${bookmark.folder}" else host.ifBlank { url }
-                labels.addView(UiKit.text(this@BrowserActivity, detail, 10.8f, palette.muted).apply {
-                    setPadding(0, dp(4), 0, 0); maxLines = 1; ellipsize = android.text.TextUtils.TruncateAt.END
-                })
                 addView(labels, LinearLayout.LayoutParams(0, -2, 1f))
                 if (!history) addView(UiKit.iconButton(this@BrowserActivity, R.drawable.ic_folder, palette, "Move bookmark to folder", 34) {
                     showBookmarkFolderPicker(url) {
@@ -3212,34 +3150,26 @@ open class BrowserActivity : MilaActivity(), ProfileSessionOwner {
             panel.addView(row, LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = dp(7) })
         }
         scroll.addView(panel)
-        dialog = AlertDialog.Builder(this).setTitle(if (history) "History · ${entries.size}" else "Bookmarks · ${entries.size}")
-            .setView(scroll)
-            .setNeutralButton(if (history) "Clear history" else "Bookmark tools", null)
-            .setNegativeButton("Done", null).create()
-        dialog.setOnShowListener {
-            dialog.window?.apply {
-                setWindowAnimations(if (AppPrefs.bool(this@BrowserActivity, "app_animations_enabled", true)) R.style.MilaWindowAnimations else 0)
-                setBackgroundDrawable(UiKit.shape(palette.surface, 23f, null, context = this@BrowserActivity))
-                setLayout((resources.displayMetrics.widthPixels - dp(28)).coerceAtMost(dp(470)), dp(480).coerceAtMost(resources.displayMetrics.heightPixels - dp(120)))
-            }
-            listOf(AlertDialog.BUTTON_NEUTRAL, AlertDialog.BUTTON_NEGATIVE).forEach { which -> dialog.getButton(which)?.setTextColor(palette.accent) }
-            dialog.getButton(AlertDialog.BUTTON_NEUTRAL).setOnClickListener {
-                dialog.dismiss()
-                window.decorView.post {
-                    if (!isFinishing && !isDestroyed) {
-                        if (history) {
-                            val clearDialog = AlertDialog.Builder(this).setTitle("Clear history?")
-                                .setNegativeButton("Cancel", null).setPositiveButton("Clear") { _, _ ->
-                                    Profiles.clearHistory(this, profileId)
-                                    Toast.makeText(this, "History cleared", Toast.LENGTH_SHORT).show()
-                                }.create()
-                            showBrowserDialog(clearDialog)
-                        } else showBookmarkTools()
+        val primaryAction = if (history) "Clear history" else "Bookmark tools"
+        dialog = MilaSurfaceEngine.showMilaDialog(this, palette,
+            if (history) "History · ${entries.size}" else "Bookmarks · ${entries.size}",
+            scroll,
+            listOf(
+                MilaDialogAction(primaryAction, primary = true, destructive = history) {
+                    window.decorView.post {
+                        if (!isFinishing && !isDestroyed) {
+                            if (history) {
+                                MilaSurfaceEngine.showConfirmDialog(this, palette, "Clear history?", "Clear",
+                                    destructive = true, onConfirm = {
+                                        Profiles.clearHistory(this, profileId)
+                                        Toast.makeText(this, "History cleared", Toast.LENGTH_SHORT).show()
+                                    })
+                            } else showBookmarkTools()
+                        }
                     }
-                }
-            }
-        }
-        showBrowserDialog(dialog)
+                },
+                MilaDialogAction("Done")
+            ), maxWidthDp = 470, maxHeightFraction = 0.78f)
     }
 
     private fun showBookmarkTools() {
@@ -3285,19 +3215,16 @@ open class BrowserActivity : MilaActivity(), ProfileSessionOwner {
             setPadding(dp(14), dp(11), dp(14), dp(11))
             background = UiKit.inputBackground(this@BrowserActivity, palette, 13f)
         }
-        val dialog = AlertDialog.Builder(this).setTitle("New bookmark folder").setView(input)
-            .setNegativeButton("Cancel", null).setPositiveButton("Create", null).create()
-        dialog.setOnShowListener {
-            dialog.getButton(AlertDialog.BUTTON_POSITIVE).setTextColor(palette.accent)
-            dialog.getButton(AlertDialog.BUTTON_NEGATIVE).setTextColor(palette.muted)
-            dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener {
+        MilaSurfaceEngine.showMilaDialog(this, palette, "New bookmark folder", input, listOf(
+            MilaDialogAction("Cancel"),
+            MilaDialogAction("Create", primary = true, dismissOnClick = false) { activeDialog ->
                 val name = input.text.toString().trim()
                 if (name.isBlank()) Toast.makeText(this, "Enter a folder name", Toast.LENGTH_SHORT).show()
                 else {
                     val created = BookmarkFoldersStore.createFolder(this, profileId, name)
                     if (created == null) Toast.makeText(this, "That folder already exists", Toast.LENGTH_SHORT).show()
                     else {
-                        dialog.dismiss()
+                        activeDialog.dismiss()
                         if (onCreated != null) onCreated(created)
                         else {
                             bookmarkFolderFilter = created
@@ -3306,15 +3233,13 @@ open class BrowserActivity : MilaActivity(), ProfileSessionOwner {
                     }
                 }
             }
-        }
-        showBrowserDialog(dialog)
-        dialog.window?.setLayout((resources.displayMetrics.widthPixels - dp(44)).coerceAtMost(dp(420)), -2)
+        ), maxWidthDp = 420)
     }
 
     private fun showBookmarkFoldersManager() {
         val folders = BookmarkFoldersStore.folders(this, profileId)
         val panel = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(dp(12), dp(8), dp(12), dp(10)) }
-        lateinit var dialog: AlertDialog
+        lateinit var dialog: Dialog
         folders.forEach { folder ->
             val count = BookmarkFoldersStore.list(this, profileId, folder).size
             val row = LinearLayout(this).apply {
@@ -3323,9 +3248,6 @@ open class BrowserActivity : MilaActivity(), ProfileSessionOwner {
                 setPadding(dp(9), dp(5), dp(5), dp(5))
                 val label = LinearLayout(this@BrowserActivity).apply { orientation = LinearLayout.VERTICAL }
                 label.addView(UiKit.text(this@BrowserActivity, folder, 13f, palette.text, true))
-                label.addView(UiKit.text(this@BrowserActivity, "$count bookmarks", 10.5f, palette.muted).apply {
-                    setPadding(0, dp(3), 0, 0)
-                })
                 addView(label, LinearLayout.LayoutParams(0, -2, 1f))
                 if (folder != BookmarkFoldersStore.DEFAULT_FOLDER) {
                     addView(UiKit.iconButton(this@BrowserActivity, R.drawable.ic_edit, palette, "Rename folder", 34) {
@@ -3333,17 +3255,15 @@ open class BrowserActivity : MilaActivity(), ProfileSessionOwner {
                         window.decorView.post { if (!isFinishing && !isDestroyed) renameBookmarkFolder(folder) }
                     })
                     addView(UiKit.iconButton(this@BrowserActivity, R.drawable.ic_delete, palette, "Delete folder", 34) {
-                        val confirm = AlertDialog.Builder(this@BrowserActivity)
-                            .setTitle("Delete $folder?")
-                            .setMessage("Bookmarks in this folder will move to ${BookmarkFoldersStore.DEFAULT_FOLDER}.")
-                            .setNegativeButton("Cancel", null)
-                            .setPositiveButton("Delete") { _, _ ->
+                        MilaSurfaceEngine.showConfirmDialog(
+                            this@BrowserActivity, palette, "Delete $folder?", "Delete", destructive = true,
+                            onConfirm = {
                                 BookmarkFoldersStore.deleteFolder(this@BrowserActivity, profileId, folder)
                                 if (bookmarkFolderFilter == folder) bookmarkFolderFilter = null
                                 dialog.dismiss()
                                 window.decorView.post { if (!isFinishing && !isDestroyed) showBookmarkFoldersManager() }
-                            }.create()
-                        showBrowserDialog(confirm)
+                            }
+                        )
                     })
                 }
                 UiKit.quiet(this)
@@ -3351,22 +3271,12 @@ open class BrowserActivity : MilaActivity(), ProfileSessionOwner {
             panel.addView(row)
         }
         val scroll = android.widget.ScrollView(this).apply { addView(panel); overScrollMode = View.OVER_SCROLL_NEVER }
-        dialog = AlertDialog.Builder(this).setTitle("Bookmark folders")
-            .setView(scroll).setPositiveButton("New folder", null).setNegativeButton("Done", null).create()
-        dialog.setOnShowListener {
-            dialog.window?.apply {
-                setWindowAnimations(if (AppPrefs.bool(this@BrowserActivity, "app_animations_enabled", true)) R.style.MilaWindowAnimations else 0)
-                setBackgroundDrawable(UiKit.shape(palette.surface, 22f, null, context = this@BrowserActivity))
-                setLayout((resources.displayMetrics.widthPixels - dp(28)).coerceAtMost(dp(460)), dp(430).coerceAtMost(resources.displayMetrics.heightPixels - dp(100)))
-            }
-            dialog.getButton(AlertDialog.BUTTON_POSITIVE).setTextColor(palette.accent)
-            dialog.getButton(AlertDialog.BUTTON_NEGATIVE).setTextColor(palette.muted)
-            dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener {
-                dialog.dismiss()
+        dialog = MilaSurfaceEngine.showMilaDialog(this, palette, "Bookmark folders", scroll, listOf(
+            MilaDialogAction("New folder", primary = true) {
                 createBookmarkFolder()
-            }
-        }
-        showBrowserDialog(dialog)
+            },
+            MilaDialogAction("Done")
+        ), maxWidthDp = 460, maxHeightFraction = 0.76f)
     }
 
     private fun renameBookmarkFolder(oldName: String) {
@@ -3377,19 +3287,17 @@ open class BrowserActivity : MilaActivity(), ProfileSessionOwner {
             setPadding(dp(14), dp(11), dp(14), dp(11))
             background = UiKit.inputBackground(this@BrowserActivity, palette, 13f)
         }
-        val dialog = AlertDialog.Builder(this).setTitle("Rename folder").setView(input)
-            .setNegativeButton("Cancel", null).setPositiveButton("Save", null).create()
-        dialog.setOnShowListener {
-            dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener {
+        MilaSurfaceEngine.showMilaDialog(this, palette, "Rename folder", input, listOf(
+            MilaDialogAction("Cancel"),
+            MilaDialogAction("Save", primary = true, dismissOnClick = false) { activeDialog ->
                 val name = input.text.toString().trim()
                 if (BookmarkFoldersStore.renameFolder(this, profileId, oldName, name)) {
                     if (bookmarkFolderFilter == oldName) bookmarkFolderFilter = name.take(32)
-                    dialog.dismiss()
+                    activeDialog.dismiss()
                     showBookmarkFoldersManager()
                 } else Toast.makeText(this, "Choose a different folder name", Toast.LENGTH_SHORT).show()
             }
-        }
-        showBrowserDialog(dialog)
+        ), maxWidthDp = 420)
     }
 
     private fun showBookmarkFolderPicker(url: String, onDone: () -> Unit) {
@@ -3484,13 +3392,14 @@ open class BrowserActivity : MilaActivity(), ProfileSessionOwner {
 
     private fun findInPage() {
         val input = EditText(this).apply { setSingleLine(true); hint = "Find text" }
-        val dialog = AlertDialog.Builder(this).setTitle("Find in page").setView(input)
-            .setNegativeButton("Close", null).setPositiveButton("Find") { _, _ ->
+        MilaSurfaceEngine.showMilaDialog(this, palette, "Find in page", input, listOf(
+            MilaDialogAction("Close"),
+            MilaDialogAction("Clear") { activeTab?.view?.clearMatches() },
+            MilaDialogAction("Find", primary = true) {
                 val query = input.text.toString().trim()
                 if (query.isNotEmpty()) activeTab?.view?.findAllAsync(query)
-            }.setNeutralButton("Clear") { _, _ -> activeTab?.view?.clearMatches() }
-            .create()
-        showBrowserDialog(dialog)
+            }
+        ), maxWidthDp = 420)
     }
 
     private fun showDownloads() {
@@ -3690,13 +3599,12 @@ open class BrowserActivity : MilaActivity(), ProfileSessionOwner {
         val clean = url.trim()
         if (clean.isBlank()) return false
         if (!confirmed && AppPrefs.bool(this, "confirm_external_links", true)) {
-            val dialog = AlertDialog.Builder(this)
-                .setTitle("Open another app?")
-                .setMessage("This link will leave Mila Browse and open an installed app.")
-                .setNegativeButton("Stay here", null)
-                .setPositiveButton("Open") { _, _ -> openExternalUrl(clean, forceChooser = forceChooser, confirmed = true) }
-                .create()
-            showBrowserDialog(dialog)
+            MilaSurfaceEngine.showMilaDialog(this, palette, "Open another app?", actions = listOf(
+                MilaDialogAction("Stay here"),
+                MilaDialogAction("Open", primary = true) {
+                    openExternalUrl(clean, forceChooser = forceChooser, confirmed = true)
+                }
+            ))
             return true
         }
         return try {

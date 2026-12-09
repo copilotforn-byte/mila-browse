@@ -24,5 +24,5 @@ internal object MilaColorEngine {
     fun normalizeTintIndex(index: Int): Int = index.coerceIn(TINT_LEVELS.indices)
 
     val TINT_NAMES = arrayOf("Soft", "Medium", "Strong", "Extra strong")
-    private val TINT_LEVELS = floatArrayOf(0.10f, 0.38f, 0.68f, 0.84f)
+    private val TINT_LEVELS = floatArrayOf(0.10f, 0.36f, 0.70f, 1.00f)
 }

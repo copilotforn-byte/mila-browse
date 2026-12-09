@@ -2,7 +2,6 @@ package com.milagrobrowser.app
 
 import androidx.core.net.toUri
 import android.app.Activity
-import android.app.AlertDialog
 import android.net.Uri
 import android.view.Gravity
 import android.view.View
@@ -60,14 +59,13 @@ object ProfileFaviconDialog {
         }
         previewRow.addView(fetch, LinearLayout.LayoutParams(0, UiKit.touchTargetDp(activity, 42), 1f))
         panel.addView(previewRow, LinearLayout.LayoutParams(-1, UiKit.dp(activity, 58)).apply { topMargin = UiKit.dp(activity, 10) })
-        val dialog = AlertDialog.Builder(activity).setTitle("Add page favicon").setView(panel)
-            .setNegativeButton("Cancel", null).setPositiveButton("Save", null).create()
-        dialog.setOnShowListener {
-            dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener {
+        MilaSurfaceEngine.showMilaDialog(activity, palette, "Add page favicon", panel, listOf(
+            MilaDialogAction("Cancel"),
+            MilaDialogAction("Save", primary = true, dismissOnClick = false) { dialog ->
                 val cleanTitle = title.text.toString().trim()
                 val iconUrl = faviconUrl()
-                if (cleanTitle.isBlank()) { title.error = "Enter a page title"; return@setOnClickListener }
-                if (iconUrl == null) { url.error = "Enter a valid website address"; return@setOnClickListener }
+                if (cleanTitle.isBlank()) { title.error = "Enter a page title"; return@MilaDialogAction }
+                if (iconUrl == null) { url.error = "Enter a valid website address"; return@MilaDialogAction }
                 ProfileImageLoader.load(activity, iconUrl, preview, placeholderTint = palette.accent) { loaded ->
                     if (!loaded) preview.setImageResource(R.drawable.ic_public)
                 }
@@ -75,8 +73,6 @@ object ProfileFaviconDialog {
                 dialog.dismiss()
                 onSaved()
             }
-        }
-        dialog.show()
-        MilaSurfaceEngine.showDialog(dialog, palette, activity, 440)
+        ), maxWidthDp = 440)
     }
 }

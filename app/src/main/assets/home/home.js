@@ -128,12 +128,12 @@
 
   function applyTheme() {
     const accent = /^#[0-9a-f]{6}$/i.test(state.accent || '') ? state.accent : '#20a88f';
-    const strength = Math.max(0.10, Math.min(0.85, Number(state.accentStrength) || 0.26));
+    const strength = Math.max(0.10, Math.min(1.00, Number(state.accentStrength) || 0.26));
     document.documentElement.style.setProperty('--accent', accent);
     document.documentElement.style.setProperty('--accent-ink', /^#[0-9a-f]{6}$/i.test(state.accentForeground || '') ? state.accentForeground : '#ffffff');
-    document.documentElement.style.setProperty('--panel-tint', (strength * 24).toFixed(1) + '%');
-    document.documentElement.style.setProperty('--border-tint', (strength * 42).toFixed(1) + '%');
-    document.documentElement.style.setProperty('--background-tint', (strength * 12).toFixed(1) + '%');
+    document.documentElement.style.setProperty('--panel-tint', (strength * 44).toFixed(1) + '%');
+    document.documentElement.style.setProperty('--border-tint', (strength * 68).toFixed(1) + '%');
+    document.documentElement.style.setProperty('--background-tint', (strength * 20).toFixed(1) + '%');
     const iconRadius = Math.max(8, Math.min(48, Number(state.iconCornerRadiusPercent) || 23.5));
     const iconSize = Math.max(28, Math.min(48, Number(state.quickAccessIconSizeDp) || 38));
     document.documentElement.style.setProperty('--profile-icon-radius', iconRadius.toFixed(1) + '%');

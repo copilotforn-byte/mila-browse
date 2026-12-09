@@ -2,7 +2,6 @@ package com.milagrobrowser.app
 
 import android.Manifest
 import android.app.Activity
-import android.app.AlertDialog
 import android.app.DownloadManager
 import android.content.BroadcastReceiver
 import android.content.ClipData
@@ -466,22 +465,11 @@ class DownloadsActivity : MilaActivity() {
             .onFailure { Toast.makeText(this, it.message ?: "Retry failed", Toast.LENGTH_SHORT).show() }
     }
 
-    private fun showStyledDialog(dialog: AlertDialog, widthDp: Int = 460) {
-        dialog.show()
-        MilaSurfaceEngine.showDialog(dialog, palette, this, widthDp)
-    }
-
     private fun confirmRemove(item: MilaDownload, title: String) {
-        val dialog = AlertDialog.Builder(this)
-            .setTitle(title)
-            .setMessage(if (item.status == DownloadManager.STATUS_RUNNING || item.status == DownloadManager.STATUS_PENDING) "The active transfer and partial file will be removed." else "The saved download will be removed from Downloads.")
-            .setNegativeButton("Keep", null)
-            .setPositiveButton("Remove") { _, _ ->
-                DownloadRepository.remove(this, item.id)
-                refresh()
-            }
-            .create()
-        showStyledDialog(dialog)
+        MilaSurfaceEngine.showConfirmDialog(this, palette, title, "Remove", destructive = true, cancelLabel = "Keep", onConfirm = {
+            DownloadRepository.remove(this, item.id)
+            refresh()
+        })
     }
 
     private fun showMoreActions() {
@@ -499,12 +487,8 @@ class DownloadsActivity : MilaActivity() {
                     if (completed.isEmpty()) {
                         Toast.makeText(this, "No completed downloads to remove", Toast.LENGTH_SHORT).show()
                     } else {
-                        val confirm = AlertDialog.Builder(this).setTitle("Remove completed downloads?")
-                            .setMessage("${completed.size} files will be removed from the device.")
-                            .setNegativeButton("Cancel", null)
-                            .setPositiveButton("Remove") { _, _ -> DownloadRepository.removeCompleted(this, completed); refresh() }
-                            .create()
-                        showStyledDialog(confirm)
+                        MilaSurfaceEngine.showConfirmDialog(this, palette, "Remove completed downloads?", "Remove",
+                            destructive = true, onConfirm = { DownloadRepository.removeCompleted(this, completed); refresh() })
                     }
                 }, destructive = true, section = "Manage")
         )

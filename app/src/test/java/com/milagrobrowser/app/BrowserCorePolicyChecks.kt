@@ -543,6 +543,9 @@ fun main() {
         check(MilaColorEngine.tintStrength(0) < MilaColorEngine.tintStrength(1))
         check(MilaColorEngine.tintStrength(1) < MilaColorEngine.tintStrength(2))
         check(MilaColorEngine.tintStrength(2) < MilaColorEngine.tintStrength(3))
+        check(MilaColorEngine.tintStrength(0) == 0.10f)
+        check(MilaColorEngine.tintStrength(3) == 1.00f)
+        check(MilaColorEngine.normalizeTintIndex(3) == 3)
     }
     run {
         check(MilaFaviconPolicy.isUsable(16, 16))

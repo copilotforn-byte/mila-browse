@@ -1,7 +1,7 @@
 package com.milagrobrowser.app
 
 import android.app.Activity
-import android.app.AlertDialog
+import android.app.Dialog
 import android.view.Gravity
 import android.view.View
 import android.widget.BaseAdapter
@@ -18,7 +18,7 @@ object ProfileIconPicker {
             orientation = LinearLayout.VERTICAL
             setPadding(UiKit.dp(activity, 12), UiKit.dp(activity, 10), UiKit.dp(activity, 12), UiKit.dp(activity, 8))
         }
-        lateinit var dialog: AlertDialog
+        lateinit var dialog: Dialog
         val custom = MilaComponents.primaryAction(
             activity, palette, "Add page favicon", R.drawable.ic_add
         ) {
@@ -55,8 +55,8 @@ object ProfileIconPicker {
             isFocusable = true
             isFocusableInTouchMode = true
         }
-        dialog = AlertDialog.Builder(activity).setTitle("Choose profile favicon").setView(panel)
-            .setNegativeButton("Close", null).create()
+        dialog = MilaSurfaceEngine.showMilaDialog(activity, palette, "Choose profile favicon", panel,
+            listOf(MilaDialogAction("Close")), maxWidthDp = 440, maxHeightFraction = 0.82f)
         val adapter = object : BaseAdapter() {
             override fun getCount(): Int = filtered.size
             override fun getItem(position: Int): ProfileSite = filtered[position]
@@ -131,12 +131,7 @@ object ProfileIconPicker {
             }
             override fun afterTextChanged(s: android.text.Editable?) = Unit
         })
-        dialog.show()
-        MilaSurfaceEngine.showDialog(dialog, palette, activity, 440)
-        dialog.window?.setLayout(
-            (activity.resources.displayMetrics.widthPixels - UiKit.dp(activity, 30)).coerceAtMost(UiKit.dp(activity, 440)),
-            UiKit.dp(activity, 500).coerceAtMost(activity.resources.displayMetrics.heightPixels - UiKit.dp(activity, 100))
-        )
+
     }
     private fun showAndroidVectorPicker(
         activity: Activity,
@@ -147,7 +142,7 @@ object ProfileIconPicker {
         val entries = AndroidVectorCatalog.all
         var activeCategory: String? = null
         var filtered = entries
-        lateinit var dialog: AlertDialog
+        lateinit var dialog: Dialog
         val panel = LinearLayout(activity).apply {
             orientation = LinearLayout.VERTICAL
             setPadding(UiKit.dp(activity, 10), UiKit.dp(activity, 8), UiKit.dp(activity, 10), UiKit.dp(activity, 8))
@@ -233,19 +228,15 @@ object ProfileIconPicker {
         renderCategories()
         grid.adapter = adapter
         panel.addView(grid, LinearLayout.LayoutParams(-1, UiKit.dp(activity, 350)))
-        dialog = AlertDialog.Builder(activity).setTitle("Android vector icons").setView(panel)
-            .setNegativeButton("Close", null).create()
+        dialog = MilaSurfaceEngine.showMilaDialog(activity, palette, "Android vector icons", panel,
+            listOf(MilaDialogAction("Close")), maxWidthDp = 460, maxHeightFraction = 0.82f)
         grid.setOnItemClickListener { _, _, position, _ ->
             val entry = filtered.getOrNull(position) ?: return@setOnItemClickListener
             Profiles.setIcon(activity, profile.id, "vector:${entry.name}")
             dialog.dismiss()
             onChanged()
         }
-        MilaSurfaceEngine.showDialog(dialog, palette, activity, 460)
-        dialog.window?.setLayout(
-            (activity.resources.displayMetrics.widthPixels - UiKit.dp(activity, 28)).coerceAtMost(UiKit.dp(activity, 460)),
-            UiKit.dp(activity, 470).coerceAtMost(activity.resources.displayMetrics.heightPixels - UiKit.dp(activity, 100))
-        )
+
     }
 
 }

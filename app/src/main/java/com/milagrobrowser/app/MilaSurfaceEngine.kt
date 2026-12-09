@@ -5,7 +5,7 @@ import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.WindowInsetsControllerCompat
 import android.app.Activity
-import android.app.AlertDialog
+import android.app.Dialog
 import android.content.Context
 import android.content.res.ColorStateList
 import android.graphics.Bitmap
@@ -109,6 +109,29 @@ class MilaSwitch(
 }
 
 
+/** A scroll container that never consumes the complete window height for short content. */
+private class MilaBoundedScrollView(context: Context, private val maximumHeightPx: Int) : ScrollView(context) {
+    constructor(context: Context) : this(context, context.resources.displayMetrics.heightPixels)
+
+    override fun onMeasure(widthMeasureSpec: Int, heightMeasureSpec: Int) {
+        val incomingMode = View.MeasureSpec.getMode(heightMeasureSpec)
+        val incomingSize = View.MeasureSpec.getSize(heightMeasureSpec)
+        val cap = when (incomingMode) {
+            View.MeasureSpec.UNSPECIFIED -> maximumHeightPx
+            else -> minOf(maximumHeightPx, incomingSize)
+        }.coerceAtLeast(1)
+        super.onMeasure(widthMeasureSpec, View.MeasureSpec.makeMeasureSpec(cap, View.MeasureSpec.AT_MOST))
+    }
+}
+
+internal data class MilaDialogAction(
+    val label: String,
+    val primary: Boolean = false,
+    val destructive: Boolean = false,
+    val dismissOnClick: Boolean = true,
+    val onClick: (Dialog) -> Unit = { it.dismiss() }
+)
+
 /**
  * The only entry point for native Mila surfaces: dialogs, menus, selectors,
  * multi-selects, palettes, wallpaper galleries, and anchored panels.
@@ -173,8 +196,9 @@ internal object MilaSurfaceEngine {
         val backSize = UiKit.touchTargetDp(context, 34)
         addView(UiKit.iconButton(context, R.drawable.ic_back, palette, "Back", 34, palette.surface, onBack),
             LinearLayout.LayoutParams(backSize, backSize).apply { rightMargin = UiKit.dp(context, 6) })
-        addView(UiKit.brandLogo(context, 30), LinearLayout.LayoutParams(
-            UiKit.dp(context, 30), UiKit.dp(context, 30)
+        addView(UiKit.brandLogo(context), LinearLayout.LayoutParams(
+            UiKit.dp(context, MilaDesignTokens.Size.BRAND_LOGO_SIZE),
+            UiKit.dp(context, MilaDesignTokens.Size.BRAND_LOGO_SIZE)
         ).apply { rightMargin = UiKit.dp(context, 9) })
         val heading = LinearLayout(context).apply {
             orientation = LinearLayout.VERTICAL
@@ -239,6 +263,7 @@ internal object MilaSurfaceEngine {
         addView(UiKit.text(context, title, 14f, palette.text), LinearLayout.LayoutParams(0, -2, 1f))
         if (value.isNotBlank()) {
             addView(UiKit.text(context, value, 12f, palette.muted).apply {
+                tag = "mila_settings_value"
                 maxWidth = UiKit.dp(context, 132)
                 maxLines = 1
                 ellipsize = TextUtils.TruncateAt.END
@@ -276,20 +301,12 @@ internal object MilaSurfaceEngine {
         background = rowRipple(context, palette, Color.TRANSPARENT, 13f)
         isClickable = true
         isFocusable = true
-        val labels = LinearLayout(context).apply {
-            orientation = LinearLayout.VERTICAL
+        val labels = UiKit.text(context, title, MilaDesignTokens.Type.BODY, palette.text, true).apply {
+            maxLines = 1
+            ellipsize = TextUtils.TruncateAt.END
             gravity = Gravity.CENTER_VERTICAL
-            addView(UiKit.text(context, title, MilaDesignTokens.Type.BODY, palette.text, true).apply {
-                maxLines = 1
-                ellipsize = TextUtils.TruncateAt.END
-            })
-            if (description.isNotBlank()) addView(UiKit.text(context, description, MilaDesignTokens.Type.CAPTION, palette.muted).apply {
-                maxLines = 2
-                ellipsize = TextUtils.TruncateAt.END
-                setPadding(0, UiKit.dp(context, 3), 0, 0)
-            })
         }
-        addView(labels, LinearLayout.LayoutParams(0, -2, 1f).apply { rightMargin = UiKit.dp(context, 8) })
+        addView(labels, LinearLayout.LayoutParams(0, -1, 1f).apply { rightMargin = UiKit.dp(context, 8) })
         val row = this
         val control = switchControl(context, palette, title, checked) { value ->
             row.contentDescription = "$title, ${if (value) "on" else "off"}"
@@ -575,107 +592,157 @@ internal object MilaSurfaceEngine {
         }
     }
 
-    fun styleDialog(
-        dialog: AlertDialog,
+    /**
+     * Builds every native dialog from the same shell, title row, bounded body,
+     * footer actions, palette, shape and window geometry. Description/message
+     * strings are intentionally not rendered: controls keep their labels only.
+     */
+    fun showMilaDialog(
+        context: Context,
         palette: Palette,
-        context: Context = dialog.context,
-        maxWidthDp: Int = 460
-    ) {
+        title: String,
+        content: View? = null,
+        actions: List<MilaDialogAction> = emptyList(),
+        maxWidthDp: Int = 460,
+        maxHeightFraction: Float = 0.78f,
+        cancelable: Boolean = true,
+        onCancel: (() -> Unit)? = null
+    ): Dialog {
+        val dialog = Dialog(context)
+        dialog.setCancelable(cancelable)
+        dialog.setCanceledOnTouchOutside(cancelable)
+        dialog.setOnCancelListener { onCancel?.invoke() }
+
+        val root = LinearLayout(context).apply {
+            orientation = LinearLayout.VERTICAL
+            background = roundedSurface(context, palette.surface, RADIUS_DIALOG_DP, palette.outline, 1)
+            setPadding(UiKit.dp(context, MilaDesignTokens.Space.MD), UiKit.dp(context, MilaDesignTokens.Space.SM),
+                UiKit.dp(context, MilaDesignTokens.Space.MD), UiKit.dp(context, MilaDesignTokens.Space.MD))
+            clipToOutline = true
+        }
+        val header = LinearLayout(context).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+            setPadding(UiKit.dp(context, MilaDesignTokens.Space.XS), 0, 0, UiKit.dp(context, MilaDesignTokens.Space.XS))
+        }
+        header.addView(UiKit.text(context, title, MilaDesignTokens.Type.TITLE, palette.text, true).apply {
+            maxLines = 2
+            ellipsize = TextUtils.TruncateAt.END
+            gravity = Gravity.CENTER_VERTICAL
+        }, LinearLayout.LayoutParams(0, -2, 1f))
+        header.addView(UiKit.iconButton(context, R.drawable.ic_close, palette, "Close", 34, palette.surface) {
+            dialog.cancel()
+        }, LinearLayout.LayoutParams(UiKit.touchTargetDp(context, 40), UiKit.touchTargetDp(context, 40)).apply {
+            leftMargin = UiKit.dp(context, MilaDesignTokens.Space.XS)
+        })
+        root.addView(header, LinearLayout.LayoutParams(-1, UiKit.dp(context, 44)))
+
+        content?.let { supplied ->
+            val body = when {
+                supplied is ScrollView && supplied.childCount == 1 -> supplied.getChildAt(0).also(supplied::removeView)
+                else -> supplied
+            }
+            val screenHeight = context.resources.displayMetrics.heightPixels
+            val maxBodyHeight = (screenHeight * maxHeightFraction.coerceIn(0.35f, 0.88f)).toInt()
+                .coerceAtLeast(UiKit.dp(context, 160))
+            val scroll = MilaBoundedScrollView(context, maxBodyHeight).apply {
+                isFillViewport = false
+                isVerticalScrollBarEnabled = false
+                overScrollMode = View.OVER_SCROLL_NEVER
+                clipToPadding = false
+                addView(body, ViewGroup.LayoutParams(-1, -2))
+            }
+            root.addView(scroll, LinearLayout.LayoutParams(-1, -2).apply {
+                topMargin = UiKit.dp(context, MilaDesignTokens.Space.XS)
+                bottomMargin = if (actions.isNotEmpty()) UiKit.dp(context, MilaDesignTokens.Space.SM) else 0
+            })
+        }
+
+        if (actions.isNotEmpty()) {
+            val footer = LinearLayout(context).apply {
+                orientation = LinearLayout.HORIZONTAL
+                gravity = Gravity.CENTER_VERTICAL
+            }
+            actions.forEachIndexed { index, action ->
+                val foreground = when {
+                    action.primary || action.destructive -> UiKit.onAccent(
+                        palette.copy(accent = if (action.destructive) palette.danger else palette.accent)
+                    )
+                    else -> palette.text
+                }
+                val fill = when {
+                    action.destructive -> palette.danger
+                    action.primary -> palette.accent
+                    else -> palette.field
+                }
+                val stroke = if (action.primary || action.destructive) null else palette.outline
+                val button = TextView(context).apply {
+                    text = action.label
+                    textSize = MilaDesignSystem.scaledTextSize(context, MilaDesignTokens.Type.LABEL)
+                    typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
+                    gravity = Gravity.CENTER
+                    minHeight = UiKit.touchTargetDp(context, 44)
+                    setPadding(UiKit.dp(context, MilaDesignTokens.Space.MD), UiKit.dp(context, MilaDesignTokens.Space.SM),
+                        UiKit.dp(context, MilaDesignTokens.Space.MD), UiKit.dp(context, MilaDesignTokens.Space.SM))
+                    setTextColor(if (action.primary || action.destructive) foreground else if (action.label.equals("Cancel", true) || action.label.equals("Done", true)) palette.muted else palette.text)
+                    background = rowRipple(context, palette, fill, MilaDesignTokens.Radius.CONTROL, stroke)
+                    isClickable = true
+                    isFocusable = true
+                    contentDescription = action.label
+                    quiet(this)
+                    setOnClickListener {
+                        if (action.dismissOnClick) dialog.dismiss()
+                        action.onClick(dialog)
+                    }
+                }
+                footer.addView(button, LinearLayout.LayoutParams(0, -2, 1f).apply {
+                    if (index > 0) leftMargin = UiKit.dp(context, MilaDesignTokens.Space.XS)
+                })
+            }
+            root.addView(footer, LinearLayout.LayoutParams(-1, -2).apply {
+                topMargin = UiKit.dp(context, MilaDesignTokens.Space.XS)
+            })
+        }
+
+        UiKit.quietTree(root)
+        dialog.setContentView(root)
         dialog.window?.apply {
-            setWindowAnimations(if (AppPrefs.bool(context, "app_animations_enabled", true)) R.style.MilaWindowAnimations else 0)
+            setBackgroundDrawable(Color.TRANSPARENT.toDrawable())
             addFlags(android.view.WindowManager.LayoutParams.FLAG_DIM_BEHIND)
-            attributes = attributes.apply { dimAmount = 0.34f }
-            setBackgroundDrawable(roundedSurface(context, palette.surface, RADIUS_DIALOG_DP, palette.outline, 1))
-            val visibleFrame = android.graphics.Rect()
-            decorView.getWindowVisibleDisplayFrame(visibleFrame)
-            val frameWidth = visibleFrame.width().takeIf { it > 0 } ?: context.resources.displayMetrics.widthPixels
-            val available = MilaPopupGeometryPolicy.availableWidth(frameWidth, UiKit.dp(context, 16), UiKit.dp(context, maxWidthDp))
-            val requestedHeight = attributes.height.takeIf { it != 0 } ?: -2
-            setLayout(available, requestedHeight)
+            setDimAmount(0.42f)
+            setWindowAnimations(if (AppPrefs.bool(context, "app_animations_enabled", true)) R.style.MilaWindowAnimations else 0)
             setSoftInputMode(android.view.WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE)
         }
-        dialog.findViewById<TextView>(android.R.id.title)?.apply {
-            setTextColor(palette.text)
-            textSize = MilaDesignSystem.scaledTextSize(context, MilaDesignTokens.Type.DIALOG_TITLE)
-            typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
-        }
-        dialog.findViewById<TextView>(android.R.id.message)?.apply {
-            setTextColor(palette.muted)
-            textSize = MilaDesignSystem.scaledTextSize(context, MilaDesignTokens.Type.DIALOG_BODY)
-        }
-        listOf(AlertDialog.BUTTON_POSITIVE, AlertDialog.BUTTON_NEGATIVE, AlertDialog.BUTTON_NEUTRAL).forEach { which ->
-            dialog.getButton(which)?.apply {
-                setTextColor(if (which == AlertDialog.BUTTON_NEGATIVE) palette.muted else palette.accent)
-                minHeight = UiKit.touchTargetDp(context, 44)
-                isAllCaps = false
-                typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
-            }
-        }
-        dialog.listView?.apply {
-            setBackgroundColor(palette.elevated)
-            divider = shape(context, palette.outline, 0f)
-            dividerHeight = UiKit.dp(context, 1)
-            selector = rowRipple(context, palette, palette.accentSoft, 10f)
-            setPadding(0, UiKit.dp(context, 3), 0, UiKit.dp(context, 3))
-        }
-        val checkedTint = ColorStateList(
-            arrayOf(intArrayOf(android.R.attr.state_checked), intArrayOf()),
-            intArrayOf(palette.accent, palette.muted)
-        )
-        val switchTrackTint = ColorStateList(
-            arrayOf(intArrayOf(android.R.attr.state_checked), intArrayOf()),
-            intArrayOf(palette.accentSoft, palette.field)
-        )
-        fun styleControls(view: View) {
-            when (view) {
-                is android.widget.EditText -> {
-                    view.setTextColor(palette.text)
-                    view.setHintTextColor(palette.muted)
-                    view.background = inputBackground(context, palette, 14f)
-                    view.backgroundTintList = ColorStateList.valueOf(Color.TRANSPARENT)
-                }
-                is android.widget.Switch -> {
-                    view.thumbTintList = checkedTint
-                    view.trackTintList = switchTrackTint
-                    view.textOn = "On"
-                    view.textOff = "Off"
-                }
-                is android.widget.CompoundButton -> view.buttonTintList = checkedTint
-                is android.widget.SeekBar -> {
-                    view.progressTintList = ColorStateList.valueOf(palette.accent)
-                    view.progressBackgroundTintList = ColorStateList.valueOf(palette.outline)
-                    view.thumbTintList = ColorStateList.valueOf(palette.accent)
-                }
-                is android.widget.ProgressBar -> {
-                    view.progressTintList = ColorStateList.valueOf(palette.accent)
-                    view.indeterminateTintList = ColorStateList.valueOf(palette.accent)
-                    view.progressBackgroundTintList = ColorStateList.valueOf(palette.outline)
-                }
-                is android.widget.Spinner -> view.backgroundTintList = ColorStateList.valueOf(palette.outline)
-            }
-            if (view is ViewGroup) {
-                for (index in 0 until view.childCount) styleControls(view.getChildAt(index))
-            }
-        }
-        dialog.window?.decorView?.let(::styleControls)
-    }
-
-    fun showDialog(
-        dialog: AlertDialog,
-        palette: Palette,
-        context: Context = dialog.context,
-        maxWidthDp: Int = 460
-    ): AlertDialog {
-        if (!dialog.isShowing) dialog.show()
-        styleDialog(dialog, palette, context, maxWidthDp)
+        dialog.show()
         dialog.window?.let { window ->
-            // styleDialog() has already installed the rounded Window background.
-            // Setting a background colour on decorView here would replace that
-            // drawable with a flat rectangle and undo the shared dialog styling.
-            window.setDimAmount(0.34f)
+            val width = MilaPopupGeometryPolicy.availableWidth(
+                context.resources.displayMetrics.widthPixels, UiKit.dp(context, MilaDesignTokens.Space.LG),
+                UiKit.dp(context, maxWidthDp.coerceIn(280, 560))
+            )
+            window.setLayout(width, android.view.WindowManager.LayoutParams.WRAP_CONTENT)
         }
         return dialog
     }
+
+    fun showConfirmDialog(
+        context: Context,
+        palette: Palette,
+        title: String,
+        confirmLabel: String,
+        onConfirm: (Dialog) -> Unit,
+        cancelLabel: String = "Cancel",
+        destructive: Boolean = false,
+        onCancel: (() -> Unit)? = null,
+        maxWidthDp: Int = 420
+    ): Dialog = showMilaDialog(
+        context, palette, title,
+        actions = listOf(
+            MilaDialogAction(cancelLabel, dismissOnClick = true),
+            MilaDialogAction(confirmLabel, primary = !destructive, destructive = destructive, onClick = onConfirm)
+        ),
+        maxWidthDp = maxWidthDp,
+        onCancel = onCancel
+    )
 
     fun showMenu(
         context: Context,
@@ -904,8 +971,8 @@ internal object MilaSurfaceEngine {
         onChangeLayout: (String) -> Unit,
         onChangeSort: (String) -> Unit,
         onNewTab: () -> Unit
-    ): AlertDialog {
-        lateinit var dialog: AlertDialog
+    ): Dialog {
+        lateinit var dialog: Dialog
         val normalizedLayout = BrowserTabSwitcherPolicy.layout(layout)
         val normalizedSort = BrowserTabSwitcherPolicy.sort(sort)
         val panel = LinearLayout(context).apply {
@@ -1088,19 +1155,6 @@ internal object MilaSurfaceEngine {
                     ellipsize = TextUtils.TruncateAt.END
                     gravity = if (gridMode) Gravity.CENTER else Gravity.START
                 })
-                val detail = listOfNotNull(
-                    if (item.isPinned) "Pinned" else null,
-                    item.group.takeIf { it.isNotBlank() },
-                    item.detail.takeIf { it.isNotBlank() }
-                ).joinToString(" · ")
-                if (detail.isNotBlank() && !compactMode) labels.addView(UiKit.text(
-                    context, detail, 9.5f, if (item.isSelected) palette.accent else palette.muted
-                ).apply {
-                    setPadding(0, UiKit.dp(context, 2), 0, 0)
-                    maxLines = 1
-                    ellipsize = TextUtils.TruncateAt.END
-                    gravity = if (gridMode) Gravity.CENTER else Gravity.START
-                })
 
                 lateinit var menu: ImageView
                 menu = UiKit.iconButton(context, R.drawable.ic_more, palette,
@@ -1179,38 +1233,18 @@ internal object MilaSurfaceEngine {
         }
         panel.addView(cards, LinearLayout.LayoutParams(-1, -2))
         scroller.addView(panel)
-        dialog = AlertDialog.Builder(context)
-            .setView(scroller)
-            .setPositiveButton("New tab", null)
-            .setNegativeButton("Done", null)
-            .create()
-        dialog.setOnShowListener {
-            dialog.getButton(AlertDialog.BUTTON_POSITIVE).apply {
-                setTextColor(palette.accent)
-                setOnClickListener { dialog.dismiss(); onNewTab() }
-            }
-            dialog.getButton(AlertDialog.BUTTON_NEGATIVE).setTextColor(palette.muted)
-        }
-        showDialog(dialog, palette, context, maxWidthDp = 520)
-        val maxWindowHeight = minOf(
-            context.resources.displayMetrics.heightPixels - UiKit.dp(context, 112),
-            UiKit.dp(context, 660)
-        ).coerceAtLeast(UiKit.dp(context, 260))
-        val windowWidth = (context.resources.displayMetrics.widthPixels - UiKit.dp(context, 28))
-            .coerceAtMost(UiKit.dp(context, 520))
-        // Measure the natural tab content first. The old fixed 660dp window left a
-        // large empty panel on profiles with only one or two tabs. Keep the list
-        // scrollable when it genuinely exceeds the available height.
-        val dialogChromeHeight = UiKit.dp(context, 84)
-        val maxContentHeight = (maxWindowHeight - dialogChromeHeight).coerceAtLeast(UiKit.dp(context, 160))
-        val contentWidth = (windowWidth - UiKit.dp(context, 28)).coerceAtLeast(UiKit.dp(context, 220))
-        scroller.measure(
-            View.MeasureSpec.makeMeasureSpec(contentWidth, View.MeasureSpec.EXACTLY),
-            View.MeasureSpec.makeMeasureSpec(maxContentHeight, View.MeasureSpec.AT_MOST)
+        dialog = showMilaDialog(
+            context = context,
+            palette = palette,
+            title = "Tabs · $totalTabCount/$maxTabCount",
+            content = scroller,
+            actions = listOf(
+                MilaDialogAction("New tab", primary = true) { onNewTab() },
+                MilaDialogAction("Done")
+            ),
+            maxWidthDp = 520,
+            maxHeightFraction = 0.82f
         )
-        val contentHeight = scroller.measuredHeight.coerceIn(UiKit.dp(context, 120), maxContentHeight)
-        val dialogHeight = (contentHeight + dialogChromeHeight).coerceAtMost(maxWindowHeight)
-        dialog.window?.setLayout(windowWidth, dialogHeight)
         return dialog
     }
 

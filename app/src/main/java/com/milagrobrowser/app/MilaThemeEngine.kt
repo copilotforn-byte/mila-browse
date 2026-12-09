@@ -66,12 +66,11 @@ data class Palette(
 
         // Four predictable tonal-strength levels shared by native surfaces and WebView home.
         val INTENSITY_LEVEL_NAMES = MilaColorEngine.TINT_NAMES
-        private val INTENSITY_TINTS = floatArrayOf(0.10f, 0.38f, 0.68f, 0.84f)
 
         fun tintIndex(context: Context): Int {
             val prefs = MilaPreferences.get(context, "mila_browse_settings", Context.MODE_PRIVATE)
             val current = prefs.getInt("accent_intensity_v3", -1)
-            if (current in INTENSITY_TINTS.indices) return current
+            if (current in 0..3) return MilaColorEngine.normalizeTintIndex(current)
             val old = prefs.getInt("accent_intensity_v2", -1)
             val legacy = prefs.getInt("accent_intensity", 1).coerceIn(0, 3)
             val migrated = when { old >= 12 -> 2; old >= 4 -> 1; old >= 0 -> 0; legacy >= 3 -> 2; legacy == 2 -> 2; legacy == 1 -> 1; else -> 0 }
@@ -126,31 +125,33 @@ data class Palette(
             val darkSurface = if (amoled) Color.rgb(20, 23, 28) else Color.rgb(36, 41, 48)
             val darkElevated = if (amoled) Color.rgb(25, 29, 35) else Color.rgb(45, 51, 60)
             val darkField = if (amoled) Color.rgb(26, 30, 36) else Color.rgb(43, 49, 58)
-            val surfaceTint = 0.02f + tint * 0.16f
-            val fieldTint = 0.03f + tint * 0.18f
+            // The highest preset reaches a full tint-strength input. Mid-levels
+            // remain restrained, while Extra strong is intentionally unmistakable.
+            val surfaceTint = 0.025f + tint * 0.31f
+            val fieldTint = 0.04f + tint * 0.39f
             val accentSurface = if (dark) {
-                blend(Color.rgb(36, 41, 48), accent, 0.10f + tint * 0.20f)
+                blend(Color.rgb(34, 39, 46), accent, 0.12f + tint * 0.42f)
             } else {
-                blend(Color.rgb(247, 248, 250), accent, 0.06f + tint * 0.20f)
+                blend(Color.rgb(247, 248, 250), accent, 0.10f + tint * 0.44f)
             }
             return if (dark) Palette(
-                background = if (amoled) Color.BLACK else blend(darkBackground, accent, 0.018f + tint * 0.055f),
+                background = if (amoled) Color.BLACK else blend(darkBackground, accent, 0.025f + tint * 0.12f),
                 surface = blend(darkSurface, accent, surfaceTint),
-                elevated = blend(darkElevated, middle, surfaceTint * 0.72f),
+                elevated = blend(darkElevated, middle, surfaceTint * 0.88f),
                 text = Color.rgb(237, 240, 244),
                 muted = if (highContrast) Color.rgb(221, 226, 234) else Color.rgb(174, 183, 194),
-                outline = if (highContrast) Color.rgb(126, 139, 153) else blend(Color.rgb(65, 75, 87), middle, tint * 0.16f),
+                outline = if (highContrast) Color.rgb(126, 139, 153) else blend(Color.rgb(65, 75, 87), middle, tint * 0.30f),
                 accent = accent, accentSoft = accentSurface,
                 field = blend(darkField, accent, fieldTint),
                 danger = Color.rgb(255, 133, 139), isDark = true,
                 secondaryAccent = middle, accentEnd = end
             ) else Palette(
-                background = blend(lightBackground, accent, 0.018f + tint * 0.06f),
+                background = blend(lightBackground, accent, 0.02f + tint * 0.14f),
                 surface = blend(lightSurface, accent, surfaceTint),
-                elevated = blend(lightElevated, middle, surfaceTint * 0.65f),
+                elevated = blend(lightElevated, middle, surfaceTint * 0.84f),
                 text = Color.rgb(31, 38, 46),
                 muted = if (highContrast) Color.rgb(66, 75, 86) else Color.rgb(101, 112, 124),
-                outline = if (highContrast) Color.rgb(151, 162, 174) else blend(Color.rgb(216, 222, 229), middle, tint * 0.14f),
+                outline = if (highContrast) Color.rgb(151, 162, 174) else blend(Color.rgb(216, 222, 229), middle, tint * 0.28f),
                 accent = accent, accentSoft = accentSurface,
                 field = blend(lightField, accent, fieldTint),
                 danger = Color.rgb(184, 55, 68), isDark = false,
@@ -201,6 +202,7 @@ object MilaDesignTokens {
     }
     object Size {
         const val MIN_TOUCH_TARGET = 48
+        const val BRAND_LOGO_SIZE = 36
         const val ICON_SMALL = 18
         const val ICON_MEDIUM = 22
         const val ICON_LARGE = 28

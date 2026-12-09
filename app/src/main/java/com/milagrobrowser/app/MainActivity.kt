@@ -7,7 +7,6 @@ import androidx.webkit.ProfileStore
 import androidx.webkit.WebViewCompat
 import android.app.Activity
 import android.app.ActivityManager
-import android.app.AlertDialog
 import android.content.Intent
 import android.content.Context
 import android.net.Uri
@@ -136,14 +135,14 @@ class MainActivity : MilaActivity() {
             setPadding(inset, dp(12), inset, dp(12))
         }
         val top = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL }
-        val logo = UiKit.brandLogo(this, 36, 9f).apply {
+        val logo = UiKit.brandLogo(this).apply {
             contentDescription = "Mila Browse contacts"
             isClickable = true
             isFocusable = true
             UiKit.quiet(this)
             setOnClickListener { showContactDetails() }
         }
-        top.addView(logo, LinearLayout.LayoutParams(dp(34), dp(34)).apply { rightMargin = dp(7) })
+        top.addView(logo, LinearLayout.LayoutParams(dp(MilaDesignTokens.Size.BRAND_LOGO_SIZE), dp(MilaDesignTokens.Size.BRAND_LOGO_SIZE)).apply { rightMargin = dp(7) })
         top.addView(UiKit.text(this, "Mila Browse", 19f, palette.text, true).apply {
             maxLines = 1
             minimumWidth = dp(104)
@@ -668,7 +667,9 @@ class MainActivity : MilaActivity() {
             runCatching { startActivity(Intent(Intent.ACTION_VIEW, "https://t.me/+rLUAYq3Ik7M0Njk0".toUri())) }
                 .onFailure { Toast.makeText(this, "Telegram link could not be opened", Toast.LENGTH_SHORT).show() }
         }
-        showAppDialog(AlertDialog.Builder(this).setView(panel).setPositiveButton("Close", null).create())
+        MilaSurfaceEngine.showMilaDialog(this, palette, "Contacts", panel, listOf(
+            MilaDialogAction("Close")
+        ), maxWidthDp = 380)
     }
 
     private fun createProfile() {
@@ -691,16 +692,11 @@ class MainActivity : MilaActivity() {
             setPadding(dp(14), dp(11), dp(14), dp(11))
         }
         panel.addView(input, LinearLayout.LayoutParams(-1, dp(48)))
-        val dialog = AlertDialog.Builder(this).setView(panel)
-            .setNegativeButton("Cancel", null).setPositiveButton("Create", null).create()
-        dialog.setOnShowListener {
-            dialog.window?.setWindowAnimations(if (AppPrefs.bool(this, "app_animations_enabled", true)) R.style.MilaWindowAnimations else 0)
-            dialog.window?.setLayout((resources.displayMetrics.widthPixels - dp(56)).coerceAtMost(dp(340)), -2)
-            dialog.getButton(AlertDialog.BUTTON_POSITIVE).setTextColor(palette.accent)
-            dialog.getButton(AlertDialog.BUTTON_NEGATIVE).setTextColor(palette.muted)
-            dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener {
+        MilaSurfaceEngine.showMilaDialog(this, palette, "New profile", panel, listOf(
+            MilaDialogAction("Cancel"),
+            MilaDialogAction("Create", primary = true, dismissOnClick = false) { dialog ->
                 val name = input.text.toString().trim()
-                if (name.isEmpty()) { input.error = "Enter a profile name"; return@setOnClickListener }
+                if (name.isEmpty()) { input.error = "Enter a profile name"; return@MilaDialogAction }
                 try {
                     val profile = Profiles.create(this, name)
                     dialog.dismiss()
@@ -710,9 +706,7 @@ class MainActivity : MilaActivity() {
                     Toast.makeText(this, "Could not create profile", Toast.LENGTH_SHORT).show()
                 }
             }
-        }
-        dialog.show()
-        MilaSurfaceEngine.showDialog(dialog, palette, this, 380)
+        ), maxWidthDp = 380)
     }
 
     private fun showProfileActions(profile: BrowserProfile, anchor: View) {
@@ -810,19 +804,19 @@ class MainActivity : MilaActivity() {
             selectAll()
         }
         panel.addView(field, LinearLayout.LayoutParams(-1, dp(48)))
-        val dialog = AlertDialog.Builder(this).setView(panel)
-            .setNegativeButton("Cancel", null).setPositiveButton("Save", null).create()
-        showAppDialog(dialog)
-        dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener {
-            val name = field.text.toString().trim()
-            if (name.isBlank()) {
-                field.error = "Enter a profile name"
-                return@setOnClickListener
+        MilaSurfaceEngine.showMilaDialog(this, palette, "Rename profile", panel, listOf(
+            MilaDialogAction("Cancel"),
+            MilaDialogAction("Save", primary = true, dismissOnClick = false) { dialog ->
+                val name = field.text.toString().trim()
+                if (name.isBlank()) {
+                    field.error = "Enter a profile name"
+                    return@MilaDialogAction
+                }
+                Profiles.rename(this, profile, name)
+                dialog.dismiss()
+                renderProfiles()
             }
-            Profiles.rename(this, profile, name)
-            dialog.dismiss()
-            renderProfiles()
-        }
+        ), maxWidthDp = 380)
         field.requestFocus()
     }
 
@@ -834,9 +828,13 @@ class MainActivity : MilaActivity() {
     }
 
     private fun confirmDelete(profile: BrowserProfile) {
-        val dialog = AlertDialog.Builder(this).setTitle("Delete ${profile.title}?")
-            .setMessage("This permanently deletes this profile and its saved website data.")
-            .setNegativeButton("Cancel", null).setPositiveButton("Delete") { _, _ ->
+        MilaSurfaceEngine.showConfirmDialog(
+            context = this,
+            palette = palette,
+            title = "Delete ${profile.title}?",
+            confirmLabel = "Delete",
+            destructive = true,
+            onConfirm = {
                 (application as MilaApplication).deleteProfileData(profile.id) {
                     runOnUiThread {
                         Profiles.removeMetadata(this, profile.id)
@@ -844,8 +842,8 @@ class MainActivity : MilaActivity() {
                         renderProfiles()
                     }
                 }
-            }.create()
-        showAppDialog(dialog)
+            }
+        )
     }
 
     private fun openPrivateSession() {
@@ -1002,11 +1000,6 @@ class MainActivity : MilaActivity() {
             appSelection = AppPrefs.string(this, "home_wallpaper", "")
         )
         return MilaWallpaperEngine.nativeBackground(this, palette, wallpaper)
-    }
-
-    private fun showAppDialog(dialog: AlertDialog) {
-        if (!dialog.isShowing) dialog.show()
-        MilaSurfaceEngine.showDialog(dialog, palette, this, 440)
     }
 
     private fun blendProfileColor(base: Int, tint: Int, amount: Float): Int {

@@ -148,20 +148,20 @@ object UiKit {
         strokeColor: Int? = null
     ): RippleDrawable = MilaSurfaceEngine.rowRipple(context, palette, fillColor, radiusDp, strokeColor)
 
-    @Suppress("UNUSED_PARAMETER")
-    fun brandLogo(context: Context, sizeDp: Int, radiusDp: Float = 12f): ImageView =
-        ImageView(context).apply {
-            setImageResource(R.drawable.mila_browse_logo)
-            imageTintList = null
-            scaleType = ImageView.ScaleType.FIT_CENTER
-            // Artwork remains transparent here; the white tile belongs only to
-            // the adaptive launcher icon, never the dashboard/header surface.
-            background = Color.TRANSPARENT.toDrawable()
-            setPadding(0, 0, 0, 0)
-            clipToOutline = false
-            contentDescription = "Mila Browse"
-            layoutParams = android.widget.LinearLayout.LayoutParams(dp(context, sizeDp), dp(context, sizeDp))
-        }
+    /** One native logo box, with a tightly trimmed source mark and no per-screen size overrides. */
+    fun brandLogo(context: Context): ImageView = ImageView(context).apply {
+        setImageResource(R.drawable.mila_browse_logo)
+        imageTintList = null
+        scaleType = ImageView.ScaleType.FIT_CENTER
+        background = Color.TRANSPARENT.toDrawable()
+        setPadding(0, 0, 0, 0)
+        clipToOutline = false
+        contentDescription = "Mila Browse"
+        layoutParams = android.widget.LinearLayout.LayoutParams(
+            dp(context, MilaDesignTokens.Size.BRAND_LOGO_SIZE),
+            dp(context, MilaDesignTokens.Size.BRAND_LOGO_SIZE)
+        )
+    }
 
     fun iconButton(
         context: Context,
@@ -191,14 +191,6 @@ object UiKit {
         quiet(this)
         setOnClickListener { action() }
     }
-
-    /** Compatibility entry point; native dialog styling is owned by MilaSurfaceEngine. */
-    fun styleDialog(
-        dialog: android.app.AlertDialog,
-        palette: Palette,
-        context: Context = dialog.context,
-        maxWidthDp: Int = 460
-    ) = MilaSurfaceEngine.styleDialog(dialog, palette, context, maxWidthDp)
 
     data class FloatingMenuItem(
         val title: String,

@@ -5,7 +5,6 @@ import androidx.core.graphics.toColorInt
 import androidx.core.net.toUri
 import androidx.core.graphics.drawable.toDrawable
 import android.app.Activity
-import android.app.AlertDialog
 import android.content.Intent
 import android.net.Uri
 import android.graphics.Color
@@ -659,20 +658,21 @@ class SettingsActivity : MilaActivity() {
     }
 
     private fun chooseProfileBackupImport(replaceExisting: Boolean) {
-        val message = if (replaceExisting)
-            "Saved bookmarks, history, Quick Access, scripts and settings in this profile will be replaced. Website cookies and passwords are not part of the backup."
-        else "Backup data will be merged into this profile. Existing bookmarks and history are kept."
-        AlertDialog.Builder(this).setTitle(if (replaceExisting) "Replace profile data?" else "Merge profile backup?")
-            .setMessage(message)
-            .setNegativeButton("Cancel", null)
-            .setPositiveButton("Continue") { _, _ ->
+        MilaSurfaceEngine.showConfirmDialog(
+            context = this,
+            palette = palette,
+            title = if (replaceExisting) "Replace profile data?" else "Merge profile backup?",
+            confirmLabel = "Continue",
+            maxWidthDp = 420,
+            onConfirm = {
                 val intent = Intent(Intent.ACTION_OPEN_DOCUMENT).apply {
                     addCategory(Intent.CATEGORY_OPENABLE)
                     type = "application/json"
                 }
                 runCatching { startActivityForResult(intent, if (replaceExisting) PROFILE_BACKUP_REPLACE_IMPORT_REQUEST else PROFILE_BACKUP_IMPORT_REQUEST) }
                     .onFailure { Toast.makeText(this, "Could not open the backup file picker", Toast.LENGTH_SHORT).show() }
-            }.create().also(::show)
+            }
+        )
     }
 
     @Deprecated("Kept for Android 9 profile backup document picker")
@@ -1273,40 +1273,39 @@ class SettingsActivity : MilaActivity() {
     private fun editBlockedHosts() {
         val input = EditText(this).apply {
             setText(profileOptions.blockedHosts)
-            hint = "ads.example.com\ntracker.example.net"
+            hint = ""
             minLines = 4; maxLines = 8; gravity = Gravity.TOP
             inputType = android.text.InputType.TYPE_CLASS_TEXT or android.text.InputType.TYPE_TEXT_FLAG_MULTI_LINE
             styleInput(this)
         }
-        AlertDialog.Builder(this).setTitle("Blocked domains").setView(input)
-            .setMessage("One domain per line, or separate domains with commas. Works when Tracking protection is on.")
-            .setNegativeButton("Cancel", null).setPositiveButton("Save") { _, _ ->
+        MilaSurfaceEngine.showMilaDialog(this, palette, "Blocked domains", input, listOf(
+            MilaDialogAction("Cancel"),
+            MilaDialogAction("Save", primary = true) {
                 updateProfile { copy(blockedHosts = input.text.toString().trim().take(12000)) }
                 buildScreen()
-            }.create().also(::show)
+            }
+        ))
     }
 
     private fun editCustomCss() {
         val input = EditText(this).apply {
             setText(profileOptions.customCss)
-            hint = "body { font-size: 17px; }"
+            hint = ""
             minLines = 5; maxLines = 12; gravity = Gravity.TOP
             inputType = android.text.InputType.TYPE_CLASS_TEXT or android.text.InputType.TYPE_TEXT_FLAG_MULTI_LINE
             styleInput(this)
         }
-        AlertDialog.Builder(this).setTitle("Custom CSS").setView(input)
-            .setNegativeButton("Cancel", null).setPositiveButton("Save") { _, _ ->
+        MilaSurfaceEngine.showMilaDialog(this, palette, "Custom CSS", input, listOf(
+            MilaDialogAction("Clear") {
+                updateProfile { copy(customCss = "") }
+                buildScreen()
+            },
+            MilaDialogAction("Cancel"),
+            MilaDialogAction("Save", primary = true) {
                 updateProfile { copy(customCss = input.text.toString().take(12000)) }
                 buildScreen()
-            }.setNeutralButton("Clear", null).create().also { dialog ->
-                dialog.setOnShowListener {
-                    dialog.window?.setWindowAnimations(if (AppPrefs.bool(this, "app_animations_enabled", true)) R.style.MilaWindowAnimations else 0)
-                    dialog.getButton(AlertDialog.BUTTON_NEUTRAL).setOnClickListener {
-                        updateProfile { copy(customCss = "") }; dialog.dismiss(); buildScreen()
-                    }
-                }
-                show(dialog)
             }
+        ))
     }
 
     private fun chooseDefaultTextZoom() {
@@ -1342,20 +1341,21 @@ class SettingsActivity : MilaActivity() {
 
     private fun chooseDownloadSubfolder() {
         val input = EditText(this).apply {
-            hint = "For example: Mila Browse"
+            hint = ""
             setText(AppPrefs.string(this@SettingsActivity, "download_subfolder", ""))
             setSingleLine(true)
             styleInput(this)
         }
-        AlertDialog.Builder(this).setTitle("Download folder")
-            .setMessage("Saved under the public Downloads folder. Use a folder name, or up to two nested folder names.")
-            .setView(input).setNegativeButton("Cancel", null).setPositiveButton("Save") { _, _ ->
+        MilaSurfaceEngine.showMilaDialog(this, palette, "Download folder", input, listOf(
+            MilaDialogAction("Cancel"),
+            MilaDialogAction("Save", primary = true) {
                 val cleaned = input.text.toString().trim().split('/').filter { it.isNotBlank() && it != "." && it != ".." }
                     .map { it.replace(Regex("[^A-Za-z0-9 _-]"), "_").trim().take(32) }
                     .filter { it.isNotBlank() }.take(2).joinToString("/")
                 BrowserSettingsEngine.putGlobalString(this, "download_subfolder", cleaned)
                 buildScreen()
-            }.create().also(::show)
+            }
+        ))
     }
 
     private fun chooseProfileFontFamily() {
@@ -1380,9 +1380,10 @@ class SettingsActivity : MilaActivity() {
             setSingleLine(true); hint = hintText; setText(current)
             setSelection(text.length); styleInput(this)
         }
-        val dialog = AlertDialog.Builder(this).setTitle(title).setView(input)
-            .setNegativeButton("Cancel", null).setPositiveButton("Save") { _, _ -> onSave(input.text.toString().trim()) }.create()
-        show(dialog)
+        MilaSurfaceEngine.showMilaDialog(this, palette, title, input, listOf(
+            MilaDialogAction("Cancel"),
+            MilaDialogAction("Save", primary = true) { onSave(input.text.toString().trim()) }
+        ))
     }
 
     private fun showSingleColumnChoices(title: String, labels: Array<String>, selected: Int, onSelect: (Int) -> Unit) {
@@ -1416,11 +1417,6 @@ class SettingsActivity : MilaActivity() {
             onSelect = onSelect,
             maxHeightDp = 460
         )
-    }
-
-    private fun show(dialog: AlertDialog) {
-        if (!dialog.isShowing) dialog.show()
-        MilaSurfaceEngine.showDialog(dialog, palette, this, 460)
     }
 
     private fun styleInput(input: EditText) {
@@ -1477,97 +1473,90 @@ class SettingsActivity : MilaActivity() {
     }
 
     private fun confirmClearBrowserCache() {
-        AlertDialog.Builder(this).setTitle("Clear browser cache?")
-            .setMessage("This removes temporary website files for every profile. It does not remove cookies or sign you out.")
-            .setNegativeButton("Cancel", null).setPositiveButton("Clear cache") { _, _ ->
-                (application as MilaApplication).clearBrowserCache(this) { cleared ->
-                    Toast.makeText(this, if (cleared) "Browser cache cleared" else "Could not clear browser cache", Toast.LENGTH_SHORT).show()
-                }
-            }.create().also(::show)
+        MilaSurfaceEngine.showConfirmDialog(this, palette, "Clear browser cache?", "Clear cache", onConfirm = {
+            (application as MilaApplication).clearBrowserCache(this) { cleared ->
+                Toast.makeText(this, if (cleared) "Browser cache cleared" else "Could not clear browser cache", Toast.LENGTH_SHORT).show()
+            }
+        })
     }
 
     private fun confirmClearAll() {
-        AlertDialog.Builder(this).setTitle("Clear all browsing data?")
-            .setMessage("This removes website data and signs out in every profile. Your profile names and appearance stay.")
-            .setNegativeButton("Cancel", null).setPositiveButton("Clear") { _, _ ->
-                val app = application as MilaApplication
-                val profiles = Profiles.all(this)
-                if (profiles.isEmpty()) Toast.makeText(this, "No profile data to clear", Toast.LENGTH_SHORT).show()
-                else {
-                    val remaining = java.util.concurrent.atomic.AtomicInteger(profiles.size)
-                    profiles.forEach { profile ->
-                        app.clearProfileData(profile.id) {
-                            if (remaining.decrementAndGet() == 0) runOnUiThread {
-                                Toast.makeText(this, "Browsing data cleared", Toast.LENGTH_SHORT).show()
-                            }
+        MilaSurfaceEngine.showConfirmDialog(this, palette, "Clear all browsing data?", "Clear", destructive = true, onConfirm = {
+            val app = application as MilaApplication
+            val profiles = Profiles.all(this)
+            if (profiles.isEmpty()) Toast.makeText(this, "No profile data to clear", Toast.LENGTH_SHORT).show()
+            else {
+                val remaining = java.util.concurrent.atomic.AtomicInteger(profiles.size)
+                profiles.forEach { profile ->
+                    app.clearProfileData(profile.id) {
+                        if (remaining.decrementAndGet() == 0) runOnUiThread {
+                            Toast.makeText(this, "Browsing data cleared", Toast.LENGTH_SHORT).show()
                         }
                     }
                 }
-            }.create().also(::show)
+            }
+        })
     }
 
     private fun confirmClearProfile() {
         val id = profileId ?: return
-        AlertDialog.Builder(this).setTitle("Clear this profile?")
-            .setMessage("This removes this profile's website data and signs it out. Other profiles stay untouched.")
-            .setNegativeButton("Cancel", null).setPositiveButton("Clear") { _, _ ->
-                (application as MilaApplication).clearProfileData(id) {
-                    runOnUiThread { Toast.makeText(this, "Profile data cleared", Toast.LENGTH_SHORT).show(); finish() }
-                }
-            }.create().also(::show)
+        MilaSurfaceEngine.showConfirmDialog(this, palette, "Clear this profile?", "Clear", destructive = true, onConfirm = {
+            (application as MilaApplication).clearProfileData(id) {
+                runOnUiThread { Toast.makeText(this, "Profile data cleared", Toast.LENGTH_SHORT).show(); finish() }
+            }
+        })
     }
 
     private fun confirmResetProfile() {
-        AlertDialog.Builder(this).setTitle("Reset settings?")
-            .setNegativeButton("Cancel", null).setPositiveButton("Reset") { _, _ ->
-                Profiles.resetOptions(this, profileId ?: return@setPositiveButton)
-                profileOptions = BrowserSettingsEngine.readProfile(this, profileId!!)
-                buildScreen()
-            }.create().also(::show)
+        MilaSurfaceEngine.showConfirmDialog(this, palette, "Reset settings?", "Reset", destructive = true, onConfirm = {
+            val id = profileId ?: return@showConfirmDialog
+            Profiles.resetOptions(this, id)
+            profileOptions = BrowserSettingsEngine.readProfile(this, id)
+            buildScreen()
+        })
     }
 
     private fun confirmResetSettings() {
-        AlertDialog.Builder(this).setTitle("Reset settings?")
-            .setNegativeButton("Cancel", null).setPositiveButton("Reset") { _, _ ->
-                listOf("theme", "accent_hex", "search_engine", "custom_search_url").forEach { BrowserSettingsEngine.putGlobalString(this, it, "") }
-                BrowserSettingsEngine.putGlobalString(this, "home_wallpaper", "")
-                BrowserSettingsEngine.putGlobalString(this, "toolbar_layout", "top")
-                BrowserSettingsEngine.putGlobalString(this, "tab_layout", "list")
-                BrowserSettingsEngine.putGlobalString(this, "tab_sort", "recent")
-                BrowserSettingsEngine.putGlobalString(this, "tab_style", "comfortable")
-                BrowserSettingsEngine.putGlobalString(this, "toolbar_dock_position", "bottom")
-                BrowserSettingsEngine.putGlobalString(this, "more_position", "top")
-                toolbarButtonOptions.forEach { BrowserSettingsEngine.putGlobalBoolean(this, "toolbar_button_${it.key}", true) }
-                listOf("accent", "density", "app_text_scale", "default_text_zoom", "last_manual_accent").forEach { key ->
-                    BrowserSettingsEngine.putGlobalInt(this, key, when (key) {
-                        "app_text_scale", "default_text_zoom" -> 100
-                        "density" -> 1
-                        "last_manual_accent" -> 5
-                        else -> if (key == "accent" && Build.VERSION.SDK_INT >= 31) Palette.DYNAMIC_ACCENT_INDEX else 5
-                    })
-                }
-                BrowserSettingsEngine.putGlobalString(this, "default_cache", "default")
-                BrowserSettingsEngine.putGlobalString(this, "default_font_family", "system")
-                BrowserSettingsEngine.putGlobalString(this, "translation_language", "en")
-                BrowserSettingsEngine.putGlobalString(this, "download_subfolder", "")
-                BrowserSettingsEngine.putGlobalBoolean(this, "system_autofill", true)
-                BrowserSettingsEngine.putGlobalBoolean(this, "default_desktop", false)
-                BrowserSettingsEngine.putGlobalBoolean(this, "restore_last_session", true)
-                BrowserSettingsEngine.putGlobalBoolean(this, "search_suggestions", true)
-                BrowserSettingsEngine.putGlobalInt(this, "warm_background_tabs", 5)
-                BrowserSettingsEngine.putGlobalBoolean(this, "accessibility_bold_text", false)
-                BrowserSettingsEngine.putGlobalBoolean(this, "accessibility_high_contrast", false)
-                BrowserSettingsEngine.putGlobalBoolean(this, "accessibility_large_targets", false)
-                BrowserSettingsEngine.putGlobalString(this, "default_user_agent", "android_chrome")
-                BrowserSettingsEngine.putGlobalString(this, "default_custom_user_agent", "")
-                BrowserSettingsEngine.putGlobalInt(this, "max_tabs", 5)
-                BrowserSettingsEngine.putGlobalBoolean(this, "dynamic_color", Build.VERSION.SDK_INT >= 31)
-                BrowserSettingsEngine.putGlobalBoolean(this, "keep_background_tabs", true)
-                BrowserSettingsEngine.putGlobalBoolean(this, "restore_tabs", true)
-                BrowserSettingsEngine.putGlobalBoolean(this, "open_links_background", false)
-                listOf("default_js", "default_images", "default_cookies", "default_thirdparty", "default_safe", "default_popups", "default_autoplay", "default_trackers", "default_dark_pages", "default_zoom_controls").forEach { BrowserSettingsEngine.putGlobalBoolean(this, it, keyDefault(it)) }
-                recreate()
-            }.create().also(::show)
+        MilaSurfaceEngine.showConfirmDialog(this, palette, "Reset settings?", "Reset", destructive = true, onConfirm = {
+            listOf("theme", "accent_hex", "search_engine", "custom_search_url").forEach { BrowserSettingsEngine.putGlobalString(this, it, "") }
+            BrowserSettingsEngine.putGlobalString(this, "home_wallpaper", "")
+            BrowserSettingsEngine.putGlobalString(this, "toolbar_layout", "top")
+            BrowserSettingsEngine.putGlobalString(this, "tab_layout", "list")
+            BrowserSettingsEngine.putGlobalString(this, "tab_sort", "recent")
+            BrowserSettingsEngine.putGlobalString(this, "tab_style", "comfortable")
+            BrowserSettingsEngine.putGlobalString(this, "toolbar_dock_position", "bottom")
+            BrowserSettingsEngine.putGlobalString(this, "more_position", "top")
+            toolbarButtonOptions.forEach { BrowserSettingsEngine.putGlobalBoolean(this, "toolbar_button_${it.key}", true) }
+            listOf("accent", "density", "app_text_scale", "default_text_zoom", "last_manual_accent").forEach { key ->
+                BrowserSettingsEngine.putGlobalInt(this, key, when (key) {
+                    "app_text_scale", "default_text_zoom" -> 100
+                    "density" -> 1
+                    "last_manual_accent" -> 5
+                    else -> if (key == "accent" && Build.VERSION.SDK_INT >= 31) Palette.DYNAMIC_ACCENT_INDEX else 5
+                })
+            }
+            BrowserSettingsEngine.putGlobalString(this, "default_cache", "default")
+            BrowserSettingsEngine.putGlobalString(this, "default_font_family", "system")
+            BrowserSettingsEngine.putGlobalString(this, "translation_language", "en")
+            BrowserSettingsEngine.putGlobalString(this, "download_subfolder", "")
+            BrowserSettingsEngine.putGlobalBoolean(this, "system_autofill", true)
+            BrowserSettingsEngine.putGlobalBoolean(this, "default_desktop", false)
+            BrowserSettingsEngine.putGlobalBoolean(this, "restore_last_session", true)
+            BrowserSettingsEngine.putGlobalBoolean(this, "search_suggestions", true)
+            BrowserSettingsEngine.putGlobalInt(this, "warm_background_tabs", 5)
+            BrowserSettingsEngine.putGlobalBoolean(this, "accessibility_bold_text", false)
+            BrowserSettingsEngine.putGlobalBoolean(this, "accessibility_high_contrast", false)
+            BrowserSettingsEngine.putGlobalBoolean(this, "accessibility_large_targets", false)
+            BrowserSettingsEngine.putGlobalString(this, "default_user_agent", "android_chrome")
+            BrowserSettingsEngine.putGlobalString(this, "default_custom_user_agent", "")
+            BrowserSettingsEngine.putGlobalInt(this, "max_tabs", 5)
+            BrowserSettingsEngine.putGlobalBoolean(this, "dynamic_color", Build.VERSION.SDK_INT >= 31)
+            BrowserSettingsEngine.putGlobalBoolean(this, "keep_background_tabs", true)
+            BrowserSettingsEngine.putGlobalBoolean(this, "restore_tabs", true)
+            BrowserSettingsEngine.putGlobalBoolean(this, "open_links_background", false)
+            listOf("default_js", "default_images", "default_cookies", "default_thirdparty", "default_safe", "default_popups", "default_autoplay", "default_trackers", "default_dark_pages", "default_zoom_controls").forEach { BrowserSettingsEngine.putGlobalBoolean(this, it, keyDefault(it)) }
+            recreate()
+        })
     }
 
     private fun keyDefault(key: String) = when (key) {
