@@ -33,10 +33,10 @@ object BookmarkFoldersStore {
 
     private fun parse(context: Context, profileId: String): MutableList<BrowserBookmark> {
         if (!validProfile(profileId)) return mutableListOf()
-        val prefs = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+        val prefs = MilaPreferences.get(context, PREFS, Context.MODE_PRIVATE)
         val raw = prefs.getString(key(profileId), null)
         if (raw == null) {
-            val legacy = context.getSharedPreferences("mila_browse_profiles", Context.MODE_PRIVATE)
+            val legacy = MilaPreferences.get(context, "mila_browse_profiles", Context.MODE_PRIVATE)
                 .getStringSet("bookmarks_$profileId", emptySet()).orEmpty()
             val migrated = legacy.filter { it.startsWith("https://") || it.startsWith("http://") }
                 .take(MAX_BOOKMARKS)
@@ -73,7 +73,7 @@ object BookmarkFoldersStore {
                 .put("folder", entry.folder)
                 .put("addedAt", entry.addedAt))
         }
-        context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit {
+        MilaPreferences.get(context, PREFS, Context.MODE_PRIVATE).edit {
             putString(key(profileId), array.toString())
         }
     }
@@ -87,7 +87,7 @@ object BookmarkFoldersStore {
 
     fun folders(context: Context, profileId: String): List<String> =
         synchronized(lock) {
-            val prefs = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+            val prefs = MilaPreferences.get(context, PREFS, Context.MODE_PRIVATE)
             val stored = runCatching { JSONArray(prefs.getString("folders_$profileId", "[]")) }
                 .getOrDefault(JSONArray())
             val names = linkedSetOf(DEFAULT_FOLDER)
@@ -135,7 +135,7 @@ object BookmarkFoldersStore {
     fun createFolder(context: Context, profileId: String, name: String): String? = synchronized(lock) {
         val clean = cleanFolder(name)
         if (clean == DEFAULT_FOLDER || folders(context, profileId).any { it.equals(clean, true) }) return@synchronized null
-        val prefs = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+        val prefs = MilaPreferences.get(context, PREFS, Context.MODE_PRIVATE)
         val current = runCatching { JSONArray(prefs.getString("folders_$profileId", "[]")) }.getOrDefault(JSONArray())
         current.put(clean)
         prefs.edit { putString("folders_$profileId", current.toString()) }
@@ -146,7 +146,7 @@ object BookmarkFoldersStore {
         val clean = cleanFolder(newName)
         if (oldName == DEFAULT_FOLDER || clean == DEFAULT_FOLDER || folders(context, profileId).any { it.equals(clean, true) && !it.equals(oldName, true) }) return@synchronized false
         val entries = parse(context, profileId).map { if (it.folder == oldName) it.copy(folder = clean) else it }
-        val prefs = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+        val prefs = MilaPreferences.get(context, PREFS, Context.MODE_PRIVATE)
         val stored = runCatching { JSONArray(prefs.getString("folders_$profileId", "[]")) }.getOrDefault(JSONArray())
         val rewritten = JSONArray()
         for (index in 0 until stored.length()) {
@@ -163,7 +163,7 @@ object BookmarkFoldersStore {
         if (name == DEFAULT_FOLDER) return@synchronized
         val entries = parse(context, profileId).map { if (it.folder == name) it.copy(folder = DEFAULT_FOLDER) else it }
         save(context, profileId, entries)
-        val prefs = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+        val prefs = MilaPreferences.get(context, PREFS, Context.MODE_PRIVATE)
         val stored = runCatching { JSONArray(prefs.getString("folders_$profileId", "[]")) }.getOrDefault(JSONArray())
         val rewritten = JSONArray()
         for (index in 0 until stored.length()) {
@@ -196,7 +196,7 @@ object BookmarkFoldersStore {
             else -> false
         }
         if (!supported) return@synchronized 0
-        context.getSharedPreferences("mila_browse_profiles", Context.MODE_PRIVATE).edit {
+        MilaPreferences.get(context, "mila_browse_profiles", Context.MODE_PRIVATE).edit {
             remove("bookmarks_$profileId")
         }
         clearProfile(context, profileId)
@@ -234,7 +234,7 @@ object BookmarkFoldersStore {
 
     fun clearProfile(context: Context, profileId: String) {
         if (!validProfile(profileId)) return
-        context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit {
+        MilaPreferences.get(context, PREFS, Context.MODE_PRIVATE).edit {
             remove(key(profileId))
             remove("folders_$profileId")
         }

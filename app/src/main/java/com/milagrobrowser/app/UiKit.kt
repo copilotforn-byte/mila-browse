@@ -84,12 +84,12 @@ data class Palette(
         }
 
 
-        // Three predictable tint levels. Strong is the maximum accent mix used by the design system.
-        val INTENSITY_LEVEL_NAMES = arrayOf("Soft", "Medium", "Strong")
-        private val INTENSITY_TINTS = floatArrayOf(0.10f, 0.38f, 0.68f)
+        // Four predictable tonal-strength levels shared by native surfaces and WebView home.
+        val INTENSITY_LEVEL_NAMES = MilaColorEngine.TINT_NAMES
+        private val INTENSITY_TINTS = floatArrayOf(0.10f, 0.38f, 0.68f, 0.84f)
 
         fun tintIndex(context: Context): Int {
-            val prefs = context.getSharedPreferences("mila_browse_settings", Context.MODE_PRIVATE)
+            val prefs = MilaPreferences.get(context, "mila_browse_settings", Context.MODE_PRIVATE)
             val current = prefs.getInt("accent_intensity_v3", -1)
             if (current in INTENSITY_TINTS.indices) return current
             val old = prefs.getInt("accent_intensity_v2", -1)
@@ -99,15 +99,24 @@ data class Palette(
             return migrated
         }
 
-        fun tintStrength(context: Context): Float = INTENSITY_TINTS[tintIndex(context)]
+        fun tintStrength(context: Context): Float = MilaColorEngine.tintStrength(tintIndex(context))
 
         fun from(context: Context, accentOverride: Int? = null): Palette {
-            val prefs = context.getSharedPreferences("mila_browse_settings", Context.MODE_PRIVATE)
+            val prefs = MilaPreferences.get(context, "mila_browse_settings", Context.MODE_PRIVATE)
             val mode = prefs.getString("theme", "system") ?: "system"
             val dark = isDarkMode(context, mode)
             val accentIndex = (accentOverride ?: prefs.getInt("accent", 0)).coerceIn(ACCENTS.indices.first, DYNAMIC_ACCENT_INDEX)
-            val dynamicColors = if (accentIndex == DYNAMIC_ACCENT_INDEX) systemAccentColors(context) else null
-            val baseAccentIndex = if (accentIndex == DYNAMIC_ACCENT_INDEX && dynamicColors == null) 5 else accentIndex
+            // A profile's explicit colour takes priority over the app-wide dynamic
+            // preference; the System swatch remains available as a per-profile choice.
+            val dynamicEnabled = if (accentOverride == null) prefs.getBoolean("dynamic_color", false) else accentIndex == DYNAMIC_ACCENT_INDEX
+            val useSystemPalette = MilaColorEngine.shouldUseSystemPalette(
+                Build.VERSION.SDK_INT, dynamicEnabled, accentIndex, DYNAMIC_ACCENT_INDEX
+            )
+            val dynamicColors = if (useSystemPalette) systemAccentColors(context) else null
+            val savedManualAccent = prefs.getInt("last_manual_accent", 5)
+            val baseAccentIndex = if (dynamicEnabled || accentIndex == DYNAMIC_ACCENT_INDEX) {
+                MilaColorEngine.fallbackAccentIndex(accentIndex, DYNAMIC_ACCENT_INDEX, savedManualAccent, ACCENTS.size)
+            } else accentIndex
             val accent = dynamicColors?.first ?: ACCENTS[baseAccentIndex]
             val hsv = FloatArray(3)
             Color.colorToHSV(accent, hsv)
@@ -170,7 +179,7 @@ data class Palette(
         }
 
         fun isDarkMode(context: Context, modeOverride: String? = null): Boolean {
-            val mode = modeOverride ?: context.getSharedPreferences("mila_browse_settings", Context.MODE_PRIVATE).getString("theme", "system") ?: "system"
+            val mode = modeOverride ?: MilaPreferences.get(context, "mila_browse_settings", Context.MODE_PRIVATE).getString("theme", "system") ?: "system"
             val systemDark = (context.resources.configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK) == Configuration.UI_MODE_NIGHT_YES
             return when (mode) { "dark", "amoled" -> true; "light" -> false; else -> systemDark }
         }
@@ -197,14 +206,14 @@ object UiKit {
 
     /** Apply the selected palette to platform widgets as well as Mila's custom controls. */
     fun applyAccentTheme(activity: Activity, accentOverride: Int? = null) {
-        val requested = (accentOverride ?: activity.getSharedPreferences("mila_browse_settings", Context.MODE_PRIVATE)
+        val requested = (accentOverride ?: MilaPreferences.get(activity, "mila_browse_settings", Context.MODE_PRIVATE)
             .getInt("accent", 0)).coerceIn(0, Palette.DYNAMIC_ACCENT_INDEX)
         val selected = if (requested == Palette.DYNAMIC_ACCENT_INDEX) 5 else requested.coerceIn(ACCENT_THEME_OVERLAYS.indices)
         activity.theme.applyStyle(ACCENT_THEME_OVERLAYS[selected], true)
     }
 
     fun dp(context: Context, value: Int): Int {
-        val densityMode = context.getSharedPreferences("mila_browse_settings", Context.MODE_PRIVATE)
+        val densityMode = MilaPreferences.get(context, "mila_browse_settings", Context.MODE_PRIVATE)
             .getInt("density", 1).coerceIn(0, 2)
         val densityFactor = when (densityMode) { 0 -> 0.90f; 2 -> 1.08f; else -> 1f }
         return (value * densityFactor * context.resources.displayMetrics.density).toInt()
@@ -212,7 +221,7 @@ object UiKit {
 
     /** Accessibility enlarges interactive hit targets only; it must not scale gutters or cards. */
     fun touchTargetDp(context: Context, value: Int, minimumDp: Int = 48): Int {
-        val enlarged = context.getSharedPreferences("mila_browse_settings", Context.MODE_PRIVATE)
+        val enlarged = MilaPreferences.get(context, "mila_browse_settings", Context.MODE_PRIVATE)
             .getBoolean("accessibility_large_targets", false)
         return dp(context, MilaUiPolicy.touchTargetSize(value, enlarged, minimumDp))
     }
@@ -231,6 +240,19 @@ object UiKit {
     /** Transparent rounded-square mask for real website favicons; no tile, tint, or inset. */
     fun faviconShape(context: Context, sizeDp: Int = 48): GradientDrawable =
         MilaSurfaceEngine.roundedSquare(context, Color.TRANSPARENT, sizeDp)
+
+    /** Standard favicon mask; CENTER_INSIDE keeps 16/32px sources crisp rather than enlarging them. */
+    fun configureFavicon(image: ImageView, sizeDp: Int = 48) {
+        val context = image.context
+        image.scaleType = ImageView.ScaleType.CENTER_INSIDE
+        image.imageTintList = null
+        image.clearColorFilter()
+        image.imageAlpha = 255
+        image.background = faviconShape(context, sizeDp)
+        image.outlineProvider = android.view.ViewOutlineProvider.BACKGROUND
+        image.clipToOutline = true
+        image.setPadding(0, 0, 0, 0)
+    }
 
     /** The one proportional rounded-square geometry for every icon tile and control. */
     fun roundedSquareShape(context: Context, color: Int, sizeDp: Int = 40, strokeColor: Int? = null): GradientDrawable =
@@ -259,10 +281,10 @@ object UiKit {
     fun text(context: Context, value: CharSequence, size: Float, color: Int, bold: Boolean = false): TextView =
         TextView(context).apply {
             text = value
-            val scale = context.getSharedPreferences("mila_browse_settings", Context.MODE_PRIVATE).getInt("app_text_scale", 100).coerceIn(85, 120) / 100f
+            val scale = MilaPreferences.get(context, "mila_browse_settings", Context.MODE_PRIVATE).getInt("app_text_scale", 100).coerceIn(85, 120) / 100f
             textSize = size * scale
             setTextColor(color)
-            val boldInterface = context.getSharedPreferences("mila_browse_settings", Context.MODE_PRIVATE)
+            val boldInterface = MilaPreferences.get(context, "mila_browse_settings", Context.MODE_PRIVATE)
                 .getBoolean("accessibility_bold_text", false)
             if (bold || boldInterface) setTypeface(typeface, Typeface.BOLD)
             includeFontPadding = false
@@ -329,7 +351,7 @@ object UiKit {
         scaleType = ImageView.ScaleType.FIT_CENTER
         // Android vector assets have a 24dp intrinsic size. Keep that size intact
         // inside the larger touch target instead of scaling to the button bounds.
-        val largeTargets = context.getSharedPreferences("mila_browse_settings", Context.MODE_PRIVATE)
+        val largeTargets = MilaPreferences.get(context, "mila_browse_settings", Context.MODE_PRIVATE)
             .getBoolean("accessibility_large_targets", false)
         val targetLogicalSize = MilaUiPolicy.touchTargetSize(sizeDp, largeTargets)
         val inset = ((targetLogicalSize - 22).coerceAtLeast(0) / 2).coerceAtLeast(4)

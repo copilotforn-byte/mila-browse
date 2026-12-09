@@ -47,12 +47,15 @@ class SettingsActivity : MilaActivity() {
         private const val PROFILE_BACKUP_IMPORT_REQUEST = 9324
         private const val PROFILE_BACKUP_EXPORT_REQUEST = 9325
         private const val PROFILE_BACKUP_REPLACE_IMPORT_REQUEST = 9326
+        private const val GLOBAL_WALLPAPER_IMPORT_REQUEST = 9327
     }
 
     private lateinit var root: LinearLayout
     private lateinit var palette: Palette
     private lateinit var categoryStrip: LinearLayout
-    private lateinit var categoryScroller: android.widget.HorizontalScrollView
+    private var categoryScroller: android.widget.HorizontalScrollView? = null
+    private var categoryRailScroll: ScrollView? = null
+    private var expandedSettingsLayout = false
     private lateinit var contentHost: LinearLayout
     private lateinit var settingsScroll: ScrollView
     private lateinit var settingsHeaderTitle: TextView
@@ -60,7 +63,6 @@ class SettingsActivity : MilaActivity() {
     private var profileId: String? = null
     private var profileOptions = BrowserOptions()
     private var selectedCategory = "Appearance"
-    private var pendingWallpaperProfileId: String? = null
     private val wallpaperExecutor = Executors.newSingleThreadExecutor { task -> Thread(task, "MilaWallpaperImport").apply { isDaemon = true } }
     private val mainHandler = Handler(Looper.getMainLooper())
     private val profileWallpaperRequest = 9323
@@ -129,29 +131,28 @@ class SettingsActivity : MilaActivity() {
 
     private fun categoryIcon(category: String): Int = when (category) {
         "Profile" -> R.drawable.ic_person
-        "Page" -> R.drawable.ic_web
+        "Page", "Browsing" -> R.drawable.ic_language
         "Appearance" -> R.drawable.ic_palette
-        "Browsing" -> R.drawable.ic_language
-        "Privacy" -> R.drawable.ic_shield
+        "Content & tools" -> R.drawable.ic_extension
+        "Privacy & safety" -> R.drawable.ic_shield
         "Accessibility" -> R.drawable.ic_touch
         "Performance" -> R.drawable.ic_tune
         "Data & safety" -> R.drawable.ic_verified_user
         else -> R.drawable.ic_settings
     }
 
-    private fun categories(): List<String> = if (isProfileMode)
-        listOf("Profile", "Page", "Privacy", "Performance", "Data & safety")
-    else listOf("Appearance", "Browsing", "Accessibility", "Privacy", "Performance", "Data & safety")
+    private fun categories(): List<String> = MilaSettingsPolicy.categories(isProfileMode)
 
     private fun buildScreen() {
         if (selectedCategory !in categories()) selectedCategory = categories().first()
         if (!::root.isInitialized) {
+            expandedSettingsLayout = MilaSettingsPolicy.useNavigationRail(resources.configuration.screenWidthDp)
             root = LinearLayout(this).apply {
                 layoutTransition = null
                 clearAnimation()
                 orientation = LinearLayout.VERTICAL
                 setBackgroundColor(palette.background)
-                val inset = UiKit.contentInset(this@SettingsActivity, 780)
+                val inset = UiKit.contentInset(this@SettingsActivity, 1040)
                 setPadding(inset, dp(8), inset, dp(8))
             }
             val header = MilaComponents.screenHeader(
@@ -167,15 +168,17 @@ class SettingsActivity : MilaActivity() {
             )
             settingsHeaderTitle = header.findViewWithTag("screen_header_title")
             root.addView(header, LinearLayout.LayoutParams(-1, UiKit.touchTargetDp(this, 48)))
-            categoryStrip = LinearLayout(this).apply { layoutTransition = null; orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL }
-            categoryScroller = android.widget.HorizontalScrollView(this).apply {
-                isHorizontalScrollBarEnabled = false
+            categoryStrip = LinearLayout(this).apply {
                 layoutTransition = null
-                clipToPadding = false
-                addView(categoryStrip)
+                orientation = if (expandedSettingsLayout) LinearLayout.VERTICAL else LinearLayout.HORIZONTAL
+                gravity = Gravity.CENTER_VERTICAL
+                setPadding(dp(4), dp(4), dp(4), dp(4))
             }
-            root.addView(categoryScroller, LinearLayout.LayoutParams(-1, dp(44)).apply { topMargin = dp(6); bottomMargin = dp(2) })
-            settingsScroll = ScrollView(this).apply { overScrollMode = View.OVER_SCROLL_NEVER; isFillViewport = true; layoutTransition = null }
+            settingsScroll = ScrollView(this).apply {
+                overScrollMode = View.OVER_SCROLL_NEVER
+                isFillViewport = true
+                layoutTransition = null
+            }
             contentHost = LinearLayout(this).apply {
                 layoutTransition = null
                 orientation = LinearLayout.VERTICAL
@@ -183,9 +186,43 @@ class SettingsActivity : MilaActivity() {
                 setBackgroundColor(palette.background)
             }
             settingsScroll.addView(contentHost)
-            root.addView(settingsScroll, LinearLayout.LayoutParams(-1, 0, 1f))
+            if (expandedSettingsLayout) {
+                categoryScroller = null
+                val body = LinearLayout(this).apply {
+                    orientation = LinearLayout.HORIZONTAL
+                    gravity = Gravity.TOP
+                    layoutTransition = null
+                }
+                val navRail = LinearLayout(this).apply {
+                    orientation = LinearLayout.VERTICAL
+                    setPadding(0, dp(8), dp(8), dp(8))
+                }
+                categoryRailScroll = ScrollView(this).apply {
+                    isVerticalScrollBarEnabled = false
+                    overScrollMode = View.OVER_SCROLL_NEVER
+                    addView(categoryStrip)
+                }
+                navRail.addView(categoryRailScroll, LinearLayout.LayoutParams(-1, 0, 1f))
+                body.addView(navRail, LinearLayout.LayoutParams(dp(MilaSettingsPolicy.NAV_RAIL_WIDTH_DP), -1))
+                body.addView(settingsScroll, LinearLayout.LayoutParams(0, -1, 1f))
+                root.addView(body, LinearLayout.LayoutParams(-1, 0, 1f).apply { topMargin = dp(8) })
+            } else {
+                categoryRailScroll = null
+                categoryScroller = android.widget.HorizontalScrollView(this).apply {
+                    isHorizontalScrollBarEnabled = false
+                    layoutTransition = null
+                    clipToPadding = false
+                    overScrollMode = View.OVER_SCROLL_NEVER
+                    addView(categoryStrip)
+                }
+                root.addView(categoryScroller, LinearLayout.LayoutParams(-1, dp(52)).apply {
+                    topMargin = dp(6)
+                    bottomMargin = dp(3)
+                })
+                root.addView(settingsScroll, LinearLayout.LayoutParams(-1, 0, 1f))
+            }
             setContentView(root)
-            val inset = UiKit.contentInset(this, 780)
+            val inset = UiKit.contentInset(this, 1040)
             MilaWindowInsets.install(root, inset, dp(8), inset, dp(8))
             UiKit.quietTree(window.decorView)
         } else {
@@ -215,10 +252,16 @@ class SettingsActivity : MilaActivity() {
             categoryStrip.removeAllViews()
             categoryViews.clear()
             available.forEach { category ->
+                val iconSize = if (expandedSettingsLayout) 30 else 26
                 val chip = LinearLayout(this).apply {
                     orientation = LinearLayout.HORIZONTAL
                     gravity = Gravity.CENTER_VERTICAL
-                    setPadding(dp(6), dp(4), dp(10), dp(4))
+                    setPadding(
+                        dp(if (expandedSettingsLayout) 9 else 6),
+                        dp(4),
+                        dp(if (expandedSettingsLayout) 12 else 10),
+                        dp(4)
+                    )
                     isClickable = true
                     isFocusable = true
                     stateListAnimator = null
@@ -226,45 +269,69 @@ class SettingsActivity : MilaActivity() {
                     UiKit.quiet(this)
                     val iconFrame = FrameLayout(this@SettingsActivity).apply {
                         tag = "category_icon_frame"
-                        background = MilaSurfaceEngine.iconTile(this@SettingsActivity, palette, 26)
+                        background = MilaSurfaceEngine.iconTile(this@SettingsActivity, palette, iconSize)
+                        val symbolSize = if (expandedSettingsLayout) 18 else 16
                         addView(ImageView(this@SettingsActivity).apply {
                             tag = "category_icon"
                             setImageResource(categoryIcon(category))
-                            scaleType = ImageView.ScaleType.FIT_CENTER
-                        }, FrameLayout.LayoutParams(dp(16), dp(16), Gravity.CENTER))
+                            scaleType = ImageView.ScaleType.CENTER_INSIDE
+                        }, FrameLayout.LayoutParams(dp(symbolSize), dp(symbolSize), Gravity.CENTER))
                     }
-                    addView(iconFrame, LinearLayout.LayoutParams(dp(26), dp(26)).apply { rightMargin = dp(6) })
-                    addView(UiKit.text(this@SettingsActivity, category, 12.5f, palette.text, true).apply {
+                    addView(iconFrame, LinearLayout.LayoutParams(dp(iconSize), dp(iconSize)).apply {
+                        rightMargin = dp(if (expandedSettingsLayout) 9 else 6)
+                    })
+                    addView(UiKit.text(this@SettingsActivity, category,
+                        if (expandedSettingsLayout) 13f else 12.5f, palette.text, true).apply {
                         tag = "category_label"
                         maxLines = 1
-                    })
+                        ellipsize = android.text.TextUtils.TruncateAt.END
+                    }, LinearLayout.LayoutParams(0, -2, if (expandedSettingsLayout) 1f else 0f))
                     contentDescription = category
                     setOnClickListener { selectCategory(category) }
                 }
                 categoryViews[category] = chip
-                categoryStrip.addView(chip, LinearLayout.LayoutParams(-2, UiKit.touchTargetDp(this, 44)).apply { rightMargin = dp(7) })
+                val params = if (expandedSettingsLayout) {
+                    LinearLayout.LayoutParams(-1, UiKit.touchTargetDp(this, 48)).apply {
+                        bottomMargin = dp(4)
+                    }
+                } else {
+                    LinearLayout.LayoutParams(-2, UiKit.touchTargetDp(this, 44)).apply {
+                        rightMargin = dp(7)
+                    }
+                }
+                categoryStrip.addView(chip, params)
             }
         }
         categoryViews.forEach { (category, chip) ->
             val selected = category == selectedCategory
             chip.background = UiKit.rippleBackground(
                 this, palette,
-                if (selected) palette.accentSoft else palette.surface, 15f,
-                if (selected) palette.accent else palette.outline
+                if (selected) palette.accentSoft else if (expandedSettingsLayout) Color.TRANSPARENT else palette.surface,
+                if (expandedSettingsLayout) 14f else 15f,
+                if (selected) palette.accent else if (expandedSettingsLayout) null else palette.outline
             )
+            val tileSize = if (expandedSettingsLayout) 30 else 26
             chip.findViewWithTag<FrameLayout>("category_icon_frame")?.background =
-                MilaSurfaceEngine.roundedSquare(this, if (selected) palette.accent else palette.field, 26)
+                MilaSurfaceEngine.roundedSquare(this, if (selected) palette.accent else palette.field, tileSize)
             chip.findViewWithTag<ImageView>("category_icon")?.imageTintList = android.content.res.ColorStateList.valueOf(
                 if (selected) UiKit.onAccent(palette) else palette.muted
             )
             chip.findViewWithTag<TextView>("category_label")?.setTextColor(if (selected) palette.accent else palette.text)
             chip.contentDescription = "$category${if (selected) ", selected" else ""}"
         }
-        categoryScroller.post {
+        categoryScroller?.post {
             val child = categoryViews[selectedCategory] ?: return@post
-            val maxScroll = (categoryStrip.width - categoryScroller.width).coerceAtLeast(0)
-            val targetX = (child.left - (categoryScroller.width - child.width) / 2).coerceIn(0, maxScroll)
-            categoryScroller.scrollTo(targetX, 0)
+            val scroller = categoryScroller ?: return@post
+            val maxScroll = (categoryStrip.width - scroller.width).coerceAtLeast(0)
+            val targetX = (child.left - (scroller.width - child.width) / 2).coerceIn(0, maxScroll)
+            scroller.scrollTo(targetX, 0)
+        }
+        categoryRailScroll?.post {
+            val child = categoryViews[selectedCategory] ?: return@post
+            val scroller = categoryRailScroll ?: return@post
+            val maxScroll = (categoryStrip.height - scroller.height).coerceAtLeast(0)
+            val targetY = (child.top - (scroller.height - child.height) / 2).coerceIn(0, maxScroll)
+            scroller.scrollTo(0, targetY)
         }
     }
 
@@ -296,6 +363,22 @@ class SettingsActivity : MilaActivity() {
                     divider(this)
                     row("Tint strength", Palette.INTENSITY_LEVEL_NAMES[Palette.tintIndex(this@SettingsActivity)], "") { chooseTintStrength() }
                     divider(this)
+                    if (Build.VERSION.SDK_INT >= 31) {
+                        toggleRow("Use device wallpaper colors", "Use Android's wallpaper-derived Material You colors", AppPrefs.bool(this@SettingsActivity, "dynamic_color", false)) { enabled ->
+                            val currentAccent = AppPrefs.int(this@SettingsActivity, "accent", 0)
+                            if (enabled && currentAccent != Palette.DYNAMIC_ACCENT_INDEX) {
+                                BrowserSettingsEngine.putGlobalInt(this@SettingsActivity, "last_manual_accent", currentAccent.coerceIn(Palette.ACCENTS.indices))
+                            }
+                            BrowserSettingsEngine.putGlobalBoolean(this@SettingsActivity, "dynamic_color", enabled)
+                            if (enabled) BrowserSettingsEngine.putGlobalInt(this@SettingsActivity, "accent", Palette.DYNAMIC_ACCENT_INDEX)
+                            else BrowserSettingsEngine.putGlobalInt(this@SettingsActivity, "accent", AppPrefs.int(this@SettingsActivity, "last_manual_accent", 5).coerceIn(Palette.ACCENTS.indices))
+                            palette = Palette.from(this@SettingsActivity, profileAccentIndex())
+                            UiKit.applyAccentTheme(this@SettingsActivity, profileAccentIndex())
+                            UiKit.applyWindow(window, palette)
+                            buildScreen()
+                        }
+                    }
+                    divider(this)
                     row("Home wallpaper", wallpaperLabel(), "") { showWallpaperPicker() }
                     divider(this)
                     row("Toolbar position", toolbarLayoutLabel(), "") { chooseToolbarLayout() }
@@ -321,7 +404,9 @@ class SettingsActivity : MilaActivity() {
                     divider(this)
                     toggleRow("Open links in background", "", AppPrefs.bool(this@SettingsActivity, "open_links_background", false)) { setGlobal("open_links_background", it) }
                     divider(this)
-                    row("Page switcher style", if (AppPrefs.string(this@SettingsActivity, "tab_style", "comfortable") == "compact") "Compact" else "Comfortable", "") { chooseTabStyle() }
+                    row("Tab switcher layout", tabLayoutLabel(), "") { chooseTabStyle() }
+                    divider(this)
+                    row("Tab sorting", tabSortLabel(), "") { chooseTabSort() }
                     divider(this)
                     toggleRow("Show website address in page switcher", "", AppPrefs.bool(this@SettingsActivity, "tab_show_domain", true)) { setGlobal("tab_show_domain", it) }
                 }
@@ -335,6 +420,8 @@ class SettingsActivity : MilaActivity() {
                 card(content) {
                     row("Search engine", searchLabel(AppPrefs.string(this@SettingsActivity, "search_engine", "google")), "") { chooseGlobalSearch() }
                 }
+            }
+            "Content & tools" -> {
                 section(content, "Downloads")
                 card(content) {
                     row("Download folder", AppPrefs.string(this@SettingsActivity, "download_subfolder", "").ifBlank { "Downloads" }, "") { chooseDownloadSubfolder() }
@@ -401,7 +488,7 @@ class SettingsActivity : MilaActivity() {
                     }
                 }
             }
-            "Privacy" -> {
+            "Privacy & safety" -> {
                 section(content, "Privacy and security")
                 card(content) {
                     toggleRow("Tracking protection", "", AppPrefs.bool(this@SettingsActivity, "default_trackers", false)) { setGlobal("default_trackers", it) }
@@ -501,10 +588,15 @@ class SettingsActivity : MilaActivity() {
                     divider(this)
                     toggleRow("Dark webpages", "", profileOptions.darkWebPages) { updateProfile { copy(darkWebPages = it) } }
                     divider(this)
+                }
+            }
+            "Content & tools" -> {
+                section(content, "Content and page tools")
+                card(content) {
                     row("Manage scripts", "Open", "") { openScriptManager() }
                 }
             }
-            "Privacy" -> {
+            "Privacy & safety" -> {
                 section(content, "Privacy and security")
                 card(content) {
                     toggleRow("Accept cookies", "", profileOptions.acceptCookies) { updateProfile { copy(acceptCookies = it) } }
@@ -562,6 +654,8 @@ class SettingsActivity : MilaActivity() {
         content.tag = id
     }
 
+    private fun pendingWallpaperProfileIdOrCurrent(): String? = profileId?.takeIf { isProfileMode }
+
     private fun exportProfileBackup() {
         val id = profileId ?: return
         val title = Profiles.all(this).firstOrNull { it.id == id }?.title.orEmpty()
@@ -598,6 +692,8 @@ class SettingsActivity : MilaActivity() {
         if (resultCode != RESULT_OK) return
         val uri = data?.data ?: return
         when (requestCode) {
+            profileWallpaperRequest -> saveWallpaper(uri, pendingWallpaperProfileIdOrCurrent())
+            GLOBAL_WALLPAPER_IMPORT_REQUEST -> saveWallpaper(uri, null)
             PROFILE_BACKUP_EXPORT_REQUEST -> {
                 runCatching {
                     val id = profileId ?: error("No profile selected")
@@ -752,17 +848,20 @@ class SettingsActivity : MilaActivity() {
         }
     }
 
-    private fun profileWallpaperDirectory(id: String = profileId.orEmpty()): File =
-        File(File(filesDir, "ProfileWallpapers"), id).apply { mkdirs() }
+    private fun wallpaperDirectory(targetProfileId: String? = if (isProfileMode) profileId else null): File =
+        if (targetProfileId.isNullOrBlank()) MilaWallpaperEngine.appDirectory(this)
+        else MilaWallpaperEngine.profileDirectory(this, targetProfileId)
 
-    private fun profileWallpaperFile(fileName: String, id: String = profileId.orEmpty()): File? {
-        if (!fileName.matches(Regex("wallpaper_[A-Za-z0-9_-]+\\.webp"))) return null
-        return File(profileWallpaperDirectory(id), fileName)
+    private fun wallpaperFile(fileName: String, targetProfileId: String? = if (isProfileMode) profileId else null): File? {
+        if (!MilaWallpaperEngine.safeCustomFileName(fileName)) return null
+        return File(wallpaperDirectory(targetProfileId), fileName)
     }
+
+    private fun profileWallpaperDirectory(id: String = profileId.orEmpty()): File =
+        MilaWallpaperEngine.profileDirectory(this, id)
 
     private fun chooseProfileWallpaper() {
         val id = profileId ?: return
-        pendingWallpaperProfileId = id
         val intent = Intent(Intent.ACTION_OPEN_DOCUMENT).apply {
             addCategory(Intent.CATEGORY_OPENABLE)
             type = "image/*"
@@ -772,7 +871,17 @@ class SettingsActivity : MilaActivity() {
             .onFailure { Toast.makeText(this, "No photo picker available", Toast.LENGTH_SHORT).show() }
     }
 
-    private fun saveProfileWallpaper(uri: Uri, id: String) {
+    private fun chooseGlobalWallpaper() {
+        val intent = Intent(Intent.ACTION_OPEN_DOCUMENT).apply {
+            addCategory(Intent.CATEGORY_OPENABLE)
+            type = "image/*"
+            addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_PERSISTABLE_URI_PERMISSION)
+        }
+        runCatching { startActivityForResult(intent, GLOBAL_WALLPAPER_IMPORT_REQUEST) }
+            .onFailure { Toast.makeText(this, "No photo picker available", Toast.LENGTH_SHORT).show() }
+    }
+
+    private fun saveWallpaper(uri: Uri, targetProfileId: String?) {
         Toast.makeText(this, "Preparing wallpaper…", Toast.LENGTH_SHORT).show()
         wallpaperExecutor.execute {
             val result = runCatching {
@@ -803,10 +912,12 @@ class SettingsActivity : MilaActivity() {
                     val maxEdge = maxOf(decoded.width, decoded.height)
                     val bitmap = if (maxEdge > 1920) {
                         val ratio = 1920f / maxEdge
-                        decoded.scale((decoded.width * ratio).toInt().coerceAtLeast(1), (decoded.height * ratio).toInt().coerceAtLeast(1)).also { if (it !== decoded) decoded.recycle() }
+                        decoded.scale((decoded.width * ratio).toInt().coerceAtLeast(1), (decoded.height * ratio).toInt().coerceAtLeast(1)).also {
+                            if (it !== decoded) decoded.recycle()
+                        }
                     } else decoded
                     val fileName = "wallpaper_${UUID.randomUUID().toString().replace("-", "")}.webp"
-                    val destination = File(profileWallpaperDirectory(id), fileName)
+                    val destination = File(wallpaperDirectory(targetProfileId), fileName)
                     try {
                         FileOutputStream(destination).use { output ->
                             val webpFormat = if (Build.VERSION.SDK_INT >= 30) Bitmap.CompressFormat.WEBP_LOSSY
@@ -827,9 +938,11 @@ class SettingsActivity : MilaActivity() {
                 }
             }
             mainHandler.post {
-                if (isFinishing || isDestroyed || profileId != id) return@post
+                if (isFinishing || isDestroyed || profileId != targetProfileId) return@post
                 result.onSuccess { fileName ->
-                    updateProfile { copy(homeWallpaper = "custom:$fileName") }
+                    val selection = "custom:$fileName"
+                    if (targetProfileId != null) updateProfile { copy(homeWallpaper = selection) }
+                    else BrowserSettingsEngine.putGlobalString(this, "home_wallpaper", selection)
                     Toast.makeText(this, "Wallpaper applied", Toast.LENGTH_SHORT).show()
                     buildScreen()
                     showWallpaperPicker()
@@ -860,14 +973,11 @@ class SettingsActivity : MilaActivity() {
         val builtIns = if (isProfileMode) {
             listOf(WallpaperItem("", "App default"), WallpaperItem("plain", "Plain")) + wallpapers
         } else listOf(WallpaperItem("", "Plain")) + wallpapers
-        val uploaded = if (isProfileMode) {
-            profileWallpaperDirectory().listFiles()?.filter { file ->
-                file.isFile && file.extension.equals("webp", true) &&
-                    file.name.matches(Regex("wallpaper_[A-Za-z0-9_-]+\\.webp"))
-            }?.sortedByDescending { it.lastModified() }?.map { file ->
-                WallpaperItem("custom:${file.name}", file.nameWithoutExtension.removePrefix("wallpaper_").take(8).let { "Uploaded · $it" })
-            }.orEmpty()
-        } else emptyList()
+        val uploaded = wallpaperDirectory().listFiles()?.filter { file ->
+            file.isFile && file.extension.equals("webp", true) && MilaWallpaperEngine.safeCustomFileName(file.name)
+        }?.sortedByDescending { it.lastModified() }?.map { file ->
+            WallpaperItem("custom:${file.name}", file.nameWithoutExtension.removePrefix("wallpaper_").take(8).let { "Uploaded · $it" })
+        }.orEmpty()
         val choices = (builtIns + uploaded).map { MilaSurfaceEngine.WallpaperChoice(it.id, it.title) }
         MilaSurfaceEngine.showWallpaperPicker(
             context = this,
@@ -882,8 +992,8 @@ class SettingsActivity : MilaActivity() {
                 else BrowserSettingsEngine.putGlobalString(this, "home_wallpaper", id)
                 buildScreen()
             },
-            uploadLabel = if (isProfileMode) getString(R.string.upload_wallpaper) else null,
-            onUpload = if (isProfileMode) ::chooseProfileWallpaper else null,
+            uploadLabel = getString(R.string.upload_wallpaper),
+            onUpload = if (isProfileMode) ::chooseProfileWallpaper else ::chooseGlobalWallpaper,
             maxHeightDp = 540
         )
     }
@@ -891,7 +1001,7 @@ class SettingsActivity : MilaActivity() {
     private fun loadWallpaperThumb(id: String): Bitmap? = runCatching {
         val options = BitmapFactory.Options().apply { inSampleSize = 4; inPreferredConfig = Bitmap.Config.ARGB_8888 }
         if (id.startsWith("custom:")) {
-            val file = profileWallpaperFile(id.removePrefix("custom:")) ?: return@runCatching null
+            val file = wallpaperFile(id.removePrefix("custom:")) ?: return@runCatching null
             if (!file.isFile) return@runCatching null
             BitmapFactory.decodeFile(file.absolutePath, options)
         } else {
@@ -936,9 +1046,18 @@ class SettingsActivity : MilaActivity() {
         val selected = AppPrefs.int(this, "accent", 0).coerceIn(Palette.ACCENT_NAMES.indices)
         val anchor = selectionAnchor ?: root
         MilaSurfaceEngine.showPalette(this, anchor, palette, selected, title = "Accent colour") { index ->
+            if (index == Palette.DYNAMIC_ACCENT_INDEX) {
+                val currentAccent = AppPrefs.int(this, "accent", 0)
+                if (currentAccent != Palette.DYNAMIC_ACCENT_INDEX) {
+                    BrowserSettingsEngine.putGlobalInt(this, "last_manual_accent", currentAccent.coerceIn(Palette.ACCENTS.indices))
+                }
+                BrowserSettingsEngine.putGlobalBoolean(this, "dynamic_color", true)
+            } else {
+                BrowserSettingsEngine.putGlobalInt(this, "last_manual_accent", index)
+                BrowserSettingsEngine.putGlobalBoolean(this, "dynamic_color", false)
+            }
             BrowserSettingsEngine.putGlobalInt(this, "accent", index)
             BrowserSettingsEngine.putGlobalString(this, "accent_hex", "")
-            BrowserSettingsEngine.putGlobalBoolean(this, "dynamic_color", false)
             palette = Palette.from(this, profileAccentIndex())
             UiKit.applyAccentTheme(this, profileAccentIndex())
             UiKit.applyWindow(window, palette)
@@ -1324,11 +1443,41 @@ class SettingsActivity : MilaActivity() {
         input.backgroundTintList = android.content.res.ColorStateList.valueOf(Color.TRANSPARENT)
     }
 
+    private fun tabLayoutLabel(): String = when (BrowserTabSwitcherPolicy.layout(
+        AppPrefs.string(this, "tab_layout", ""), AppPrefs.string(this, "tab_style", "comfortable")
+    )) {
+        "grid" -> "Grid cards"
+        "compact" -> "Compact rows"
+        else -> "List rows"
+    }
+
+    private fun tabSortLabel(): String = when (BrowserTabSwitcherPolicy.sort(AppPrefs.string(this, "tab_sort", "recent"))) {
+        "oldest" -> "Oldest first"
+        "title" -> "Title"
+        "domain" -> "Website"
+        "group" -> "Group"
+        else -> "Most recent"
+    }
+
     private fun chooseTabStyle() {
-        val labels = arrayOf("Comfortable", "Compact")
-        val values = arrayOf("comfortable", "compact")
-        showChoices("Tab list", labels, values.indexOf(AppPrefs.string(this, "tab_style", "comfortable")).coerceAtLeast(0)) { index ->
-            BrowserSettingsEngine.putGlobalString(this, "tab_style", values[index])
+        val labels = arrayOf("Grid cards", "List rows", "Compact rows")
+        val values = BrowserTabSwitcherPolicy.layouts
+        val selected = values.indexOf(BrowserTabSwitcherPolicy.layout(
+            AppPrefs.string(this, "tab_layout", ""), AppPrefs.string(this, "tab_style", "comfortable")
+        )).coerceAtLeast(0)
+        showChoices("Tab switcher layout", labels, selected) { index ->
+            BrowserSettingsEngine.putGlobalString(this, "tab_layout", values[index])
+            BrowserSettingsEngine.putGlobalString(this, "tab_style", if (values[index] == "compact") "compact" else "comfortable")
+            buildScreen()
+        }
+    }
+
+    private fun chooseTabSort() {
+        val labels = arrayOf("Most recent", "Oldest first", "Title", "Website", "Group")
+        val values = BrowserTabSwitcherPolicy.sorts
+        val selected = values.indexOf(BrowserTabSwitcherPolicy.sort(AppPrefs.string(this, "tab_sort", "recent"))).coerceAtLeast(0)
+        showChoices("Tab sorting", labels, selected) { index ->
+            BrowserSettingsEngine.putGlobalString(this, "tab_sort", values[index])
             buildScreen()
         }
     }
@@ -1394,10 +1543,20 @@ class SettingsActivity : MilaActivity() {
                 listOf("theme", "accent_hex", "search_engine", "custom_search_url").forEach { BrowserSettingsEngine.putGlobalString(this, it, "") }
                 BrowserSettingsEngine.putGlobalString(this, "home_wallpaper", "")
                 BrowserSettingsEngine.putGlobalString(this, "toolbar_layout", "top")
+                BrowserSettingsEngine.putGlobalString(this, "tab_layout", "list")
+                BrowserSettingsEngine.putGlobalString(this, "tab_sort", "recent")
+                BrowserSettingsEngine.putGlobalString(this, "tab_style", "comfortable")
                 BrowserSettingsEngine.putGlobalString(this, "toolbar_dock_position", "bottom")
                 BrowserSettingsEngine.putGlobalString(this, "more_position", "top")
                 toolbarButtonOptions.forEach { BrowserSettingsEngine.putGlobalBoolean(this, "toolbar_button_${it.key}", true) }
-                listOf("accent", "density", "app_text_scale", "default_text_zoom").forEach { key -> BrowserSettingsEngine.putGlobalInt(this, key, when (key) { "app_text_scale", "default_text_zoom" -> 100; "density" -> 1; else -> 0 }) }
+                listOf("accent", "density", "app_text_scale", "default_text_zoom", "last_manual_accent").forEach { key ->
+                    BrowserSettingsEngine.putGlobalInt(this, key, when (key) {
+                        "app_text_scale", "default_text_zoom" -> 100
+                        "density" -> 1
+                        "last_manual_accent" -> 5
+                        else -> if (key == "accent" && Build.VERSION.SDK_INT >= 31) Palette.DYNAMIC_ACCENT_INDEX else 5
+                    })
+                }
                 BrowserSettingsEngine.putGlobalString(this, "default_cache", "default")
                 BrowserSettingsEngine.putGlobalString(this, "default_font_family", "system")
                 BrowserSettingsEngine.putGlobalString(this, "translation_language", "en")
@@ -1438,8 +1597,10 @@ class SettingsActivity : MilaActivity() {
     private fun shortUrl(value: String): String = value.removePrefix("https://").removePrefix("http://").let { if (it.length > 28) it.take(25) + "…" else it }
     private fun toolbarLayoutLabel() = when (BrowserToolbarEngine.resolve(AppPrefs.string(this, "toolbar_layout", "top"), emptySet(), "top", false).mode) { "buttons" -> "Button bar"; "split" -> "Split bar"; else -> "Top bar" }
     private fun themeLabel() = when (AppPrefs.string(this, "theme", "system")) { "light" -> "Light"; "dark" -> "Dark"; "amoled" -> "AMOLED"; else -> "System" }
-    private fun accentLabel() =
-        Palette.ACCENT_NAMES[AppPrefs.int(this, "accent", 0).coerceIn(Palette.ACCENT_NAMES.indices)]
+    private fun accentLabel(): String {
+        if (Build.VERSION.SDK_INT >= 31 && AppPrefs.bool(this, "dynamic_color", false)) return "System"
+        return Palette.ACCENT_NAMES[AppPrefs.int(this, "accent", 0).coerceIn(Palette.ACCENT_NAMES.indices)]
+    }
 
     private fun moreTriggerLabel(): String = when (AppPrefs.string(this, "more_trigger", if (AppPrefs.bool(this, "more_long_press", false)) "both" else "tap")) {
         "long_press" -> "Long press"

@@ -524,5 +524,116 @@ fun main() {
         check(desktop.mode == "desktop" && desktop.topButtons == listOf("back", "forward", "tabs", "home", "new_tab"))
         check(desktop.bottomButtons.isEmpty() && !desktop.moreAtBottom && !desktop.dockAtTop)
     }
-    println("Browser core checks passed: address 19, suggestions 4, UI 7, navigation 22, recovery 7, renderer pool 5, popup 5, memory 6, search 6, profile route 17, tabs 9, adaptive 12, profile sort 13, slot-00 10, back engine 13, browser engine 13, profile resume 6, page optimization 5, font policy 6, history navigation 5, cache fallback 5, popup geometry 10, toolbar engine 23, profile sort 20, settings registry 53, more tools 38, rounded geometry 4, tab labels 8, wallpapers 23, profile UI geometry 5, profile layout engine 10")
+    run {
+        check(MilaColorEngine.shouldUseSystemPalette(30, enabled = true, selectedAccentIndex = 2, systemAccentIndex = 20).not())
+        check(MilaColorEngine.shouldUseSystemPalette(31, enabled = true, selectedAccentIndex = 2, systemAccentIndex = 20))
+        check(MilaColorEngine.shouldUseSystemPalette(31, enabled = false, selectedAccentIndex = 20, systemAccentIndex = 20))
+        check(!MilaColorEngine.shouldUseSystemPalette(30, enabled = false, selectedAccentIndex = 20, systemAccentIndex = 20))
+        check(MilaColorEngine.fallbackAccentIndex(20, 20, 5, 20) == 5)
+        check(MilaColorEngine.fallbackAccentIndex(4, 20, 5, 20) == 4)
+        check(MilaColorEngine.fallbackAccentIndex(20, 20, 99, 20) == 19)
+        check(MilaColorEngine.normalizeTintIndex(-1) == 0)
+        check(MilaColorEngine.normalizeTintIndex(99) == 3)
+        check(MilaColorEngine.tintStrength(0) < MilaColorEngine.tintStrength(1))
+        check(MilaColorEngine.tintStrength(1) < MilaColorEngine.tintStrength(2))
+        check(MilaColorEngine.tintStrength(2) < MilaColorEngine.tintStrength(3))
+    }
+    run {
+        check(MilaFaviconPolicy.isUsable(16, 16))
+        check(MilaFaviconPolicy.isUsable(144, 144))
+        check(!MilaFaviconPolicy.isUsable(15, 144))
+        check(!MilaFaviconPolicy.isUsable(4096, 16))
+        check(!MilaFaviconPolicy.isUsable(5000, 5000))
+        check(MilaFaviconPolicy.qualityScore(256, 256) > MilaFaviconPolicy.qualityScore(64, 64))
+        check(MilaFaviconPolicy.keepSearching(64, 64))
+        check(!MilaFaviconPolicy.keepSearching(144, 144))
+        check(MilaFaviconPolicy.displaySize(320, 160, 80) == (80 to 40))
+        check(MilaFaviconPolicy.displaySize(32, 32, 96) == (32 to 32))
+        check(MilaFaviconPolicy.displaySize(0, 32, 96) == (0 to 0))
+    }
+    run {
+        check(BrowserTabSwitcherPolicy.layout("grid") == "grid")
+        check(BrowserTabSwitcherPolicy.layout("TILES") == "grid")
+        check(BrowserTabSwitcherPolicy.layout("List") == "list")
+        check(BrowserTabSwitcherPolicy.layout("COMFORTABLE", "COMPACT") == "compact")
+        check(BrowserTabSwitcherPolicy.layout("unknown", "COMPACT") == "compact")
+        check(BrowserTabSwitcherPolicy.sort("TITLE") == "title")
+        check(BrowserTabSwitcherPolicy.sort("OLDEST") == "oldest")
+        check(BrowserTabSwitcherPolicy.sort("invalid") == "recent")
+        check(BrowserTabSwitcherPolicy.columns("grid", 320) == 1)
+        check(BrowserTabSwitcherPolicy.columns("grid", 400) == 2)
+        check(BrowserTabSwitcherPolicy.columns("grid", 800) == 3)
+        check(BrowserTabSwitcherPolicy.columns("list", 800) == 1)
+        val entries = listOf(
+            BrowserTabSwitcherPolicy.Entry("recent", "Zulu", "zulu.example", "Work", false, 90, originalIndex = 0),
+            BrowserTabSwitcherPolicy.Entry("pinned", "Alpha", "alpha.example", "Personal", true, 10, originalIndex = 1),
+            BrowserTabSwitcherPolicy.Entry("middle", "Mike", "middle.example", "Work", false, 50, originalIndex = 2)
+        )
+        check(BrowserTabSwitcherPolicy.ordered(entries, "recent").map { it.id } == listOf("pinned", "recent", "middle"))
+        check(BrowserTabSwitcherPolicy.ordered(entries, "title").map { it.id } == listOf("pinned", "middle", "recent"))
+        check(BrowserTabSwitcherPolicy.ordered(entries, "oldest").map { it.id } == listOf("pinned", "middle", "recent"))
+        check(BrowserTabSwitcherPolicy.ordered(entries, "domain").first().id == "pinned")
+        check(BrowserTabSwitcherPolicy.ordered(entries, "group").first().id == "pinned")
+    }
+    run {
+        check(!MilaSettingsPolicy.useNavigationRail(599))
+        check(MilaSettingsPolicy.useNavigationRail(600))
+        check(MilaSettingsPolicy.useNavigationRail(840))
+        check(MilaSettingsPolicy.categories(false) == listOf(
+            "Appearance", "Browsing", "Content & tools", "Privacy & safety", "Performance", "Accessibility", "Data & safety"
+        ))
+        check(MilaSettingsPolicy.categories(true) == listOf(
+            "Profile", "Page", "Content & tools", "Privacy & safety", "Performance", "Data & safety"
+        ))
+        check(MilaSettingsPolicy.iconKey("Appearance") == "palette")
+        check(MilaSettingsPolicy.iconKey("Privacy & safety") == "shield-check")
+    }
+    run {
+        val transfer = MilaPreferenceTransferPolicy
+        check(transfer.KEY_PAGE_SIZE == 32)
+        check(!transfer.requiresStringChunks("x".repeat(transfer.INLINE_STRING_LIMIT)))
+        check(transfer.requiresStringChunks("x".repeat(transfer.INLINE_STRING_LIMIT + 1)))
+        check(!transfer.requiresSetChunks(setOf("one", "two")))
+        check(transfer.requiresSetChunks(setOf("x".repeat(transfer.INLINE_STRING_SET_CHARS + 1))))
+        check(transfer.chunkEnd(0, 0) == 0)
+        check(transfer.chunkEnd(transfer.STRING_CHUNK_CHARS * 2 + 17, 0) == transfer.STRING_CHUNK_CHARS)
+        check(transfer.chunkEnd(transfer.STRING_CHUNK_CHARS * 2 + 17, transfer.STRING_CHUNK_CHARS) == transfer.STRING_CHUNK_CHARS * 2)
+        check(transfer.chunkEnd(transfer.STRING_CHUNK_CHARS * 2 + 17, transfer.STRING_CHUNK_CHARS * 2) == transfer.STRING_CHUNK_CHARS * 2 + 17)
+        val multiMegabyte = "bookmark-data".repeat(220_000)
+        var offset = 0
+        var chunks = 0
+        val rebuilt = StringBuilder(multiMegabyte.length)
+        while (offset < multiMegabyte.length) {
+            val end = transfer.chunkEnd(multiMegabyte.length, offset)
+            val chunk = multiMegabyte.substring(offset, end)
+            check(chunk.length <= transfer.STRING_CHUNK_CHARS)
+            rebuilt.append(chunk)
+            chunks++
+            offset = end
+        }
+        check(rebuilt.toString() == multiMegabyte && chunks > 1)
+        val legacyBookmarks = (0 until 5000).map { "https://bookmark-$it.example/path" }
+        var setOffset = 0
+        var setPages = 0
+        val rebuiltSet = linkedSetOf<String>()
+        while (setOffset < legacyBookmarks.size) {
+            val page = transfer.nextSetPage(legacyBookmarks, setOffset)
+            check(page.isNotEmpty())
+            check(page.size <= transfer.STRING_SET_CHUNK_ITEMS)
+            check(page.sumOf { it.length } <= transfer.STRING_SET_CHUNK_CHARS)
+            rebuiltSet.addAll(page)
+            setOffset = transfer.nextSetOffset(setOffset, page)
+            setPages++
+        }
+        check(rebuiltSet == legacyBookmarks.toSet() && setPages > 1)
+        check(transfer.MAX_VALUE_CHARS >= multiMegabyte.length)
+        check(transfer.MAX_STRING_SET_ITEMS >= legacyBookmarks.size)
+    }
+    run {
+        check(MilaWallpaperEngine.safeCustomFileName("wallpaper_abc123.webp"))
+        check(!MilaWallpaperEngine.safeCustomFileName("../wallpaper_abc123.webp"))
+        check(!MilaWallpaperEngine.safeCustomFileName("wallpaper_abc123.png"))
+        check(!MilaWallpaperEngine.safeCustomFileName(""))
+    }
+    println("Browser core checks passed: address 19, suggestions 4, UI 7, navigation 22, recovery 7, renderer pool 5, popup 5, memory 6, search 6, profile route 17, tabs 9, adaptive 12, profile sort 13, slot-00 10, back engine 13, browser engine 13, profile resume 6, page optimization 5, font policy 6, history navigation 5, cache fallback 5, popup geometry 10, toolbar engine 23, profile sort 20, settings registry 53, more tools 38, rounded geometry 4, tab labels 8, wallpapers 23, profile UI geometry 5, profile layout engine 10, dynamic colour 12, favicon quality 11, tab switcher 15, preference transfer 20, wallpaper validation 4")
 }

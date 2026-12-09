@@ -70,11 +70,7 @@ object ProfileIconPicker {
                     setPadding(UiKit.dp(activity, 3), UiKit.dp(activity, 4), UiKit.dp(activity, 3), UiKit.dp(activity, 4))
                     addView(ImageView(activity).apply {
                         tag = "profile_favicon"
-                        scaleType = ImageView.ScaleType.FIT_CENTER
-                        background = UiKit.faviconShape(activity, 48)
-                        outlineProvider = android.view.ViewOutlineProvider.BACKGROUND
-                        clipToOutline = true
-                        setPadding(0, 0, 0, 0)
+                        UiKit.configureFavicon(this, 48)
                     }, LinearLayout.LayoutParams(UiKit.dp(activity, 48), UiKit.dp(activity, 48)))
                     addView(TextView(activity).apply {
                         tag = "profile_favicon_label"
@@ -96,9 +92,7 @@ object ProfileIconPicker {
                 image.setImageDrawable(null)
                 image.imageTintList = null
                 image.clearColorFilter()
-                image.background = UiKit.faviconShape(activity, 48)
-                image.outlineProvider = android.view.ViewOutlineProvider.BACKGROUND
-                image.clipToOutline = true
+                UiKit.configureFavicon(image, 48)
                 image.contentDescription = site.label
                 cell.findViewWithTag<TextView>("profile_favicon_label")?.apply {
                     text = site.label

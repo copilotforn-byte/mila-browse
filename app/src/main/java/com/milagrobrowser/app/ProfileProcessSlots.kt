@@ -19,51 +19,36 @@ object ProfileProcessSlots {
 
     fun slotFor(context: Context, profileId: String): Int = synchronized(lock) {
         require(profileId.isNotBlank()) { "Profile ID is empty" }
-        val prefs = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
-        check(!prefs.getBoolean(NATIVE_PREFIX + profileId, false)) {
-            "This profile is assigned to WebView named storage and must not be moved to a process slot."
-        }
-        val stored = prefs.getInt(SLOT_PREFIX + profileId, -1)
-        if (stored in 0 until COUNT && prefs.getString(OWNER_PREFIX + stored, null) == profileId) {
-            return@synchronized stored
-        }
-        val ownerSlot = (0 until COUNT).firstOrNull { prefs.getString(OWNER_PREFIX + it, null) == profileId }
-        if (ownerSlot != null) {
-            prefs.edit(commit = true) { putInt(SLOT_PREFIX + profileId, ownerSlot) }
-            return@synchronized ownerSlot
-        }
-        // An owner missing from profile metadata is not proof that its Chromium
-        // data directory is empty. Reuse only slots released after a confirmed wipe.
-        val available = (0 until COUNT).firstOrNull { slot ->
-            prefs.getString(OWNER_PREFIX + slot, null).isNullOrBlank()
-        } ?: throw IllegalStateException(
-            "No clean isolated profile storage slot is available. Existing profile data was not overwritten."
+        MilaPreferences.reserveIndexedOwner(
+            context = context,
+            name = PREFS,
+            profileId = profileId,
+            count = COUNT,
+            slotPrefix = SLOT_PREFIX,
+            ownerPrefix = OWNER_PREFIX,
+            nativePrefix = NATIVE_PREFIX
         )
-        prefs.edit(commit = true) {
-            putString(OWNER_PREFIX + available, profileId)
-                .putInt(SLOT_PREFIX + profileId, available)
-        }
-        available
     }
 
     /** Persist the storage backend so a WebView provider upgrade cannot silently fork cookies. */
     fun markNativeProfile(context: Context, profileId: String) {
         require(profileId.isNotBlank())
-        synchronized(lock) {
-            val prefs = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
-            check(existingSlot(context, profileId) == null) {
-                "Profile already owns process-isolated storage."
-            }
-            prefs.edit(commit = true) { putBoolean(NATIVE_PREFIX + profileId, true) }
-        }
+        MilaPreferences.markIndexedOwnerNative(
+            context = context,
+            name = PREFS,
+            profileId = profileId,
+            slotPrefix = SLOT_PREFIX,
+            ownerPrefix = OWNER_PREFIX,
+            nativePrefix = NATIVE_PREFIX
+        )
     }
 
     fun isNativeProfile(context: Context, profileId: String): Boolean =
-        context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getBoolean(NATIVE_PREFIX + profileId, false)
+        MilaPreferences.get(context, PREFS, Context.MODE_PRIVATE).getBoolean(NATIVE_PREFIX + profileId, false)
 
     /** Recover an owner record if the index was partially written; never move its data. */
     fun existingSlot(context: Context, profileId: String): Int? = synchronized(lock) {
-        val prefs = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+        val prefs = MilaPreferences.get(context, PREFS, Context.MODE_PRIVATE)
         val stored = prefs.getInt(SLOT_PREFIX + profileId, -1)
         if (stored in 0 until COUNT && prefs.getString(OWNER_PREFIX + stored, null) == profileId) {
             return@synchronized stored
@@ -81,14 +66,16 @@ object ProfileProcessSlots {
 
     /** Called only after the slot's WebView data directory has been wiped. */
     fun release(context: Context, profileId: String) = synchronized(lock) {
-        val prefs = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
-        val ownedSlot = (0 until COUNT).firstOrNull { prefs.getString(OWNER_PREFIX + it, null) == profileId }
-        prefs.edit(commit = true) {
-            remove(SLOT_PREFIX + profileId)
-            remove(NATIVE_PREFIX + profileId)
-            if (ownedSlot != null) remove(OWNER_PREFIX + ownedSlot)
-        }
+        MilaPreferences.releaseIndexedOwner(
+            context = context,
+            name = PREFS,
+            profileId = profileId,
+            slotPrefix = SLOT_PREFIX,
+            ownerPrefix = OWNER_PREFIX,
+            nativePrefix = NATIVE_PREFIX
+        )
     }
+
 
     data class StopProfileResult(
         val matchingTasks: Int,

@@ -95,6 +95,13 @@ open class MilaActivity : Activity() {
         setTaskBrand(title?.toString()?.takeIf { it.isNotBlank() } ?: "Mila Browse")
     }
 
+    override fun onPause() {
+        // Shared browser metadata is persisted by the dedicated state process.
+        // Drain apply() work before Android can reclaim this profile/dashboard process.
+        MilaPreferences.flushPendingWrites()
+        super.onPause()
+    }
+
     @Deprecated("System Back is handled by MilaBackDispatcher")
     @Suppress("DEPRECATION")
     @android.annotation.SuppressLint("GestureBackNavigation")

@@ -25,11 +25,11 @@ internal object BrowserSettingsEngine {
         "accent_hex", "custom_search_url", "default_cache", "default_custom_user_agent", "default_font_family",
         "default_user_agent", "download_subfolder", "home_wallpaper", "link_long_press_action",
         "more_position", "more_trigger", "profile_long_press_action", "search_engine",
-        "profile_view_style", "tab_style", "theme", "toolbar_dock_position", "toolbar_layout", "translation_language"
+        "profile_view_style", "tab_style", "tab_layout", "tab_sort", "theme", "toolbar_dock_position", "toolbar_layout", "translation_language"
     )
 
     private val globalIntKeys = setOf(
-        "accent", "accent_intensity_v3", "app_text_scale", "default_text_zoom", "density",
+        "accent", "last_manual_accent", "accent_intensity_v3", "app_text_scale", "default_text_zoom", "density",
         "max_tabs", "warm_background_tabs"
     )
 

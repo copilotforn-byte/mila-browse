@@ -43,17 +43,42 @@
     image.referrerPolicy = 'no-referrer';
     const sources = iconSources(value);
     let index = 0;
-    image.onerror = function () {
+    let bestSmallUrl = '';
+    let bestSmallSide = 0;
+    function finishIconSearch() {
+      if (bestSmallUrl && image.src !== bestSmallUrl) {
+        image.src = bestSmallUrl;
+        return;
+      }
+      if (bestSmallSide > 0) {
+        const size = Number(state.quickAccessIconSizeDp) || 38;
+        image.style.width = Math.min(size, image.naturalWidth || bestSmallSide) + 'px';
+        image.style.height = Math.min(size, image.naturalHeight || bestSmallSide) + 'px';
+      } else image.replaceWith(fallback);
+    }
+    function nextIconSource() {
       index += 1;
       if (index < sources.length) image.src = sources[index];
-      else image.replaceWith(fallback);
-    };
+      else finishIconSearch();
+    }
+    image.onerror = nextIconSource;
     image.onload = function () {
-      if (image.naturalWidth < 144 || image.naturalHeight < 144) {
-        index += 1;
-        if (index < sources.length) image.src = sources[index];
-        else image.replaceWith(fallback);
+      const width = image.naturalWidth || 0;
+      const height = image.naturalHeight || 0;
+      const shortSide = Math.min(width, height);
+      if (width >= 144 && height >= 144) {
+        const size = Number(state.quickAccessIconSizeDp) || 38;
+        image.style.width = Math.min(size, width) + 'px';
+        image.style.height = Math.min(size, height) + 'px';
+        return;
       }
+      // 16/32px favicons are still real website icons. Keep the best small source
+      // as a fallback if every high-resolution touch icon is absent.
+      if (shortSide >= 16 && shortSide > bestSmallSide) {
+        bestSmallSide = shortSide;
+        bestSmallUrl = image.currentSrc || image.src;
+      }
+      nextIconSource();
     };
     image.src = sources[0];
     return image;
@@ -75,7 +100,7 @@
     document.body.classList.toggle('private', !!state.private);
     let wallpaper = '';
     const path = String(state.wallpaper || '');
-    if (/^\/(assets\/wallpapers|profile-wallpapers)\/[A-Za-z0-9%_./-]+$/.test(path)) {
+    if (/^\/(assets\/wallpapers|profile-wallpapers|app-wallpapers)\/[A-Za-z0-9%_./-]+$/.test(path)) {
       wallpaper = 'url("' + path.replace(/"/g, '') + '")';
     } else if (state.wallpaperGradient && typeof state.wallpaperGradient === 'object') {
       const colors = [state.wallpaperGradient.start, state.wallpaperGradient.middle, state.wallpaperGradient.end];

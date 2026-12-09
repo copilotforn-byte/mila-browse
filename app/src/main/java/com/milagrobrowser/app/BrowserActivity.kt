@@ -295,10 +295,12 @@ open class BrowserActivity : MilaActivity(), ProfileSessionOwner {
                     val offlinePath = if (isPrivateSession) "MilaPrivate/$profileId" else "Offline/$profileId"
                     offlineDirectory = File(offlineRoot, offlinePath).apply { mkdirs() }
                     val profileWallpaperRoot = File(filesDir, "ProfileWallpapers").apply { mkdirs() }
+                    val appWallpaperRoot = MilaWallpaperEngine.appDirectory(this)
                     assetLoader = WebViewAssetLoader.Builder()
                         .addPathHandler("/assets/", WebViewAssetLoader.AssetsPathHandler(this))
                         .addPathHandler("/offline/", WebViewAssetLoader.InternalStoragePathHandler(this, offlineDirectory))
                         .addPathHandler("/profile-wallpapers/", WebViewAssetLoader.InternalStoragePathHandler(this, profileWallpaperRoot))
+                        .addPathHandler("/app-wallpapers/", WebViewAssetLoader.InternalStoragePathHandler(this, appWallpaperRoot))
                         .build()
                     palette = Palette.from(this, profileAccentIndex())
                     options = effectiveProfileOptions()
@@ -433,17 +435,14 @@ open class BrowserActivity : MilaActivity(), ProfileSessionOwner {
         accessibilityUiApplied = accessibilityUiSignature()
         val profile = Profiles.all(this).firstOrNull { it.id == profileId }
         val profileMark = ImageView(this).apply {
-            scaleType = ImageView.ScaleType.FIT_CENTER
-            setPadding(0, 0, 0, 0)
+            UiKit.configureFavicon(this, 36)
             imageTintList = null
             if (isPrivateSession) {
                 setImageResource(R.drawable.ic_incognito)
                 background = Color.TRANSPARENT.toDrawable()
             } else {
                 setImageDrawable(null)
-                background = UiKit.faviconShape(this@BrowserActivity, 36)
-                outlineProvider = android.view.ViewOutlineProvider.BACKGROUND
-                clipToOutline = true
+                UiKit.configureFavicon(this, 36)
                 profile?.let { selected ->
                     val vector = ProfileIconCatalog.vectorDrawable(selected.icon)
                     if (vector != null) {
@@ -1180,7 +1179,7 @@ open class BrowserActivity : MilaActivity(), ProfileSessionOwner {
                 setOnLongClickListener { showTabActions(tab, this, { selectTab(tab) }, { updateTabCounter() }); true }
             }
             val icon = ImageView(this).apply {
-                scaleType = ImageView.ScaleType.CENTER_CROP
+                UiKit.configureFavicon(this, 18)
                 val currentIcon = tab.favicon?.takeUnless { it.isRecycled }
                 if (currentIcon != null) {
                     setImageBitmap(currentIcon)
@@ -1311,18 +1310,15 @@ open class BrowserActivity : MilaActivity(), ProfileSessionOwner {
         )
     }
 
-    private fun homeWallpaperId(): String {
-        val candidate = options.homeWallpaper.ifBlank { AppPrefs.string(this, "home_wallpaper", "") }
-        if (MilaWallpapers.isPhotoPreset(candidate) || MilaWallpapers.find(candidate) != null) return candidate
-        if (candidate.startsWith("custom:")) {
-            val fileName = candidate.removePrefix("custom:")
-            if (fileName.matches(Regex("wallpaper_[A-Za-z0-9_-]+\\.webp"))) {
-                val file = File(File(File(filesDir, "ProfileWallpapers"), profileId), fileName)
-                if (file.isFile && file.length() > 0L) return candidate
-            }
-        }
-        return ""
-    }
+    private fun resolvedHomeWallpaper(): MilaWallpaperEngine.Resolved = MilaWallpaperEngine.resolve(
+        context = this,
+        privateSession = isPrivateSession,
+        profileId = if (::profileId.isInitialized) profileId.takeIf(String::isNotBlank) else null,
+        profileSelection = options.homeWallpaper,
+        appSelection = AppPrefs.string(this, "home_wallpaper", "")
+    )
+
+    private fun homeWallpaperId(): String = resolvedHomeWallpaper().id
 
     private inner class HomeBridge(private val tab: BrowserTab) {
         @JavascriptInterface fun getHomeData(): String {
@@ -1341,22 +1337,15 @@ open class BrowserActivity : MilaActivity(), ProfileSessionOwner {
             json.put("accentStrength", Palette.tintStrength(this@BrowserActivity).toDouble())
             json.put("iconCornerRadiusPercent", MilaSurfaceEngine.profileIconRadiusPercent().toDouble())
             json.put("quickAccessIconSizeDp", MilaSurfaceEngine.QUICK_ACCESS_ICON_SIZE_DP)
-            val wallpaperId = if (isPrivateSession) "" else homeWallpaperId()
-            val gradientWallpaper = MilaWallpapers.find(wallpaperId)
-            val customWallpaper = wallpaperId.takeIf { it.startsWith("custom:") }?.removePrefix("custom:")
-            val wallpaperPath = when {
-                customWallpaper != null -> "/profile-wallpapers/${Uri.encode(profileId)}/${Uri.encode(customWallpaper)}"
-                wallpaperId.isNotBlank() && gradientWallpaper == null -> MilaWallpapers.assetPath(wallpaperId).orEmpty()
-                else -> ""
-            }
-            json.put("wallpaper", wallpaperPath)
-            if (gradientWallpaper != null) json.put(
+            val wallpaper = resolvedHomeWallpaper()
+            json.put("wallpaper", MilaWallpaperEngine.webPath(wallpaper))
+            wallpaper.gradient?.let { gradient -> json.put(
                 "wallpaperGradient",
                 org.json.JSONObject()
-                    .put("start", gradientWallpaper.start)
-                    .put("middle", gradientWallpaper.middle)
-                    .put("end", gradientWallpaper.end)
-            )
+                    .put("start", gradient.start)
+                    .put("middle", gradient.middle)
+                    .put("end", gradient.end)
+            ) }
             val shortcuts = org.json.JSONArray()
             if (!isPrivateSession) Profiles.quickLinks(this@BrowserActivity, profileId).forEach {
                 shortcuts.put(org.json.JSONObject().put("title", it.title).put("url", it.url))
@@ -1969,7 +1958,10 @@ open class BrowserActivity : MilaActivity(), ProfileSessionOwner {
             }
 
             override fun onReceivedIcon(view: WebView, icon: android.graphics.Bitmap?) {
-                if (icon != null && !icon.isRecycled && minOf(icon.width, icon.height) >= 144) tab.favicon = icon
+                if (icon != null && !icon.isRecycled && MilaFaviconPolicy.isUsable(icon.width, icon.height)) {
+                    tab.favicon = icon
+                    if (activeTab === tab) updateTabCounter()
+                }
             }
 
             override fun onCreateWindow(view: WebView, isDialog: Boolean, isUserGesture: Boolean, resultMsg: android.os.Message): Boolean {
@@ -2528,13 +2520,31 @@ open class BrowserActivity : MilaActivity(), ProfileSessionOwner {
         val tabGroups = if (isPrivateSession) emptyList() else BrowserTabLibrary.groups(this, profileId)
         val visibleTabs = if (isPrivateSession || tabGroupFilter.isNullOrBlank()) tabs.toList() else
             tabs.filter { BrowserTabLibrary.features(this, profileId, it.sessionId).group == tabGroupFilter }
-        val orderedTabs = if (isPrivateSession) visibleTabs else visibleTabs.sortedWith(
-            compareByDescending<BrowserTab> { BrowserTabLibrary.features(this, profileId, it.sessionId).pinned }
-                .thenBy { BrowserTabLibrary.features(this, profileId, it.sessionId).group.lowercase() }
-                .thenBy { tabs.indexOf(it) }
+        val tabLayout = BrowserTabSwitcherPolicy.layout(
+            AppPrefs.string(this, "tab_layout", ""),
+            AppPrefs.string(this, "tab_style", "comfortable")
         )
+        val tabSort = BrowserTabSwitcherPolicy.sort(AppPrefs.string(this, "tab_sort", "recent"))
+        val orderEntries = visibleTabs.mapIndexed { index, tab ->
+            val features = if (isPrivateSession) BrowserTabFeatures()
+                else BrowserTabLibrary.features(this, profileId, tab.sessionId)
+            val url = tab.pendingUrl ?: tab.url
+            val host = runCatching { url.toUri().host?.removePrefix("www.").orEmpty() }.getOrDefault("")
+            BrowserTabSwitcherPolicy.Entry(
+                id = tab.sessionId,
+                title = tab.title.ifBlank { host.ifBlank { "New tab" } },
+                host = host,
+                group = features.group,
+                pinned = features.pinned,
+                lastUsedAt = tab.lastUsedAt,
+                selected = activeTab === tab,
+                originalIndex = index
+            )
+        }
+        val order = BrowserTabSwitcherPolicy.ordered(orderEntries, tabSort).map { it.id }
+        val tabById = visibleTabs.associateBy { it.sessionId }
+        val orderedTabs = order.mapNotNull(tabById::get)
         val showAddress = AppPrefs.bool(this, "tab_show_domain", true)
-        val compact = AppPrefs.string(this, "tab_style", "comfortable") == "compact"
         val items = orderedTabs.map { tab ->
             val url = tab.pendingUrl ?: tab.url
             val host = runCatching { url.toUri().host?.removePrefix("www.").orEmpty() }.getOrDefault("")
@@ -2560,7 +2570,8 @@ open class BrowserActivity : MilaActivity(), ProfileSessionOwner {
                 isUnresponsive = tab.rendererUnresponsive,
                 isPinned = features.pinned,
                 group = features.group,
-                favicon = tab.favicon
+                favicon = tab.favicon,
+                lastUsedAt = tab.lastUsedAt
             )
         }
         val recentlyClosedCount = if (isPrivateSession) 0 else BrowserTabLibrary.recentlyClosed(this, profileId).size
@@ -2572,7 +2583,8 @@ open class BrowserActivity : MilaActivity(), ProfileSessionOwner {
             maxTabCount = MAX_OPEN_TABS,
             groups = tabGroups,
             selectedGroup = tabGroupFilter,
-            compact = compact,
+            layout = tabLayout,
+            sort = tabSort,
             recentlyClosedCount = recentlyClosedCount,
             showRecentlyClosed = !isPrivateSession,
             onSelectGroup = { group ->
@@ -2605,6 +2617,15 @@ open class BrowserActivity : MilaActivity(), ProfileSessionOwner {
                 }
             },
             onRecentlyClosed = { showRecentlyClosedTabs() },
+            onChangeLayout = { selected ->
+                BrowserSettingsEngine.putGlobalString(this, "tab_layout", selected)
+                BrowserSettingsEngine.putGlobalString(this, "tab_style", if (selected == "compact") "compact" else "comfortable")
+                window.decorView.post { if (!isFinishing && !isDestroyed) showTabs() }
+            },
+            onChangeSort = { selected ->
+                BrowserSettingsEngine.putGlobalString(this, "tab_sort", selected)
+                window.decorView.post { if (!isFinishing && !isDestroyed) showTabs() }
+            },
             onNewTab = { window.decorView.post { if (!isFinishing && !isDestroyed) newTab() } }
         )
     }
@@ -3928,7 +3949,7 @@ open class BrowserActivity : MilaActivity(), ProfileSessionOwner {
             profile?.let {
                 profileIllustrationView?.let { image ->
                     image.setImageDrawable(null)
-                    image.background = UiKit.faviconShape(this, 36)
+                    UiKit.configureFavicon(image, 36)
                     val vector = ProfileIconCatalog.vectorDrawable(it.icon)
                     if (vector != null) {
                         image.setImageResource(vector)

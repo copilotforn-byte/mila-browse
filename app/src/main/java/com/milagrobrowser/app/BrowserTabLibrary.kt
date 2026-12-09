@@ -33,7 +33,7 @@ object BrowserTabLibrary {
 
     private fun metadata(context: Context, profileId: String): JSONObject {
         if (!validKey(profileId)) return JSONObject()
-        val raw = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+        val raw = MilaPreferences.get(context, PREFS, Context.MODE_PRIVATE)
             .getString(metaKey(profileId), null)
         return runCatching { if (raw.isNullOrBlank()) JSONObject() else JSONObject(raw) }
             .getOrDefault(JSONObject())
@@ -62,20 +62,20 @@ object BrowserTabLibrary {
         change: JSONObject.() -> Unit
     ) = synchronized(lock) {
         if (!validKey(profileId) || !validKey(tabId)) return@synchronized
-        val prefs = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+        val prefs = MilaPreferences.get(context, PREFS, Context.MODE_PRIVATE)
         val root = metadata(context, profileId)
         val item = root.optJSONObject(tabId) ?: JSONObject()
         item.change()
         root.put(tabId, item)
-        prefs.edit { putString(metaKey(profileId), root.toString()) }
+        prefs.edit(commit = true) { putString(metaKey(profileId), root.toString()) }
     }
 
     fun clearTab(context: Context, profileId: String, tabId: String) = synchronized(lock) {
         if (!validKey(profileId) || !validKey(tabId)) return@synchronized
-        val prefs = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+        val prefs = MilaPreferences.get(context, PREFS, Context.MODE_PRIVATE)
         val root = metadata(context, profileId)
         root.remove(tabId)
-        prefs.edit { putString(metaKey(profileId), root.toString()) }
+        prefs.edit(commit = true) { putString(metaKey(profileId), root.toString()) }
     }
 
     fun groups(context: Context, profileId: String): List<String> = synchronized(lock) {
@@ -100,7 +100,7 @@ object BrowserTabLibrary {
         if (!validKey(profileId) || !validKey(tabId)) return@synchronized
         if (!url.startsWith("https://") && !url.startsWith("http://")) return@synchronized
         val current = features(context, profileId, tabId)
-        val prefs = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+        val prefs = MilaPreferences.get(context, PREFS, Context.MODE_PRIVATE)
         val entries = runCatching {
             JSONArray(prefs.getString(closedKey(profileId), "[]"))
         }.getOrDefault(JSONArray())
@@ -119,13 +119,13 @@ object BrowserTabLibrary {
         val bounded = JSONArray()
         val start = (updated.length() - MAX_RECENTLY_CLOSED).coerceAtLeast(0)
         for (index in start until updated.length()) bounded.put(updated.getJSONObject(index))
-        prefs.edit { putString(closedKey(profileId), bounded.toString()) }
+        prefs.edit(commit = true) { putString(closedKey(profileId), bounded.toString()) }
     }
 
     fun recentlyClosed(context: Context, profileId: String): List<ClosedBrowserTab> =
         synchronized(lock) {
             if (!validKey(profileId)) return@synchronized emptyList()
-            val raw = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+            val raw = MilaPreferences.get(context, PREFS, Context.MODE_PRIVATE)
                 .getString(closedKey(profileId), "[]")
             val array = runCatching { JSONArray(raw ?: "[]") }.getOrDefault(JSONArray())
             buildList {
@@ -148,7 +148,7 @@ object BrowserTabLibrary {
 
     fun removeClosed(context: Context, profileId: String, tabId: String) = synchronized(lock) {
         if (!validKey(profileId) || !validKey(tabId)) return@synchronized
-        val prefs = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+        val prefs = MilaPreferences.get(context, PREFS, Context.MODE_PRIVATE)
         val source = runCatching { JSONArray(prefs.getString(closedKey(profileId), "[]")) }
             .getOrDefault(JSONArray())
         val result = JSONArray()
@@ -156,17 +156,17 @@ object BrowserTabLibrary {
             val item = source.optJSONObject(index) ?: continue
             if (item.optString("id") != tabId) result.put(item)
         }
-        prefs.edit { putString(closedKey(profileId), result.toString()) }
+        prefs.edit(commit = true) { putString(closedKey(profileId), result.toString()) }
     }
 
     fun clearRecentlyClosed(context: Context, profileId: String) {
         if (!validKey(profileId)) return
-        context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit { remove(closedKey(profileId)) }
+        MilaPreferences.get(context, PREFS, Context.MODE_PRIVATE).edit(commit = true) { remove(closedKey(profileId)) }
     }
 
     fun clearProfile(context: Context, profileId: String) {
         if (!validKey(profileId)) return
-        context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit {
+        MilaPreferences.get(context, PREFS, Context.MODE_PRIVATE).edit(commit = true) {
             remove(metaKey(profileId))
             remove(closedKey(profileId))
         }

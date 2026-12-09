@@ -229,7 +229,7 @@ object Profiles {
         icon: String? = null
     ): BrowserProfile = synchronized(mutationLock) {
         val cleanTitle = title.trim().take(36).ifBlank { "New profile" }
-        val prefs = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+        val prefs = MilaPreferences.get(context, PREFS, Context.MODE_PRIVATE)
         val ids = prefs.getStringSet(IDS, emptySet()).orEmpty().toMutableSet()
         val visibleCount = ids.count { it != DEFAULT_PROFILE_ID }
         check(visibleCount < MAX_PROFILES) { "Mila Browse supports up to $MAX_PROFILES profiles." }
@@ -259,17 +259,17 @@ object Profiles {
     }
 
     fun rename(context: Context, profile: BrowserProfile, newTitle: String) {
-        context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit {
+        MilaPreferences.get(context, PREFS, Context.MODE_PRIVATE).edit(commit = true) {
             putString(TITLE + profile.id, newTitle.trim().take(36))}
     }
 
     fun setColor(context: Context, id: String, colorIndex: Int) {
-        context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit {
+        MilaPreferences.get(context, PREFS, Context.MODE_PRIVATE).edit(commit = true) {
             putInt(COLOR + id, colorIndex.coerceIn(Palette.ACCENT_NAMES.indices))}
     }
 
     fun setIcon(context: Context, id: String, icon: String) {
-        context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit {
+        MilaPreferences.get(context, PREFS, Context.MODE_PRIVATE).edit(commit = true) {
             putString(ICON + id, ProfileIconCatalog.normalize(icon))
                 .remove(ICON_URI + id)
                 .remove(ICON_TITLE + id)
@@ -277,18 +277,18 @@ object Profiles {
     }
 
     fun setIconUri(context: Context, id: String, uri: String?, pageTitle: String? = null) {
-        context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit {
+        MilaPreferences.get(context, PREFS, Context.MODE_PRIVATE).edit(commit = true) {
             if (uri.isNullOrBlank()) remove(ICON_URI + id) else putString(ICON_URI + id, uri)
             if (pageTitle.isNullOrBlank()) remove(ICON_TITLE + id) else putString(ICON_TITLE + id, pageTitle.trim().take(100))
         }
     }
 
     fun removeMetadata(context: Context, id: String) {
-        val prefs = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+        val prefs = MilaPreferences.get(context, PREFS, Context.MODE_PRIVATE)
         val ids = prefs.getStringSet(IDS, emptySet()).orEmpty().toMutableSet()
         ids.remove(id)
         val order = storedOrder(context).apply { remove(id) }
-        prefs.edit { putStringSet(IDS, ids).putString(PROFILE_ORDER, org.json.JSONArray(order).toString())
+        prefs.edit(commit = true) { putStringSet(IDS, ids).putString(PROFILE_ORDER, org.json.JSONArray(order).toString())
             .remove(CREATED_AT + id).remove(TITLE + id).remove(COLOR + id).remove(ICON + id).remove(ICON_URI + id).remove(ICON_TITLE + id).remove("artwork_$id").remove(HOME + id).remove(LAST_URL + id)
             listOf("js_", "desktop_", "images_", "thirdparty_", "cookies_", "zoom_", "font_family_", "ua_", "motion_", "autoplay_", "popups_", "trackers_", "safe_", "zoomcontrols_", "ua_preset_", "cache_", "css_", "script_", "blocked_", "home_", "search_engine_", "search_url_", "blocked_hosts_", "custom_css_", "dark_pages_", "wallpaper_", "suggestions_", "restore_session_", "autofill_", "translate_language_", "max_open_tabs_", "transitions_", "visual_effects_", "lightweight_", "disable_css_").forEach { remove(it + id) }
             remove("bookmarks_$id").remove("history_$id").remove("quick_links_$id")
@@ -332,7 +332,7 @@ object Profiles {
             tabIdArray.put(tabIds.getOrNull(index).orEmpty())
         }
         val activeCleanIndex = indexes.indexOf(activeIndex).takeIf { it >= 0 } ?: activeIndex.coerceIn(0, (indexes.size - 1).coerceAtLeast(0))
-        prefs(context).edit {
+        prefs(context).edit(commit = true) {
                 putString("tabs_$id", array.toString())
                 .putString("tab_titles_$id", titleArray.toString())
                 .putString("tab_recency_$id", recencyArray.toString())
@@ -401,7 +401,7 @@ object Profiles {
     }
 
     fun saveOptions(context: Context, id: String, o: BrowserOptions) {
-        prefs(context).edit {
+        prefs(context).edit(commit = true) {
             fun bool(key: String, value: Boolean, default: Boolean) {
                 if (value == default) remove("$key$id") else putBoolean("$key$id", value)
             }
@@ -575,7 +575,7 @@ object Profiles {
     }
 
     fun history(context: Context, id: String): List<String> = historyEntries(context, id).map { it.url }
-    private fun prefs(context: Context) = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+    private fun prefs(context: Context) = MilaPreferences.get(context, PREFS, Context.MODE_PRIVATE)
 }
 
 
@@ -627,13 +627,13 @@ internal object ProfileSortPolicy {
 
 object AppPrefs {
     private const val PREFS = "mila_browse_settings"
-    private fun prefs(context: Context) = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+    private fun prefs(context: Context) = MilaPreferences.get(context, PREFS, Context.MODE_PRIVATE)
     fun string(context: Context, key: String, fallback: String) = prefs(context).getString(key, fallback) ?: fallback
     fun bool(context: Context, key: String, fallback: Boolean) = prefs(context).getBoolean(key, fallback)
     fun int(context: Context, key: String, fallback: Int) = prefs(context).getInt(key, fallback)
-    fun putString(context: Context, key: String, value: String) = prefs(context).edit {putString(key, value)}
-    fun putBool(context: Context, key: String, value: Boolean) = prefs(context).edit {putBoolean(key, value)}
-    fun putInt(context: Context, key: String, value: Int) = prefs(context).edit {putInt(key, value)}
+    fun putString(context: Context, key: String, value: String) = prefs(context).edit(commit = true) {putString(key, value)}
+    fun putBool(context: Context, key: String, value: Boolean) = prefs(context).edit(commit = true) {putBoolean(key, value)}
+    fun putInt(context: Context, key: String, value: Int) = prefs(context).edit(commit = true) {putInt(key, value)}
     fun defaultStartPage(context: Context): String = "mila://home"
     fun searchUrl(context: Context, query: String): String = SearchEngineCatalog.url(
         string(context, "search_engine", SearchEngineCatalog.DEFAULT_ID), query

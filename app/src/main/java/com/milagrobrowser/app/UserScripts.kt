@@ -24,7 +24,7 @@ object UserScriptStore {
     private fun key(profileId: String) = "scripts_$profileId"
 
     fun all(context: Context, profileId: String): List<UserScript> {
-        val raw = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getString(key(profileId), "[]") ?: "[]"
+        val raw = MilaPreferences.get(context, PREFS, Context.MODE_PRIVATE).getString(key(profileId), "[]") ?: "[]"
         return runCatching {
             val array = JSONArray(raw)
             (0 until array.length()).mapNotNull { index ->
@@ -55,7 +55,7 @@ object UserScriptStore {
     }
 
     fun clear(context: Context, profileId: String) {
-        context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit {
+        MilaPreferences.get(context, PREFS, Context.MODE_PRIVATE).edit(commit = true) {
             remove(key(profileId)).remove("revision_$profileId")}
     }
 
@@ -72,13 +72,13 @@ object UserScriptStore {
                 put("description", s.description); put("runAt", normalizeRunAt(s.runAt))
             })
         }
-        val prefs = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
-        prefs.edit {putString(key(profileId), array.toString())
+        val prefs = MilaPreferences.get(context, PREFS, Context.MODE_PRIVATE)
+        prefs.edit(commit = true) {putString(key(profileId), array.toString())
             .putLong("revision_$profileId", prefs.getLong("revision_$profileId", 0L) + 1L)}
     }
 
     fun revision(context: Context, profileId: String): Long =
-        context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getLong("revision_$profileId", 0L)
+        MilaPreferences.get(context, PREFS, Context.MODE_PRIVATE).getLong("revision_$profileId", 0L)
 
     fun parse(source: String): UserScript {
         val normalized = source.removePrefix("\uFEFF")

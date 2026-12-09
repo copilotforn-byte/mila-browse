@@ -37,7 +37,7 @@ object SitePermissionStore {
     private fun read(context: Context, profileId: String): JSONArray {
         if (!validProfile(profileId)) return JSONArray()
         return runCatching {
-            JSONArray(context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getString(key(profileId), "[]"))
+            JSONArray(MilaPreferences.get(context, PREFS, Context.MODE_PRIVATE).getString(key(profileId), "[]"))
         }.getOrDefault(JSONArray())
     }
 
@@ -72,7 +72,7 @@ object SitePermissionStore {
                 .put("capability", type)
                 .put("allowed", allowed)
                 .put("updatedAt", System.currentTimeMillis()))
-            context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit {
+            MilaPreferences.get(context, PREFS, Context.MODE_PRIVATE).edit(commit = true) {
                 putString(key(profileId), result.toString())
             }
         }
@@ -105,13 +105,13 @@ object SitePermissionStore {
                 val item = old.optJSONObject(index) ?: continue
                 if (item.optString("origin") != normalized || item.optString("capability") != type) result.put(item)
             }
-            context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit {
+            MilaPreferences.get(context, PREFS, Context.MODE_PRIVATE).edit(commit = true) {
                 putString(key(profileId), result.toString())
             }
         }
 
     fun clearProfile(context: Context, profileId: String) {
         if (!validProfile(profileId)) return
-        context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit { remove(key(profileId)) }
+        MilaPreferences.get(context, PREFS, Context.MODE_PRIVATE).edit(commit = true) { remove(key(profileId)) }
     }
 }

@@ -431,10 +431,9 @@ class MainActivity : MilaActivity() {
             isLongClickable = false
         }
         val icon = ImageView(this).apply {
-            tag = "profile_icon"; scaleType = ImageView.ScaleType.FIT_CENTER
-            background = UiKit.faviconShape(this@MainActivity, iconSize)
-            outlineProvider = android.view.ViewOutlineProvider.BACKGROUND; clipToOutline = true
-            setPadding(0, 0, 0, 0); contentDescription = profile.title + " website icon"
+            tag = "profile_icon"
+            UiKit.configureFavicon(this, iconSize)
+            contentDescription = profile.title + " website icon"
             // The card frame owns taps and long presses; letting child ImageViews
             // consume ACTION_DOWN prevented the icon's gesture from reaching it.
             isClickable = false
@@ -492,8 +491,7 @@ class MainActivity : MilaActivity() {
         val icon = tile.findViewWithTag<ImageView>("profile_icon")
         icon.layoutParams = (icon.layoutParams as? LinearLayout.LayoutParams)?.apply { width = dp(iconSize); height = dp(iconSize); rightMargin = if (listStyle) dp(13) else 0; bottomMargin = if (listStyle) 0 else dp(if (style == "apps") 4 else 6) }
         icon.setImageDrawable(null); icon.imageTintList = null; icon.clearColorFilter(); icon.imageAlpha = 255
-        icon.scaleType = ImageView.ScaleType.FIT_CENTER; icon.setPadding(0, 0, 0, 0)
-        icon.background = UiKit.faviconShape(this, iconSize); icon.outlineProvider = android.view.ViewOutlineProvider.BACKGROUND; icon.clipToOutline = true
+        UiKit.configureFavicon(icon, iconSize)
         icon.contentDescription = profile.iconTitle?.takeIf(String::isNotBlank) ?: "${profile.title} website icon"
         val vector = ProfileIconCatalog.vectorDrawable(profile.icon)
         if (vector != null) {
@@ -996,20 +994,14 @@ class MainActivity : MilaActivity() {
     }
 
     private fun dashboardBackground(): android.graphics.drawable.Drawable {
-        val id = AppPrefs.string(this, "home_wallpaper", "")
-        MilaWallpapers.find(id)?.let { wallpaper ->
-            return MilaSurfaceEngine.wallpaperGradient(this,
-                intArrayOf(wallpaper.start.toColorInt(), wallpaper.middle.toColorInt(), wallpaper.end.toColorInt()))
-        }
-        if (!MilaWallpapers.isPhotoPreset(id)) return palette.background.toDrawable()
-        val bitmap = runCatching {
-            val decode = BitmapFactory.Options().apply { inSampleSize = 2 }
-            assets.open("wallpapers/$id.webp").use { BitmapFactory.decodeStream(it, null, decode) }
-        }.getOrNull() ?: return palette.background.toDrawable()
-        val base = bitmap.toDrawable(resources).apply { gravity = Gravity.FILL }
-        val veilColor = if (palette.isDark) Color.rgb(20, 28, 35) else Color.rgb(224, 230, 237)
-        val veil = veilColor.toDrawable().apply { alpha = if (palette.isDark) 96 else 112 }
-        return LayerDrawable(arrayOf(base, veil))
+        val wallpaper = MilaWallpaperEngine.resolve(
+            context = this,
+            privateSession = false,
+            profileId = null,
+            profileSelection = null,
+            appSelection = AppPrefs.string(this, "home_wallpaper", "")
+        )
+        return MilaWallpaperEngine.nativeBackground(this, palette, wallpaper)
     }
 
     private fun showAppDialog(dialog: AlertDialog) {

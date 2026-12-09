@@ -22,7 +22,7 @@ import java.util.concurrent.Executors
 
 /** Original-resolution PNG/WebP icon loader with request coalescing and a versioned disk cache. */
 object ProfileImageLoader {
-    private const val CACHE_DIR = "profile-favicons-hires-v10"
+    private const val CACHE_DIR = "profile-favicons-hires-v11"
     private const val MAX_IMAGE_BYTES = 2 * 1024 * 1024
     private const val MAX_HTML_BYTES = 256 * 1024
     private const val CONNECT_TIMEOUT_MS = 2_200
@@ -131,7 +131,6 @@ object ProfileImageLoader {
         val origin = originPageUrl(pageUrl)
         val host = runCatching { URI(origin).host }.getOrNull()
             ?.lowercase(Locale.ROOT)?.removePrefix("www.")?.trimEnd('.') ?: return
-        val key = sha256(host)
         cache.snapshot().keys.filter { candidate ->
             candidate == pageUrl || runCatching {
                 URI(originPageUrl(candidate)).host?.lowercase(Locale.ROOT)?.removePrefix("www.")?.trimEnd('.') == host
@@ -142,7 +141,9 @@ object ProfileImageLoader {
                 URI(originPageUrl(candidate)).host?.lowercase(Locale.ROOT)?.removePrefix("www.")?.trimEnd('.') == host
             }.getOrDefault(false)
         }.forEach { failedUntil.remove(it) }
-        executor.execute { runCatching { File(context.cacheDir, CACHE_DIR).resolve("$key.img").delete() } }
+        // Disk entries are partitioned by origin host and then by exact icon URL,
+        // so clearing one site invalidates every discovered/custom favicon for it.
+        executor.execute { runCatching { File(File(context.cacheDir, CACHE_DIR), sha256(host)).deleteRecursively() } }
     }
 
     private fun decodeContentUri(context: Context, uriValue: String): Bitmap? {
@@ -166,7 +167,9 @@ object ProfileImageLoader {
         // A user-selected icon URL must have its own cache key. Keying every request by
         // host made two different profile artworks on the same site overwrite each other.
         val cacheKey = if (hasExplicitImagePath) primaryUrl else host?.takeIf { it.isNotBlank() } ?: primaryUrl
-        val cacheFile = File(cacheDir, sha256(cacheKey) + ".img")
+        val originKey = host?.takeIf { it.isNotBlank() } ?: sha256(pageUrl)
+        val hostCache = File(cacheDir, sha256(originKey)).apply { mkdirs() }
+        val cacheFile = File(hostCache, sha256(cacheKey) + ".img")
         if (cacheFile.isFile && cacheFile.length() in 1..MAX_IMAGE_BYTES.toLong()) {
             val bytes = runCatching { cacheFile.readBytes() }.getOrNull()
             if (bytes != null) decodeOriginalImage(bytes)?.let { return it }
@@ -198,12 +201,11 @@ object ProfileImageLoader {
             val bytes = fetchBytes(candidate, "image/png,image/webp,image/*;q=0.8,*/*;q=0.2", MAX_IMAGE_BYTES)
                 ?: continue
             val bitmap = decodeOriginalImage(bytes) ?: continue
-            val shortSide = minOf(bitmap.width, bitmap.height)
-            val longSide = maxOf(bitmap.width, bitmap.height)
-            if (shortSide < 144 || longSide <= 0 || longSide.toFloat() / shortSide > 2.0f) {
+            if (!MilaFaviconPolicy.isUsable(bitmap.width, bitmap.height)) {
                 bitmap.recycle()
                 continue
             }
+            val shortSide = minOf(bitmap.width, bitmap.height)
             val ratioPenalty = (kotlin.math.abs(bitmap.width - bitmap.height) * 2).coerceAtMost(2048)
             val formatBonus = when (candidate.substringBefore('?').substringAfterLast('.', "").lowercase(Locale.ROOT)) {
                 "png" -> 5
@@ -221,7 +223,7 @@ object ProfileImageLoader {
         // If well-known endpoints only provide a 144px tile, inspect page metadata
         // for a larger declared touch icon before accepting it. The proxy fallback
         // is excluded for legacy profiles because it can upscale a tiny source.
-        if (!host.isNullOrBlank() && (bestBitmap == null || minOf(bestBitmap.width, bestBitmap.height) < 256)) {
+        if (!host.isNullOrBlank() && (bestBitmap == null || MilaFaviconPolicy.keepSearching(bestBitmap.width, bestBitmap.height) || minOf(bestBitmap.width, bestBitmap.height) < 256)) {
             var discoveredBitmap: Bitmap? = null
             var discoveredBytes: ByteArray? = null
             var discoveredScore = bestScore
@@ -229,13 +231,11 @@ object ProfileImageLoader {
                 val bytes = fetchBytes(candidate.url, "image/png,image/webp,image/*;q=0.8,*/*;q=0.2", MAX_IMAGE_BYTES)
                     ?: return@forEach
                 val bitmap = decodeOriginalImage(bytes) ?: return@forEach
-                val shortSide = minOf(bitmap.width, bitmap.height)
-                if (shortSide < 144 || bitmap.width.toFloat().coerceAtLeast(bitmap.height.toFloat()) /
-                    minOf(bitmap.width, bitmap.height).coerceAtLeast(1) > 2.0f) {
+                if (!MilaFaviconPolicy.isUsable(bitmap.width, bitmap.height)) {
                     bitmap.recycle()
                     return@forEach
                 }
-                val score = shortSide * 100 - kotlin.math.abs(bitmap.width - bitmap.height) * 2 + candidate.score / 100
+                val score = MilaFaviconPolicy.qualityScore(bitmap.width, bitmap.height) + candidate.score / 100
                 if (score > discoveredScore) {
                     discoveredBitmap?.takeUnless { it.isRecycled }?.recycle()
                     discoveredBitmap = bitmap

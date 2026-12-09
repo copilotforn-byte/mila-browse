@@ -27,8 +27,7 @@ object ProfileFaviconDialog {
         panel.addView(url, LinearLayout.LayoutParams(-1, UiKit.dp(activity, 48)))
         val previewRow = LinearLayout(activity).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL }
         val preview = ImageView(activity).apply {
-            scaleType = ImageView.ScaleType.FIT_CENTER
-            background = UiKit.faviconShape(activity, 48)
+            UiKit.configureFavicon(this, 48)
             outlineProvider = android.view.ViewOutlineProvider.BACKGROUND
             clipToOutline = true
             setPadding(0, 0, 0, 0)
