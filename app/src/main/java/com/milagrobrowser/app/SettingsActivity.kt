@@ -215,9 +215,9 @@ class SettingsActivity : MilaActivity() {
                     overScrollMode = View.OVER_SCROLL_NEVER
                     addView(categoryStrip)
                 }
-                root.addView(categoryScroller, LinearLayout.LayoutParams(-1, dp(52)).apply {
-                    topMargin = dp(6)
-                    bottomMargin = dp(3)
+                root.addView(categoryScroller, LinearLayout.LayoutParams(-1, dp(48)).apply {
+                    topMargin = dp(4)
+                    bottomMargin = dp(2)
                 })
                 root.addView(settingsScroll, LinearLayout.LayoutParams(-1, 0, 1f))
             }
@@ -252,14 +252,22 @@ class SettingsActivity : MilaActivity() {
             categoryStrip.removeAllViews()
             categoryViews.clear()
             available.forEach { category ->
-                val iconSize = if (expandedSettingsLayout) 30 else 26
+                val iconSize = if (expandedSettingsLayout) 30 else 22
+                val displayCategory = if (expandedSettingsLayout) category else when (category) {
+                    "Content & tools" -> "Content"
+                    "Privacy & safety" -> "Privacy"
+                    "Accessibility" -> "Access"
+                    "Performance" -> "Speed"
+                    "Data & safety" -> "Data"
+                    else -> category
+                }
                 val chip = LinearLayout(this).apply {
                     orientation = LinearLayout.HORIZONTAL
                     gravity = Gravity.CENTER_VERTICAL
                     setPadding(
                         dp(if (expandedSettingsLayout) 9 else 6),
                         dp(4),
-                        dp(if (expandedSettingsLayout) 12 else 10),
+                        dp(if (expandedSettingsLayout) 12 else 7),
                         dp(4)
                     )
                     isClickable = true
@@ -278,10 +286,10 @@ class SettingsActivity : MilaActivity() {
                         }, FrameLayout.LayoutParams(dp(symbolSize), dp(symbolSize), Gravity.CENTER))
                     }
                     addView(iconFrame, LinearLayout.LayoutParams(dp(iconSize), dp(iconSize)).apply {
-                        rightMargin = dp(if (expandedSettingsLayout) 9 else 6)
+                        rightMargin = dp(if (expandedSettingsLayout) 9 else 4)
                     })
-                    addView(UiKit.text(this@SettingsActivity, category,
-                        if (expandedSettingsLayout) 13f else 12.5f, palette.text, true).apply {
+                    addView(UiKit.text(this@SettingsActivity, displayCategory,
+                        if (expandedSettingsLayout) 13f else 11.5f, palette.text, true).apply {
                         tag = "category_label"
                         maxLines = 1
                         ellipsize = android.text.TextUtils.TruncateAt.END
@@ -299,7 +307,7 @@ class SettingsActivity : MilaActivity() {
                         bottomMargin = dp(4)
                     }
                 } else {
-                    LinearLayout.LayoutParams(-2, UiKit.touchTargetDp(this, 44)).apply {
+                    LinearLayout.LayoutParams(-2, UiKit.touchTargetDp(this, 40)).apply {
                         rightMargin = dp(7)
                     }
                 }
@@ -359,15 +367,15 @@ class SettingsActivity : MilaActivity() {
     private fun buildAppSettings(content: LinearLayout, category: String) {
         when (category) {
             "Appearance" -> {
-                section(content, "Appearance")
+                section(content, "Theme")
                 card(content) {
                     row("Theme", themeLabel(), "") { chooseTheme() }
                     divider(this)
                     row("Accent colour", accentLabel(), "") { chooseAccent() }
                     divider(this)
                     row("Tint strength", Palette.INTENSITY_LEVEL_NAMES[Palette.tintIndex(this@SettingsActivity)], "") { chooseTintStrength() }
-                    divider(this)
                     if (Build.VERSION.SDK_INT >= 31) {
+                        divider(this)
                         toggleRow("Use device wallpaper colors", "Use Android's wallpaper-derived Material You colors", AppPrefs.bool(this@SettingsActivity, "dynamic_color", false)) { enabled ->
                             val currentAccent = AppPrefs.int(this@SettingsActivity, "accent", 0)
                             if (enabled && currentAccent != Palette.DYNAMIC_ACCENT_INDEX) {
@@ -382,9 +390,13 @@ class SettingsActivity : MilaActivity() {
                             buildScreen()
                         }
                     }
-                    divider(this)
+                }
+                section(content, "Home screen")
+                card(content) {
                     row("Home wallpaper", wallpaperLabel(), "") { showWallpaperPicker() }
-                    divider(this)
+                }
+                section(content, "Browser layout")
+                card(content) {
                     row("Toolbar position", toolbarLayoutLabel(), "") { chooseToolbarLayout() }
                     divider(this)
                     row("Toolbar buttons", toolbarButtonsLabel(), "") { chooseToolbarButtons() }
@@ -392,13 +404,17 @@ class SettingsActivity : MilaActivity() {
                     row("Layout density", densityLabel(), "") { chooseDensity() }
                     divider(this)
                     row("App text size", "${AppPrefs.int(this@SettingsActivity, "app_text_scale", 100)}%", "") { chooseAppTextScale() }
-                    divider(this)
+                }
+                section(content, "Quick actions")
+                card(content) {
                     row("More button position", if (AppPrefs.string(this@SettingsActivity, "more_position", "top") == "bottom") "Bottom bar" else "Top bar", "") { chooseMorePosition() }
                     divider(this)
                     row("Choose More tools", moreToolsLabel(), "") { chooseBrowserMenuTools() }
                     divider(this)
                     row("More button behaviour", moreTriggerLabel(), "") { chooseMoreTrigger() }
-                    divider(this)
+                }
+                section(content, "Profile interactions")
+                card(content) {
                     row("Profile long-press", profileLongPressLabel(), "") { chooseProfileLongPress() }
                 }
             }
@@ -430,20 +446,28 @@ class SettingsActivity : MilaActivity() {
                 card(content) {
                     row("Download folder", AppPrefs.string(this@SettingsActivity, "download_subfolder", "").ifBlank { "Downloads" }, "") { chooseDownloadSubfolder() }
                 }
-                section(content, "Page")
+                section(content, "Reading")
                 card(content) {
                     row("Default text size", "${AppPrefs.int(this@SettingsActivity, "default_text_zoom", 100)}%", "") { chooseDefaultTextZoom() }
                     divider(this)
                     row("Font family", BrowserFontCatalog.label(AppPrefs.string(this@SettingsActivity, "default_font_family", "system")), "") { chooseDefaultFontFamily() }
                     divider(this)
                     row("Translate pages to", LanguageCatalog.label(AppPrefs.string(this@SettingsActivity, "translation_language", "en")), "") { chooseTranslationLanguage(null) }
-                    divider(this)
+                }
+                section(content, "Website behaviour")
+                card(content) {
                     toggleRow("Android password autofill", "Use the device's saved sign-ins", AppPrefs.bool(this@SettingsActivity, "system_autofill", true)) { setGlobal("system_autofill", it) }
                     divider(this)
                     toggleRow("JavaScript", "", AppPrefs.bool(this@SettingsActivity, "default_js", true)) { setGlobal("default_js", it) }
                     divider(this)
                     toggleRow("Load images", "", AppPrefs.bool(this@SettingsActivity, "default_images", true)) { setGlobal("default_images", it) }
                     divider(this)
+                    toggleRow("Pop-ups", "", AppPrefs.bool(this@SettingsActivity, "default_popups", false)) { setGlobal("default_popups", it) }
+                    divider(this)
+                    toggleRow("Autoplay media", "", AppPrefs.bool(this@SettingsActivity, "default_autoplay", false)) { setGlobal("default_autoplay", it) }
+                }
+                section(content, "Display and compatibility")
+                card(content) {
                     row("User agent", UserAgentCatalog.label(AppPrefs.string(this@SettingsActivity, "default_user_agent", "android_chrome")), "") { chooseGlobalUserAgent() }
                     divider(this)
                     toggleRow("Request desktop sites", "", UserAgentCatalog.isDesktop(AppPrefs.string(this@SettingsActivity, "default_user_agent", "android_chrome"))) { enabled ->
@@ -456,11 +480,9 @@ class SettingsActivity : MilaActivity() {
                     toggleRow("Dark webpages", "", AppPrefs.bool(this@SettingsActivity, "default_dark_pages", false)) { setGlobal("default_dark_pages", it) }
                     divider(this)
                     toggleRow("Zoom controls", "", AppPrefs.bool(this@SettingsActivity, "default_zoom_controls", true)) { setGlobal("default_zoom_controls", it) }
-                    divider(this)
-                    toggleRow("Pop-ups", "", AppPrefs.bool(this@SettingsActivity, "default_popups", false)) { setGlobal("default_popups", it) }
-                    divider(this)
-                    toggleRow("Autoplay media", "", AppPrefs.bool(this@SettingsActivity, "default_autoplay", false)) { setGlobal("default_autoplay", it) }
-                    divider(this)
+                }
+                section(content, "Page actions")
+                card(content) {
                     row("Link long-press", linkLongPressLabel(), "") { chooseLinkLongPress() }
                     divider(this)
                     row("Manage scripts", "Open", "") { openScriptManager() }
@@ -541,7 +563,7 @@ class SettingsActivity : MilaActivity() {
         val id = profileId ?: return
         when (category) {
             "Profile" -> {
-                section(content, "Profile customisation")
+                section(content, "Identity")
                 card(content) {
                     val profile = Profiles.all(this@SettingsActivity).firstOrNull { it.id == id }
                     row("Profile icon", profile?.let { it.iconTitle?.takeIf(String::isNotBlank) ?: ProfileIconCatalog.label(it.icon) } ?: "Website icon", "") {
@@ -549,14 +571,16 @@ class SettingsActivity : MilaActivity() {
                     }
                     divider(this)
                     rowWithAnchor("Profile colour", Palette.ACCENT_NAMES.getOrNull(profile?.colorIndex ?: 0) ?: "Mint", "") { anchor -> chooseProfileColour(anchor) }
-                    divider(this)
+                }
+                section(content, "Home screen")
+                card(content) {
                     row("Profile wallpaper", if (profileOptions.homeWallpaper.isBlank()) "App default" else wallpaperName(profileOptions.homeWallpaper), "") { showWallpaperPicker() }
                     divider(this)
                     toggleRow("Restore this profile on startup", "", profileOptions.restoreLastSession) { updateProfile { copy(restoreLastSession = it) } }
                 }
             }
             "Page" -> {
-                section(content, "Start, search and page")
+                section(content, "Search and loading")
                 card(content) {
                     row("Search engine", if (profileOptions.searchEngine.isBlank()) "Use app default" else searchLabel(profileOptions.searchEngine), "") { chooseProfileSearch() }
                     divider(this)
@@ -565,7 +589,9 @@ class SettingsActivity : MilaActivity() {
                     toggleRow("JavaScript", "", profileOptions.javaScript) { updateProfile { copy(javaScript = it) } }
                     divider(this)
                     toggleRow("Load images", "", profileOptions.loadImages) { updateProfile { copy(loadImages = it) } }
-                    divider(this)
+                }
+                section(content, "Display and text")
+                card(content) {
                     row("User agent", UserAgentCatalog.label(profileOptions.userAgentPreset), "") { chooseProfileUserAgent() }
                     divider(this)
                     toggleRow("Request desktop sites", "", profileOptions.desktopMode || UserAgentCatalog.isDesktop(profileOptions.userAgentPreset)) { enabled ->
@@ -581,7 +607,9 @@ class SettingsActivity : MilaActivity() {
                     row("Font family", BrowserFontCatalog.label(profileOptions.fontFamilyPreset), "") { chooseProfileFontFamily() }
                     divider(this)
                     row("Translate pages to", LanguageCatalog.label(profileOptions.translationLanguage), "") { chooseTranslationLanguage(id) }
-                    divider(this)
+                }
+                section(content, "Site behaviour")
+                card(content) {
                     toggleRow("Android password autofill", "Use the device's saved sign-ins", profileOptions.useSystemAutofill) { updateProfile { copy(useSystemAutofill = it) } }
                     divider(this)
                     toggleRow("Zoom controls", "", profileOptions.zoomControls) { updateProfile { copy(zoomControls = it) } }
@@ -591,7 +619,6 @@ class SettingsActivity : MilaActivity() {
                     toggleRow("Autoplay media", "", profileOptions.allowAutoplay) { updateProfile { copy(allowAutoplay = it) } }
                     divider(this)
                     toggleRow("Dark webpages", "", profileOptions.darkWebPages) { updateProfile { copy(darkWebPages = it) } }
-                    divider(this)
                 }
             }
             "Content & tools" -> {

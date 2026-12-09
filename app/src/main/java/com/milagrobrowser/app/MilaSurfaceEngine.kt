@@ -110,7 +110,7 @@ class MilaSwitch(
  */
 internal object MilaSurfaceEngine {
     const val ROUNDED_SQUARE_RADIUS_RATIO = 0.235f
-    const val RADIUS_CARD_DP = 18f
+    const val RADIUS_CARD_DP = 19f
     const val RADIUS_DIALOG_DP = 22f
     const val RADIUS_CONTROL_DP = 14f
     const val RADIUS_CHIP_DP = 100f
@@ -189,8 +189,8 @@ internal object MilaSurfaceEngine {
     }
 
     fun sectionTitle(context: Context, palette: Palette, title: String): TextView =
-        UiKit.text(context, title, 12.5f, palette.muted, true).apply {
-            setPadding(UiKit.dp(context, 2), UiKit.dp(context, 13), UiKit.dp(context, 2), UiKit.dp(context, 6))
+        UiKit.text(context, title, 13f, palette.muted, true).apply {
+            setPadding(UiKit.dp(context, 4), UiKit.dp(context, 15), UiKit.dp(context, 4), UiKit.dp(context, 7))
         }
 
     fun card(
@@ -202,8 +202,8 @@ internal object MilaSurfaceEngine {
     ): LinearLayout = LinearLayout(context).apply {
         orientation = LinearLayout.VERTICAL
         background = surfaceBackground(context, palette, radiusDp)
-        setPadding(UiKit.dp(context, horizontalPaddingDp), UiKit.dp(context, 1),
-            UiKit.dp(context, horizontalPaddingDp), UiKit.dp(context, 1))
+        setPadding(UiKit.dp(context, horizontalPaddingDp), UiKit.dp(context, 3),
+            UiKit.dp(context, horizontalPaddingDp), UiKit.dp(context, 3))
         clipToOutline = true
         content()
     }
@@ -1741,8 +1741,8 @@ internal object MilaSurfaceEngine {
         return popup
     }
 
-    fun surfaceBackground(context: Context, palette: Palette, radiusDp: Float = 16f): GradientDrawable =
-        roundedSurface(context, palette.surface, radiusDp)
+    fun surfaceBackground(context: Context, palette: Palette, radiusDp: Float = RADIUS_CARD_DP): GradientDrawable =
+        roundedSurface(context, palette.surface, radiusDp, palette.outline, 1)
 
     fun selectedBackground(context: Context, palette: Palette, radiusDp: Float = 14f): GradientDrawable =
         roundedSurface(context, palette.accentSoft, radiusDp)

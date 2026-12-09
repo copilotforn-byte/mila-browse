@@ -85,7 +85,7 @@ open class BrowserActivity : MilaActivity(), ProfileSessionOwner {
         internal const val MAX_OPEN_TABS = 20
         private const val MAX_BACKGROUND_WARM_TABS = 5
         private const val HOME_ALIAS = "mila://home"
-        private const val HOME_ASSET_URL = "https://appassets.androidplatform.net/assets/home/index.html?v=084"
+        private const val HOME_ASSET_URL = "https://appassets.androidplatform.net/assets/home/index.html?v=090"
     }
 
 
@@ -1751,10 +1751,12 @@ open class BrowserActivity : MilaActivity(), ProfileSessionOwner {
                 tab.executedScripts.clear()
                 if (activeTab === tab) { hideOfflineOverlay(); updateReloadButton(tab) }
                 val isHome = isHomeAsset(url)
+                val isTransientBlank = url.equals("about:blank", ignoreCase = true)
+                if (isHome) view.addJavascriptInterface(HomeBridge(tab), "Mila")
+                if (!isHome && !isTransientBlank) view.removeJavascriptInterface("Mila")
                 if (!isHome && tab.url != url && tab.title.isBlank()) {
                     tab.title = runCatching { url.toUri().host?.removePrefix("www.").orEmpty() }.getOrDefault("")
                 }
-                if (!isHome) view.removeJavascriptInterface("Mila")
                 tab.url = if (isHome) HOME_ALIAS else url
                 tab.title = if (isHome) "New tab" else tab.title
                 tab.canGoBack = view.canGoBack()
@@ -1803,6 +1805,10 @@ open class BrowserActivity : MilaActivity(), ProfileSessionOwner {
                 if (activeTab === tab) updateReloadButton(tab)
                 val isHome = isHomeAsset(url)
                 val authFlow = isAuthenticationOrVerificationPage(url)
+                if (isHome) {
+                    view.addJavascriptInterface(HomeBridge(tab), "Mila")
+                    view.evaluateJavascript("window.refreshMilaHome&&window.refreshMilaHome()", null)
+                }
                 if (!isHome && !authFlow && tab.readerModeEnabled) {
                     view.evaluateJavascript(readerModeScript(true), null)
                 }
