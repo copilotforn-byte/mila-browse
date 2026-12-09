@@ -328,16 +328,18 @@ open class BrowserActivity : MilaActivity(), ProfileSessionOwner {
 
     private fun showProfileBootstrap() {
         firstProfileDocumentVisible = false
-        window.setBackgroundDrawable(Color.TRANSPARENT.toDrawable())
-        val root = FrameLayout(this).apply { setBackgroundColor(Color.TRANSPARENT) }
+        // Keep the full profile-opening surface black while the isolated WebView
+        // profile starts. The shared artwork itself has transparency; only the
+        // adaptive launcher icon supplies a white tile.
+        window.setBackgroundDrawable(Color.BLACK.toDrawable())
+        val root = FrameLayout(this).apply { setBackgroundColor(Color.BLACK) }
         val mark = ImageView(this).apply {
             setImageResource(R.drawable.mila_browse_logo)
             imageTintList = null
-            background = UiKit.roundedSquareShape(this@BrowserActivity, Color.WHITE, 14)
-            outlineProvider = android.view.ViewOutlineProvider.BACKGROUND
-            clipToOutline = true
+            background = Color.TRANSPARENT.toDrawable()
+            clipToOutline = false
             scaleType = ImageView.ScaleType.FIT_CENTER
-            setPadding(dp(5), dp(5), dp(5), dp(5))
+            setPadding(0, 0, 0, 0)
             contentDescription = ""
         }
         root.addView(mark, FrameLayout.LayoutParams(dp(78), dp(78), Gravity.CENTER))
@@ -346,17 +348,16 @@ open class BrowserActivity : MilaActivity(), ProfileSessionOwner {
     }
 
     private fun createProfileLoadingOverlay(): View = FrameLayout(this).apply {
-        setBackgroundColor(Color.TRANSPARENT)
+        setBackgroundColor(Color.BLACK)
         isClickable = true
         isFocusable = true
         addView(ImageView(this@BrowserActivity).apply {
             setImageResource(R.drawable.mila_browse_logo)
             imageTintList = null
-            background = UiKit.roundedSquareShape(this@BrowserActivity, Color.WHITE, 14)
-            outlineProvider = android.view.ViewOutlineProvider.BACKGROUND
-            clipToOutline = true
+            background = Color.TRANSPARENT.toDrawable()
+            clipToOutline = false
             scaleType = ImageView.ScaleType.FIT_CENTER
-            setPadding(dp(5), dp(5), dp(5), dp(5))
+            setPadding(0, 0, 0, 0)
             contentDescription = ""
         }, FrameLayout.LayoutParams(dp(78), dp(78), Gravity.CENTER))
     }

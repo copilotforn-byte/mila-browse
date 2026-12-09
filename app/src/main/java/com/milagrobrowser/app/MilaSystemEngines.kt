@@ -68,12 +68,9 @@ open class MilaActivity : Activity() {
             val dimension = (56f * resources.displayMetrics.density).toInt().coerceAtLeast(56)
             val created = createBitmap(dimension, dimension)
             val canvas = Canvas(created)
-            val backing = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply { color = Color.WHITE }
-            MilaSurfaceEngine.drawRoundedRect(
-                canvas,
-                android.graphics.RectF(0f, 0f, dimension.toFloat(), dimension.toFloat()),
-                backing
-            )
+            // Task/Recents previews follow the AMOLED browser surface. The white
+            // backing is reserved for the adaptive launcher icon only.
+            canvas.drawColor(Color.BLACK)
             val mark = getDrawable(R.drawable.mila_browse_logo)
             if (mark == null) {
                 created.recycle()
@@ -85,7 +82,7 @@ open class MilaActivity : Activity() {
             created.also { recentsIconBitmap = it }
         }
         @Suppress("DEPRECATION")
-        setTaskDescription(android.app.ActivityManager.TaskDescription(label, bitmap, Color.TRANSPARENT))
+        setTaskDescription(android.app.ActivityManager.TaskDescription(label, bitmap, Color.BLACK))
     }
 
     @Suppress("DEPRECATION")

@@ -305,10 +305,11 @@ object UiKit {
             setImageResource(R.drawable.mila_browse_logo)
             imageTintList = null
             scaleType = ImageView.ScaleType.FIT_CENTER
-            background = MilaSurfaceEngine.roundedSquare(context, Color.WHITE, sizeDp)
+            // Artwork remains transparent here; the white tile belongs only to
+            // the adaptive launcher icon, never the dashboard/header surface.
+            background = Color.TRANSPARENT.toDrawable()
             setPadding(0, 0, 0, 0)
-            outlineProvider = android.view.ViewOutlineProvider.BACKGROUND
-            clipToOutline = true
+            clipToOutline = false
             contentDescription = "Mila Browse"
             layoutParams = android.widget.LinearLayout.LayoutParams(dp(context, sizeDp), dp(context, sizeDp))
         }

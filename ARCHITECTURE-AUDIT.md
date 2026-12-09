@@ -239,3 +239,11 @@ The browser toolbar layout plan now exposes all Top-mode buttons and supports th
 - Restored the prior valid 384×384 transparent gradient infinity/ribbon artwork from Git history, converted it to lossless RGBA PNG, and removed the malformed WebP. All consumers retain the same `mila_browse_logo` resource ID/name, so no UI or icon call site had to be rewritten.
 - Verified the restored artwork decodes in ImageMagick; a standard-library PNG checker validates chunk CRCs, dimensions, alpha channel and the full decompressed pixel-row length.
 - This directly addresses the identified logo decode failure. The APK still needs real-device launch testing to verify OEM-specific splash/launcher behavior.
+
+## User-provided branding and AMOLED launch — 0.20.70 candidate
+
+- Replaced the prior infinity artwork with the user's uploaded multicolor M orb. The file has a transparent canvas and is stored as a 384×384 indexed PNG with explicit transparency; its palette, alpha table, chunk CRCs and decompressed pixel data are validated by `tools/verify_brand_asset.py`.
+- Kept the white adaptive-icon background as the only white logo tile (`mipmap/mila_launcher.xml`). The dashboard brand mark is transparent over its parent surface.
+- App launch/profile Activity backgrounds remain pure black via the shared launch layer; Internal.Light initial status/navigation bars are now black with light system icons until runtime palette styling is applied.
+- Task/Recents branding uses a black canvas rather than drawing a second white rounded tile.
+- Both the early profile bootstrap and later profile-loading overlay now use an opaque AMOLED-black root/window; neither draws a white tile or clips the transparent logo.
