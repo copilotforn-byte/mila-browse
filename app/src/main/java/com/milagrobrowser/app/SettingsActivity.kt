@@ -226,7 +226,7 @@ class SettingsActivity : MilaActivity() {
                     UiKit.quiet(this)
                     val iconFrame = FrameLayout(this@SettingsActivity).apply {
                         tag = "category_icon_frame"
-                        background = UiKit.shape(palette.field, 10f, null, context = this@SettingsActivity)
+                        background = MilaSurfaceEngine.iconTile(this@SettingsActivity, palette, 32)
                         addView(ImageView(this@SettingsActivity).apply {
                             tag = "category_icon"
                             setImageResource(categoryIcon(category))
@@ -252,9 +252,8 @@ class SettingsActivity : MilaActivity() {
                 if (selected) palette.accentSoft else palette.surface, 15f,
                 if (selected) palette.accent else palette.outline
             )
-            chip.findViewWithTag<FrameLayout>("category_icon_frame")?.background = UiKit.shape(
-                if (selected) palette.accent else palette.field, 10f, null, context = this
-            )
+            chip.findViewWithTag<FrameLayout>("category_icon_frame")?.background =
+                MilaSurfaceEngine.roundedSquare(this, if (selected) palette.accent else palette.field, 32)
             chip.findViewWithTag<ImageView>("category_icon")?.imageTintList = android.content.res.ColorStateList.valueOf(
                 if (selected) UiKit.onAccent(palette) else palette.muted
             )
@@ -1005,42 +1004,31 @@ class SettingsActivity : MilaActivity() {
         MoreToolOption("new_tab", "New tab")
     )
 
-    private fun toolbarButtonsLabel(): String = "${toolbarButtonOptions.count { AppPrefs.bool(this, "toolbar_button_${it.key}", true) }} of ${toolbarButtonOptions.size} shown"
+    private fun toolbarButtonsLabel(): String = "${toolbarButtonOptions.count { AppPrefs.bool(this, "toolbar_button_${it.key}", true) }} of ${toolbarButtonOptions.size} shown · ${if (AppPrefs.string(this, "toolbar_dock_position", "bottom") == "top") "Top" else "Bottom"} dock"
 
     private fun chooseToolbarButtons() {
+        var pendingDockAtTop = AppPrefs.string(this, "toolbar_dock_position", "bottom") == "top"
         val initial = BooleanArray(toolbarButtonOptions.size) { index ->
             AppPrefs.bool(this, "toolbar_button_${toolbarButtonOptions[index].key}", true)
         }
-        showMultiSelectPopup("Toolbar buttons", toolbarButtonOptions.map { it.label }, initial) { checked ->
-            toolbarButtonOptions.forEachIndexed { index, option ->
-                AppPrefs.putBool(this, "toolbar_button_${option.key}", checked[index])
+        showMultiSelectPopup(
+            title = "Toolbar buttons",
+            labels = toolbarButtonOptions.map { it.label },
+            initial = initial,
+            toggleLabel = "Keep button bar at the top with the address toolbar",
+            toggleChecked = AppPrefs.string(this, "toolbar_dock_position", "bottom") == "top",
+            onToggleChange = { value -> pendingDockAtTop = value },
+            onApply = { checked ->
+                toolbarButtonOptions.forEachIndexed { index, option ->
+                    AppPrefs.putBool(this, "toolbar_button_${option.key}", checked[index])
+                }
+                AppPrefs.putString(this, "toolbar_dock_position", if (pendingDockAtTop) "top" else "bottom")
+                buildScreen()
             }
-            buildScreen()
-        }
+        )
     }
 
-    private val moreToolOptions = listOf(
-        MoreToolOption("new_tab", "New tab"),
-        MoreToolOption("bookmarks", "Bookmarks"),
-        MoreToolOption("history", "Recent visits"),
-        MoreToolOption("downloads", "Downloads"),
-        MoreToolOption("offline_pages", "Offline pages"),
-        MoreToolOption("find_in_page", "Find in page"),
-        MoreToolOption("reader_mode", "Reader mode"),
-        MoreToolOption("translate_page", "Translate page"),
-        MoreToolOption("save_offline", "Save page offline"),
-        MoreToolOption("import_export", "Import / export bookmarks"),
-        MoreToolOption("open_external", "Open in another app"),
-        MoreToolOption("desktop_site", "Desktop / mobile site"),
-        MoreToolOption("zoom_in", "Zoom in"),
-        MoreToolOption("zoom_out", "Zoom out"),
-        MoreToolOption("reset_zoom", "Reset zoom"),
-        MoreToolOption("print_page", "Print page"),
-        MoreToolOption("scripts", "Scripts"),
-        MoreToolOption("quick_settings", "Quick settings"),
-        MoreToolOption("profile_settings", "Settings"),
-        MoreToolOption("switch_profile", "Switch profile")
-    )
+    private val moreToolOptions = BrowserMenuToolCatalog.all.map { MoreToolOption(it.key, it.label) }
 
     private fun moreToolsLabel(): String {
         val selected = moreToolOptions.count { AppPrefs.bool(this, "more_tool_${it.key}", true) }
@@ -1063,6 +1051,9 @@ class SettingsActivity : MilaActivity() {
         title: String,
         labels: List<String>,
         initial: BooleanArray,
+        toggleLabel: String? = null,
+        toggleChecked: Boolean = false,
+        onToggleChange: ((Boolean) -> Unit)? = null,
         onApply: (BooleanArray) -> Unit
     ) {
         MilaSurfaceEngine.showMultiSelect(
@@ -1073,7 +1064,10 @@ class SettingsActivity : MilaActivity() {
             labels = labels,
             initial = initial,
             onApply = onApply,
-            maxHeightDp = 540
+            maxHeightDp = 540,
+            toggleLabel = toggleLabel,
+            toggleChecked = toggleChecked,
+            onToggleChange = onToggleChange
         )
     }
 
@@ -1404,6 +1398,7 @@ class SettingsActivity : MilaActivity() {
                 listOf("theme", "accent_hex", "search_engine", "custom_search_url").forEach { AppPrefs.putString(this, it, "") }
                 AppPrefs.putString(this, "home_wallpaper", "")
                 AppPrefs.putString(this, "toolbar_layout", "top")
+                AppPrefs.putString(this, "toolbar_dock_position", "bottom")
                 AppPrefs.putString(this, "more_position", "top")
                 toolbarButtonOptions.forEach { AppPrefs.putBool(this, "toolbar_button_${it.key}", true) }
                 listOf("accent", "density", "app_text_scale", "default_text_zoom").forEach { key -> AppPrefs.putInt(this, key, when (key) { "app_text_scale", "default_text_zoom" -> 100; "density" -> 1; else -> 0 }) }

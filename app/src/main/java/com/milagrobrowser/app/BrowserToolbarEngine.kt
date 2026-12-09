@@ -1,18 +1,13 @@
 package com.milagrobrowser.app
 
-/**
- * One source of truth for browser chrome placement.
- *
- * Top mode keeps Back/Tabs on the address row and has no button dock.
- * Button mode moves every enabled navigation action into the bottom dock.
- * Split mode keeps Back/Tabs above and moves the remaining actions below.
- */
+/** One source of truth for address-toolbar and navigation-dock placement. */
 internal object BrowserToolbarEngine {
     data class Plan(
         val mode: String,
         val topButtons: List<String>,
         val bottomButtons: List<String>,
-        val moreAtBottom: Boolean
+        val moreAtBottom: Boolean,
+        val dockAtTop: Boolean = false
     )
 
     private val ordered = listOf("back", "forward", "tabs", "home", "new_tab")
@@ -21,7 +16,8 @@ internal object BrowserToolbarEngine {
         requestedMode: String?,
         enabledButtons: Set<String>,
         morePosition: String?,
-        desktopInputMode: Boolean
+        desktopInputMode: Boolean,
+        dockPosition: String? = "bottom"
     ): Plan {
         val requested = when (requestedMode?.lowercase()) {
             "buttons", "button", "bottom", "bottom_bar" -> "buttons"
@@ -30,15 +26,14 @@ internal object BrowserToolbarEngine {
         }
         val enabled = ordered.filter { it in enabledButtons }
         val moreAtBottom = morePosition == "bottom"
-        if (desktopInputMode) {
-            return Plan("desktop", enabled, emptyList(), false)
-        }
+        if (desktopInputMode) return Plan("desktop", enabled, emptyList(), false, false)
         return when (requested) {
             "buttons" -> Plan(
                 mode = "buttons",
                 topButtons = emptyList(),
                 bottomButtons = enabled,
-                moreAtBottom = moreAtBottom
+                moreAtBottom = moreAtBottom,
+                dockAtTop = dockPosition == "top"
             )
             "split" -> Plan(
                 mode = "split",
@@ -53,5 +48,24 @@ internal object BrowserToolbarEngine {
                 moreAtBottom = moreAtBottom
             )
         }
+    }
+}
+
+internal object BrowserTabLabelPolicy {
+    fun title(pageTitle: String, host: String, showAddress: Boolean): String =
+        pageTitle.takeIf(String::isNotBlank) ?: if (showAddress) host.ifBlank { "New tab" } else "New tab"
+
+    fun stateLabel(
+        rendererUnresponsive: Boolean,
+        loading: Boolean,
+        isHome: Boolean,
+        host: String,
+        showAddress: Boolean
+    ): String = when {
+        rendererUnresponsive -> "Not responding"
+        loading -> "Loading"
+        isHome -> "Start page"
+        showAddress -> host
+        else -> ""
     }
 }

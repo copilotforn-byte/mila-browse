@@ -13,7 +13,9 @@ data class BrowserProfile(
     val icon: String = "google",
     val iconUri: String? = null,
     val iconTitle: String? = null,
-    val createdAt: Long = 0L
+    val createdAt: Long = 0L,
+    val lastUsedAt: Long = 0L,
+    val openCount: Long = 0L
 )
 
 data class BrowserOptions(
@@ -48,6 +50,78 @@ data class BrowserOptions(
     val disableWebsiteCss: Boolean = false
 )
 
+internal data class BrowserOptionToggle(
+    val key: String,
+    val title: String,
+    val group: String,
+    val description: String,
+    val enabled: (BrowserOptions) -> Boolean,
+    val update: (BrowserOptions, Boolean) -> BrowserOptions,
+    val refreshScripts: Boolean = false
+)
+
+internal object BrowserOptionsToggleCatalog {
+    val quickSettings: List<BrowserOptionToggle> = listOf(
+        BrowserOptionToggle("javascript", "JavaScript", "Page", "Allow pages to run JavaScript.", { it.javaScript }, { o, v -> o.copy(javaScript = v) }, true),
+        BrowserOptionToggle("desktop_site", "Desktop site", "Page", "Request desktop versions of websites.", { it.desktopMode }, { o, v -> o.copy(desktopMode = v, userAgentPreset = if (v) "desktop_chrome_windows" else "android_chrome", customUserAgent = "") }, true),
+        BrowserOptionToggle("images", "Load images", "Page", "Allow websites to load images.", { it.loadImages }, { o, v -> o.copy(loadImages = v) }),
+        BrowserOptionToggle("dark_pages", "Dark webpages", "Page", "Use dark rendering when supported by the website.", { it.darkWebPages }, { o, v -> o.copy(darkWebPages = v) }),
+        BrowserOptionToggle("zoom_controls", "Zoom controls", "Page", "Show built-in WebView zoom controls.", { it.zoomControls }, { o, v -> o.copy(zoomControls = v) }),
+        BrowserOptionToggle("cookies", "Accept cookies", "Privacy", "Allow websites to store cookies.", { it.acceptCookies }, { o, v -> o.copy(acceptCookies = v) }),
+        BrowserOptionToggle("third_party_cookies", "Third-party cookies", "Privacy", "Allow cookies from embedded third-party sites.", { it.thirdPartyCookies }, { o, v -> o.copy(thirdPartyCookies = v) }),
+        BrowserOptionToggle("popups", "Allow pop-ups", "Privacy", "Allow website-created popup windows.", { it.allowPopups }, { o, v -> o.copy(allowPopups = v) }),
+        BrowserOptionToggle("tracking", "Tracking protection", "Privacy", "Block known tracking requests.", { it.blockTrackers }, { o, v -> o.copy(blockTrackers = v) }),
+        BrowserOptionToggle("safe_browsing", "Safe Browsing", "Privacy", "Enable WebView Safe Browsing checks.", { it.safeBrowsing }, { o, v -> o.copy(safeBrowsing = v) }),
+        BrowserOptionToggle("autoplay", "Autoplay media", "Privacy", "Allow media to play without a user gesture.", { it.allowAutoplay }, { o, v -> o.copy(allowAutoplay = v) }),
+        BrowserOptionToggle("autofill", "Android password autofill", "Privacy", "Allow the Android autofill service to fill sign-ins.", { it.useSystemAutofill }, { o, v -> o.copy(useSystemAutofill = v) }),
+        BrowserOptionToggle("search_suggestions", "Search suggestions", "Session", "Show saved history and search suggestions.", { it.searchSuggestions }, { o, v -> o.copy(searchSuggestions = v) }),
+        BrowserOptionToggle("restore_tabs", "Restore open tabs", "Session", "Restore this profile's tabs on next launch.", { it.restoreLastSession }, { o, v -> o.copy(restoreLastSession = v) }),
+        BrowserOptionToggle("website_cache", "Use saved website cache", "Performance", "Use cached website resources when available.", { it.cacheMode != "disabled" }, { o, v -> o.copy(cacheMode = if (v) "default" else "disabled") }),
+        BrowserOptionToggle("reduce_motion", "Disable website animations", "Performance", "Reduce animated page motion.", { it.reduceMotion }, { o, v -> o.copy(reduceMotion = v) }),
+        BrowserOptionToggle("transitions", "Disable page transitions", "Performance", "Remove CSS transitions and animations.", { it.removeTransitions }, { o, v -> o.copy(removeTransitions = v) }),
+        BrowserOptionToggle("visual_effects", "Remove blur and shadows", "Performance", "Remove expensive blur and shadow effects.", { it.removeVisualEffects }, { o, v -> o.copy(removeVisualEffects = v) }),
+        BrowserOptionToggle("lightweight", "Lightweight pages", "Performance", "Apply Mila's lightweight page rules.", { it.lightweightPages }, { o, v -> o.copy(lightweightPages = v) }),
+        BrowserOptionToggle("disable_css", "Disable page CSS", "Performance", "Disable website stylesheets.", { it.disableWebsiteCss }, { o, v -> o.copy(disableWebsiteCss = v) })
+    )
+
+    fun byKey(key: String): BrowserOptionToggle? = quickSettings.firstOrNull { it.key == key }
+}
+
+internal data class BrowserMenuToolDefinition(
+    val key: String,
+    val label: String,
+    val privateAllowed: Boolean = false
+)
+
+/** The settings picker and browser menu share this exact supported-tool registry. */
+internal object BrowserMenuToolCatalog {
+    val all = listOf(
+        BrowserMenuToolDefinition("new_tab", "New tab", true),
+        BrowserMenuToolDefinition("bookmarks", "Bookmarks"),
+        BrowserMenuToolDefinition("history", "Recent visits"),
+        BrowserMenuToolDefinition("downloads", "Downloads", true),
+        BrowserMenuToolDefinition("offline_pages", "Offline pages"),
+        BrowserMenuToolDefinition("find_in_page", "Find in page", true),
+        BrowserMenuToolDefinition("reader_mode", "Reader mode", true),
+        BrowserMenuToolDefinition("translate_page", "Translate page", true),
+        BrowserMenuToolDefinition("save_offline", "Save page offline"),
+        BrowserMenuToolDefinition("import_export", "Import / export bookmarks"),
+        BrowserMenuToolDefinition("open_external", "Open in another app", true),
+        BrowserMenuToolDefinition("desktop_site", "Desktop / mobile site", true),
+        BrowserMenuToolDefinition("zoom_in", "Zoom in", true),
+        BrowserMenuToolDefinition("zoom_out", "Zoom out", true),
+        BrowserMenuToolDefinition("reset_zoom", "Reset zoom", true),
+        BrowserMenuToolDefinition("print_page", "Print page", true),
+        BrowserMenuToolDefinition("scripts", "Scripts"),
+        BrowserMenuToolDefinition("quick_settings", "Quick settings"),
+        BrowserMenuToolDefinition("profile_settings", "Settings"),
+        BrowserMenuToolDefinition("switch_profile", "Switch profile")
+    )
+    private val byKey = all.associateBy { it.key }
+    fun find(key: String): BrowserMenuToolDefinition? = byKey[key]
+    fun isSupported(key: String): Boolean = key in byKey
+}
+
 object Profiles {
     const val MAX_PROFILES = 20
     const val DEFAULT_PROFILE_ID = "mila_default_compat"
@@ -63,14 +137,19 @@ object Profiles {
     private const val LAST_URL = "last_url_"
 
     private const val CREATED_AT = "created_at_"
+    private const val LAST_USED_AT = "last_used_at_"
+    private const val OPEN_COUNT = "open_count_"
     private const val PROFILE_ORDER = "profile_order"
     private const val SORT_MODE = "profile_sort_mode"
+    private val sortModes = setOf(
+        "az", "za", "newest", "oldest", "recent", "least_recent", "most_used", "least_used", "color", "manual"
+    )
 
     fun sortMode(context: Context): String = prefs(context).getString(SORT_MODE, "newest")
-        ?.takeIf { it in setOf("az", "za", "newest", "oldest", "manual") } ?: "newest"
+        ?.takeIf { it in sortModes } ?: "newest"
 
     fun setSortMode(context: Context, mode: String) {
-        require(mode in setOf("az", "za", "newest", "oldest", "manual"))
+        require(mode in sortModes)
         synchronized(mutationLock) {
             val store = prefs(context)
             if (mode == "manual" && store.getString(SORT_MODE, "newest") != "manual") {
@@ -122,10 +201,27 @@ object Profiles {
                 icon = ProfileIconCatalog.normalize(store.getString(ICON + id, ProfileIconCatalog.suggestedForTitle(title)) ?: "google"),
                 iconUri = store.getString(ICON_URI + id, null),
                 iconTitle = store.getString(ICON_TITLE + id, null),
-                createdAt = store.getLong(CREATED_AT + id, 0L)
+                createdAt = store.getLong(CREATED_AT + id, 0L),
+                lastUsedAt = store.getLong(LAST_USED_AT + id, 0L),
+                openCount = store.getLong(OPEN_COUNT + id, 0L)
             )
         }
         return ProfileSortPolicy.sort(profiles, sortMode(context), storedOrder(context))
+    }
+
+    fun markUsed(context: Context, profileId: String) {
+        if (profileId.isBlank() || profileId == DEFAULT_PROFILE_ID) return
+        synchronized(mutationLock) {
+            val store = prefs(context)
+            val ids = store.getStringSet(IDS, emptySet()).orEmpty()
+            if (profileId !in ids) return
+            val next = maxOf(System.currentTimeMillis(), store.getLong(LAST_USED_AT + profileId, 0L) + 1L)
+            val usageCount = (store.getLong(OPEN_COUNT + profileId, 0L) + 1L).coerceAtMost(Long.MAX_VALUE)
+            store.edit(commit = true) {
+                putLong(LAST_USED_AT + profileId, next)
+                putLong(OPEN_COUNT + profileId, usageCount)
+            }
+        }
     }
 
     /** Persist the drag order independently of profile metadata and browser storage. */
@@ -142,6 +238,14 @@ object Profiles {
                 putString(PROFILE_ORDER, array.toString())
                 putString(SORT_MODE, "manual")
             }
+        }
+    }
+
+    fun resetManualOrder(context: Context) {
+        synchronized(mutationLock) {
+            setSortMode(context, "newest")
+            val defaultOrder = all(context).map { it.id }
+            reorder(context, defaultOrder)
         }
     }
 
@@ -529,25 +633,35 @@ internal object ProfileOrderPolicy {
 }
 
 internal object ProfileSortPolicy {
-    fun sort(profiles: List<BrowserProfile>, mode: String, manualOrder: List<String>): List<BrowserProfile> {
-        val stableNewest = compareByDescending<BrowserProfile> { it.createdAt }
-            .thenBy { it.title.lowercase(java.util.Locale.ROOT) }
-            .thenBy { it.id }
-        return when (mode) {
-            "az" -> profiles.sortedWith(compareBy<BrowserProfile> { it.title.lowercase(java.util.Locale.ROOT) }.thenBy { it.id })
-            "za" -> profiles.sortedWith(compareByDescending<BrowserProfile> { it.title.lowercase(java.util.Locale.ROOT) }.thenBy { it.id })
-            "oldest" -> profiles.sortedWith(compareBy<BrowserProfile> { it.createdAt }
-                .thenBy { it.title.lowercase(java.util.Locale.ROOT) }
+    private val alpha = compareBy<BrowserProfile> { it.title.trim().lowercase(java.util.Locale.ROOT) }.thenBy { it.id }
+    private val newest = compareByDescending<BrowserProfile> { it.createdAt }
+        .thenBy { it.title.trim().lowercase(java.util.Locale.ROOT) }.thenBy { it.id }
+
+    fun sort(profiles: List<BrowserProfile>, mode: String, manualOrder: List<String>): List<BrowserProfile> = when (mode) {
+        "az" -> profiles.sortedWith(alpha)
+        "za" -> profiles.sortedWith(alpha.reversed())
+        "oldest" -> profiles.sortedWith(compareBy<BrowserProfile> { it.createdAt }
+            .thenBy { it.title.trim().lowercase(java.util.Locale.ROOT) }.thenBy { it.id })
+        "recent" -> profiles.sortedWith(compareByDescending<BrowserProfile> { it.lastUsedAt > 0L }
+            .thenByDescending { it.lastUsedAt }.thenByDescending { it.createdAt }
+            .thenBy { it.title.trim().lowercase(java.util.Locale.ROOT) }.thenBy { it.id })
+        "least_recent" -> profiles.sortedWith(compareBy<BrowserProfile> { it.lastUsedAt > 0L }
+            .thenBy { it.lastUsedAt }.thenBy { it.createdAt }
+            .thenBy { it.title.trim().lowercase(java.util.Locale.ROOT) }.thenBy { it.id })
+        "most_used" -> profiles.sortedWith(compareByDescending<BrowserProfile> { it.openCount }
+            .thenByDescending { it.lastUsedAt }.thenBy { it.title.trim().lowercase(java.util.Locale.ROOT) }.thenBy { it.id })
+        "least_used" -> profiles.sortedWith(compareBy<BrowserProfile> { it.openCount }
+            .thenBy { it.lastUsedAt }.thenBy { it.title.trim().lowercase(java.util.Locale.ROOT) }.thenBy { it.id })
+        "color" -> profiles.sortedWith(compareBy<BrowserProfile> { it.colorIndex }
+            .thenBy { it.title.trim().lowercase(java.util.Locale.ROOT) }.thenBy { it.id })
+        "manual" -> {
+            val rank = manualOrder.withIndex().associate { it.value to it.index }
+            profiles.sortedWith(compareBy<BrowserProfile> { rank[it.id] ?: Int.MAX_VALUE }
+                .thenByDescending { it.createdAt }
+                .thenBy { it.title.trim().lowercase(java.util.Locale.ROOT) }
                 .thenBy { it.id })
-            "manual" -> {
-                val rank = manualOrder.withIndex().associate { it.value to it.index }
-                profiles.sortedWith(compareBy<BrowserProfile> { rank[it.id] ?: Int.MAX_VALUE }
-                    .thenByDescending { it.createdAt }
-                    .thenBy { it.title.lowercase(java.util.Locale.ROOT) }
-                    .thenBy { it.id })
-            }
-            else -> profiles.sortedWith(stableNewest)
         }
+        else -> profiles.sortedWith(newest)
     }
 }
 

@@ -2,85 +2,12 @@ package com.milagrobrowser.app
 
 import android.content.Context
 import android.content.res.ColorStateList
-import android.graphics.Color
-import android.graphics.Typeface
 import android.view.Gravity
 import android.view.View
 import android.widget.EditText
-import android.widget.FrameLayout
 import android.widget.ImageView
 import android.widget.LinearLayout
 import android.widget.TextView
-import android.view.accessibility.AccessibilityNodeInfo
-
-/** A deterministic, palette-aware switch independent of OEM platform styling. */
-class MilaSwitch(
-    context: Context,
-    private val palette: Palette,
-    private val title: String,
-    checked: Boolean,
-    private val onChange: (Boolean) -> Unit
-) : FrameLayout(context) {
-    constructor(context: Context) : this(context, Palette.from(context), "Setting", false, {})
-
-    private val track = View(context)
-    private val thumb = View(context)
-
-    var isChecked: Boolean = checked
-        set(value) {
-            if (field == value) return
-            field = value
-            renderState()
-        }
-
-    init {
-        minimumWidth = UiKit.dp(context, 56)
-        minimumHeight = UiKit.touchTargetDp(context, 48)
-        isClickable = true
-        isFocusable = true
-        clipChildren = false
-        clipToPadding = false
-        addView(track, LayoutParams(UiKit.dp(context, 50), UiKit.dp(context, 28), Gravity.CENTER))
-        addView(thumb, LayoutParams(UiKit.dp(context, 20), UiKit.dp(context, 20), Gravity.START or Gravity.CENTER_VERTICAL))
-        accessibilityDelegate = object : View.AccessibilityDelegate() {
-            override fun onInitializeAccessibilityNodeInfo(host: View, info: AccessibilityNodeInfo) {
-                super.onInitializeAccessibilityNodeInfo(host, info)
-                info.className = android.widget.Switch::class.java.name
-                info.isCheckable = true
-                info.isChecked = isChecked
-                info.isClickable = true
-            }
-        }
-        renderState()
-        UiKit.quiet(this)
-    }
-
-    private fun renderState() {
-        val trackFill = if (isChecked) palette.accent else palette.field
-        val trackStroke = if (isChecked) palette.accent else palette.outline
-        track.background = MilaSurfaceEngine.shape(context, trackFill, 18f, trackStroke)
-        thumb.background = MilaSurfaceEngine.shape(
-            context,
-            if (isChecked) UiKit.onAccent(palette) else palette.elevated,
-            20f,
-            if (isChecked) null else palette.outline
-        )
-        (thumb.layoutParams as? LayoutParams)?.let { params ->
-            params.marginStart = UiKit.dp(context, if (isChecked) 31 else 5)
-            thumb.layoutParams = params
-        }
-        contentDescription = "$title, ${if (isChecked) "on" else "off"}"
-        if (android.os.Build.VERSION.SDK_INT >= 30) stateDescription = if (isChecked) "On" else "Off"
-        invalidate()
-    }
-
-    override fun performClick(): Boolean {
-        super.performClick()
-        isChecked = !isChecked
-        onChange(isChecked)
-        return true
-    }
-}
 
 /** Shared compact components used by every native Mila screen. */
 internal object MilaComponents {
@@ -137,9 +64,13 @@ internal object MilaComponents {
         trailingAction: HeaderAction? = null,
         onChange: (Boolean) -> Unit
     ): LinearLayout = MilaSurfaceEngine.settingsToggleRow(
-        context, palette, title, checked,
-        trailingAction?.let { MilaSurfaceEngine.HeaderAction(it.icon, it.description, it.action) },
-        onChange
+        context = context,
+        palette = palette,
+        title = title,
+        checked = checked,
+        description = subtitle,
+        trailingAction = trailingAction?.let { MilaSurfaceEngine.HeaderAction(it.icon, it.description, it.action) },
+        onChange = onChange
     )
 
     fun primaryAction(

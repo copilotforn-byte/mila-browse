@@ -67,8 +67,11 @@ open class MilaActivity : Activity() {
             val created = createBitmap(dimension, dimension)
             val canvas = Canvas(created)
             val backing = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply { color = Color.WHITE }
-            val corner = dimension * 0.22f
-            canvas.drawRoundRect(0f, 0f, dimension.toFloat(), dimension.toFloat(), corner, corner, backing)
+            MilaSurfaceEngine.drawRoundedRect(
+                canvas,
+                android.graphics.RectF(0f, 0f, dimension.toFloat(), dimension.toFloat()),
+                backing
+            )
             val mark = getDrawable(R.drawable.mila_browse_logo)
             if (mark == null) {
                 created.recycle()

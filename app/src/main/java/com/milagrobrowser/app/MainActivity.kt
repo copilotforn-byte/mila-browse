@@ -250,6 +250,7 @@ class MainActivity : MilaActivity() {
             isClickable = true
             isFocusable = true
             isLongClickable = true
+            selector = MilaSurfaceEngine.itemPressSelector(this@MainActivity, palette, 18f)
             isAnimationCacheEnabled = false
             layoutAnimation = null
         }
@@ -423,8 +424,8 @@ class MainActivity : MilaActivity() {
         val frame = ProfileTileFrame(this).apply {
             tag = "profile_tile:$style"
             minimumHeight = dp(if (listStyle) 64 else 90)
-            background = if (style == "apps") UiKit.rippleBackground(this@MainActivity, itemPalette, Color.TRANSPARENT, 14f)
-                else UiKit.rippleBackground(this@MainActivity, itemPalette, itemPalette.surface, 16f, itemPalette.outline)
+            background = MilaSurfaceEngine.profileTileBackground(this@MainActivity, itemPalette, appsStyle = style == "apps")
+            isDuplicateParentStateEnabled = true
             isClickable = false
             isFocusable = false
             isLongClickable = false
@@ -464,7 +465,7 @@ class MainActivity : MilaActivity() {
             tag = "profile_drag_handle"
             setImageResource(R.drawable.ic_drag_handle)
             imageTintList = android.content.res.ColorStateList.valueOf(itemPalette.accent)
-            background = UiKit.shape(itemPalette.accentSoft, 9f, null, context = this@MainActivity)
+            background = MilaSurfaceEngine.iconTile(this@MainActivity, itemPalette, 22)
             setPadding(dp(3), dp(3), dp(3), dp(3))
             visibility = if (reorderMode) View.VISIBLE else View.GONE
             isClickable = false
@@ -483,12 +484,12 @@ class MainActivity : MilaActivity() {
         val listStyle = style == "list"
         val iconSize = if (listStyle) 42 else if (style == "apps") 56 else 56
         val itemPalette = Palette.from(this, profile.colorIndex)
-        tile.background = if (style == "apps") UiKit.rippleBackground(this, itemPalette, Color.TRANSPARENT, 14f)
-            else UiKit.rippleBackground(this, itemPalette, itemPalette.surface, 16f, itemPalette.outline)
+        tile.background = MilaSurfaceEngine.profileTileBackground(this, itemPalette, appsStyle = style == "apps")
+        tile.isDuplicateParentStateEnabled = true
         tile.findViewWithTag<ImageView>("profile_drag_handle")?.apply {
             visibility = if (reorderMode) View.VISIBLE else View.GONE
             imageTintList = android.content.res.ColorStateList.valueOf(itemPalette.accent)
-            background = UiKit.shape(itemPalette.accentSoft, 9f, null, context = this@MainActivity)
+            background = MilaSurfaceEngine.iconTile(this@MainActivity, itemPalette, 22)
         }
         val row = tile.findViewWithTag<LinearLayout>("profile_content")
         row?.orientation = if (listStyle) LinearLayout.HORIZONTAL else LinearLayout.VERTICAL
@@ -538,21 +539,51 @@ class MainActivity : MilaActivity() {
     }
 
     private fun showProfileSortMenu(anchor: View) {
-        val modes = listOf("newest", "oldest", "az", "za", "manual")
-        val labels = listOf("Newest", "Oldest", "A–Z", "Z–A", "Arrange manually")
-        val selected = modes.indexOf(Profiles.sortMode(this)).coerceAtLeast(0)
-        MilaSurfaceEngine.showSelection(
+        val current = Profiles.sortMode(this)
+        val modes = listOf(
+            Triple("recent", "Recently used", "Activity"),
+            Triple("least_recent", "Least recently used", "Activity"),
+            Triple("most_used", "Most used", "Activity"),
+            Triple("least_used", "Least used", "Activity"),
+            Triple("newest", "Newest profiles", "Created"),
+            Triple("oldest", "Oldest profiles", "Created"),
+            Triple("az", "Name · A to Z", "Name"),
+            Triple("za", "Name · Z to A", "Name"),
+            Triple("color", "Profile colour", "Appearance")
+        )
+        val actions = modes.map { (mode, label, section) ->
+            UiKit.FloatingMenuItem(
+                title = label,
+                icon = 0,
+                action = { setProfileSortMode(mode) },
+                checked = current == mode,
+                section = section,
+                showIcon = false
+            )
+        }.toMutableList()
+        actions += UiKit.FloatingMenuItem(
+            title = "Arrange manually",
+            icon = R.drawable.ic_drag_handle,
+            action = { enterProfileReorderMode() },
+            checked = current == "manual",
+            section = "Custom order",
+            showIcon = true
+        )
+        if (current == "manual") actions += UiKit.FloatingMenuItem(
+            title = "Reset manual order",
+            icon = R.drawable.ic_refresh,
+            action = { resetManualProfileOrder() },
+            section = "Custom order",
+            showIcon = true
+        )
+        MilaSurfaceEngine.showMenu(
             context = this,
             anchor = anchor,
             palette = palette,
-            title = "Sort profiles",
-            labels = labels,
-            selectedIndex = selected,
-            onSelect = { index ->
-                if (index == modes.lastIndex) enterProfileReorderMode()
-                else setProfileSortMode(modes[index])
-            },
-            maxHeightDp = 320
+            items = actions,
+            widthDp = 272,
+            maxHeightDp = 560,
+            heading = "Sort profiles"
         )
     }
 
@@ -560,6 +591,17 @@ class MainActivity : MilaActivity() {
         Profiles.setSortMode(this, mode)
         reorderMode = false
         reorderBanner?.visibility = View.GONE
+        renderProfiles(forceRebind = true)
+    }
+
+    private fun resetManualProfileOrder() {
+        // Resolve the current profile set by the canonical creation-time policy,
+        // persist that complete sequence, then return to the manual editor.
+        Profiles.resetManualOrder(this)
+        reorderMode = true
+        draggingProfileId = null
+        dragOrderChanged = false
+        reorderBanner?.visibility = View.VISIBLE
         renderProfiles(forceRebind = true)
     }
 
@@ -713,20 +755,18 @@ class MainActivity : MilaActivity() {
             UiKit.FloatingMenuItem("Delete profile", R.drawable.ic_delete, action = { confirmDelete(profile) }, destructive = true, section = "Manage")
         )
         val profilePalette = Palette.from(this, profile.colorIndex)
-        runCatching {
+        val originalBackground = anchor.background?.constantState?.newDrawable(resources)?.mutate()
+            ?: anchor.background
+        anchor.background = MilaSurfaceEngine.profileTileHighlight(this, profilePalette)
+        val popup = runCatching {
             MilaSurfaceEngine.showMenu(this, anchor, profilePalette, actions, widthDp = 252, maxHeightDp = 500,
                 heading = profile.title)
-        }.onFailure {
-            MilaSurfaceEngine.showSelection(
-                context = this,
-                anchor = window.decorView,
-                palette = profilePalette,
-                title = profile.title + " options",
-                labels = actions.map { it.title },
-                selectedIndex = -1,
-                onSelect = { index -> actions.getOrNull(index)?.action?.invoke() },
-                maxHeightDp = 500
-            )
+        }.getOrElse {
+            MilaSurfaceEngine.showMenu(this, window.decorView, profilePalette, actions, widthDp = 252,
+                maxHeightDp = 500, heading = "${profile.title} options")
+        }
+        popup.setOnDismissListener {
+            if (anchor.isAttachedToWindow && originalBackground != null) anchor.background = originalBackground
         }
     }
 
@@ -962,10 +1002,8 @@ class MainActivity : MilaActivity() {
     private fun dashboardBackground(): android.graphics.drawable.Drawable {
         val id = AppPrefs.string(this, "home_wallpaper", "")
         MilaWallpapers.find(id)?.let { wallpaper ->
-            return android.graphics.drawable.GradientDrawable(
-                android.graphics.drawable.GradientDrawable.Orientation.TL_BR,
-                intArrayOf(wallpaper.start.toColorInt(), wallpaper.middle.toColorInt(), wallpaper.end.toColorInt())
-            )
+            return MilaSurfaceEngine.wallpaperGradient(this,
+                intArrayOf(wallpaper.start.toColorInt(), wallpaper.middle.toColorInt(), wallpaper.end.toColorInt()))
         }
         if (!id.matches(Regex("wp_[0-9]{2}"))) return palette.background.toDrawable()
         val bitmap = runCatching {

@@ -1,7 +1,7 @@
 # Mila Browse — Architecture Audit and Repair Plan
 
 **Baseline examined:** 0.20.52 source  
-**Status:** source-level UI and toolbar repair now present in 0.20.63; physical-device behavior remains unverified
+**Status:** source-level UI and toolbar repair now present in 0.20.64; physical-device behavior remains unverified
 
 ## Findings from the source
 
@@ -42,11 +42,29 @@
 - The shared engine also applies system window surfaces/activity transitions and owns the edge-to-edge inset installation policy. The legacy `MilaWindowInsets.install` entry point is a compatibility facade; it no longer has a second inset implementation.
 - Fixed primitive helper ownership so the central engine constructs its own drawable shapes/gradients directly rather than calling back into its compatibility facade. This avoids recursion when opening menus or rendering cards.
 
-## Verification performed
+## Unified shape, control and profile sorting engine — 0.20.64
 
-- `verifyBrowserCorePolicies`: passed. Checks cover renderer-pool 5, popup policy 5, memory policy 6, search catalog 6, profile routing 14, and tab-session 9 assertions.
-- `:app:lintRelease`: passed with no lint errors.
-- `:app:assembleRelease`: passed.
+- Centralized the proportional corner geometry for native drawables, ripples, rounded-square icon/favicons, selected marks, wallpaper preview cards and custom Canvas illustrations in `MilaSurfaceEngine`. `FlatIllustrations` and the Android task/Recents icon now call the same Canvas rounded-rectangle helper. The only zero-radius surfaces are intentional full-bleed wallpapers and divider lines.
+- Moved the `MilaSwitch` implementation into `MilaSurfaceEngine`. `MilaComponents` and `UiKit` now provide compatibility delegates; settings rows, quick-setting rows and toggle surfaces share the same switch state, track/thumb geometry and callback flow.
+- Replaced square platform CheckBox selection marks in multi-select surfaces with shared rounded selection tiles. Toolbar buttons, More tools, accent colours, sort choices, wallpaper selection and generic choices use the central popup and panel geometry.
+- Added a 20-entry `BrowserOptionsToggleCatalog`. Quick Settings rows are generated from typed `BrowserOptions` getter/updater definitions, persist to the active profile, and apply updated WebView/cookie/page settings across live tabs. Policy checks assert every registered toggle changes and restores its mapped model field.
+- Added `BrowserMenuToolCatalog` as the common 20-entry More-tools source for the settings picker and browser menu. All 20 catalogue keys are checked against runtime dispatch gates, including private-session availability.
+- Added `toolbar_dock_position` with a default of `bottom`. The toggle is in Toolbar buttons selection, applies only to Button-bar mode, and is checked on browser resume. More-button placement remains independent, including the top-dock/bottom-More combination.
+- Extended persistent profile usage tracking with last-use timestamps and open counts. Sort options now include recently/least recently used, most/least used, newest/oldest, A–Z/Z–A, colour and manual order. Reset manual order restores the newest-first order before returning to manual mode.
+- Long-pressing a profile applies an accent surface and rounded outline to that profile tile only; the shared menu's own tool rows are not highlighted. The highlight is restored on popup dismissal.
+- Wired the page-switcher address preference into both its fallback title and secondary domain line; a policy helper covers the enabled/disabled cases.
+
+## Verification performed — 0.20.64
+
+- Clean `verifyBrowserCorePolicies`, `:app:lintRelease`, and `:app:assembleRelease`: passed.
+- Policy runner passed its browser-core checks, including toolbar placement (23), profile sorting (20), quick-setting model transitions (60), More-tool registry/gates (40), rounded-corner geometry (4), and page-switcher label policy (8), alongside navigation, tabs, isolation routing and recovery checks.
+- `:app:lintRelease`: 0 errors, 14 warnings. Kotlin compiler deprecation and unused-result warnings remain; they were not hidden by blanket suppressions.
+- APK v3 signature verification, ZIP alignment and manifest checks passed. The GoFile 0.20.64 download was compared byte-for-byte with the signed local APK.
+- No physical-device install, Android System WebView provider matrix, Google sign-in, multi-profile cookie isolation, keyboard behavior or native visual regression test was run in this environment.
+
+## Previous verification — 0.20.63 and earlier
+
+- Earlier release checks and source-level work are retained in the preceding version sections. The 0.20.61 GoFile verification details are preserved in README history.
 - Kotlin compiler and Gradle deprecation/unused-result warnings remain in existing source files; a clean Android lint result does not mean the Kotlin compiler emits no warnings.
 - No physical-device install, Android System WebView provider matrix, Google sign-in, multi-profile cookie isolation, or website-freeze reproduction was run in this environment.
 

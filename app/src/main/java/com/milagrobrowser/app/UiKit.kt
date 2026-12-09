@@ -230,11 +230,11 @@ object UiKit {
 
     /** Transparent rounded-square mask for real website favicons; no tile, tint, or inset. */
     fun faviconShape(context: Context, sizeDp: Int = 48): GradientDrawable =
-        shape(Color.TRANSPARENT, (sizeDp * 0.22f).coerceAtLeast(2f), null, context = context)
+        MilaSurfaceEngine.roundedSquare(context, Color.TRANSPARENT, sizeDp)
 
-    /** Consistent rounded-square tile for all native app and page illustrations. */
+    /** The one proportional rounded-square geometry for every icon tile and control. */
     fun roundedSquareShape(context: Context, color: Int, sizeDp: Int = 40, strokeColor: Int? = null): GradientDrawable =
-        shape(color, (sizeDp * 0.22f).coerceAtLeast(8f), strokeColor, context = context)
+        MilaSurfaceEngine.roundedSquare(context, color, sizeDp, strokeColor)
 
     fun accentGradient(context: Context, palette: Palette, radiusDp: Float, soft: Boolean = false): GradientDrawable {
         val colors = if (soft) {
@@ -305,7 +305,7 @@ object UiKit {
             setImageResource(R.drawable.mila_browse_logo)
             imageTintList = null
             scaleType = ImageView.ScaleType.FIT_CENTER
-            background = shape(Color.WHITE, radiusDp, null, context = context)
+            background = MilaSurfaceEngine.roundedSquare(context, Color.WHITE, sizeDp)
             setPadding(dp(context, 4), dp(context, 4), dp(context, 4), dp(context, 4))
             outlineProvider = android.view.ViewOutlineProvider.BACKGROUND
             clipToOutline = true

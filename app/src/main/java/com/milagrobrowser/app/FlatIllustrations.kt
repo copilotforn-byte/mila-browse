@@ -48,9 +48,9 @@ class FlatIllustrationDrawable(
             scale(side / 100f, side / 100f)
             shape.set(1f, 1f, 99f, 99f)
             fill.color = applyAlpha(paper)
-            drawRoundRect(shape, 23f, 23f, fill)
+            MilaSurfaceEngine.drawRoundedRect(this, shape, fill)
             clip.reset()
-            clip.addRoundRect(shape, 23f, 23f, Path.Direction.CW)
+            MilaSurfaceEngine.addRoundedRect(clip, shape, Path.Direction.CW)
             withClip(clip) { drawMotif(this) }
         }
     }
@@ -64,7 +64,7 @@ class FlatIllustrationDrawable(
             0 -> { // Conversation card
                 fill.color = a
                 shape.set(17f, 22f, 83f, 70f)
-                canvas.drawRoundRect(shape, 15f, 15f, fill)
+                MilaSurfaceEngine.drawRoundedRect(canvas, shape, fill)
                 val tail = Path().apply { moveTo(31f, 64f); lineTo(25f, 82f); lineTo(48f, 66f); close() }
                 canvas.drawPath(tail, fill)
                 fill.color = applyAlpha(Color.WHITE)
@@ -99,15 +99,15 @@ class FlatIllustrationDrawable(
                 canvas.drawPath(folder, fill)
                 fill.color = a
                 shape.set(22f, 42f, 77f, 70f)
-                canvas.drawRoundRect(shape, 8f, 8f, fill)
+                MilaSurfaceEngine.drawRoundedRect(canvas, shape, fill)
                 fill.color = applyAlpha(Color.WHITE)
-                canvas.drawRoundRect(RectF(31f, 50f, 46f, 54f), 2f, 2f, fill)
-                canvas.drawRoundRect(RectF(31f, 59f, 65f, 63f), 2f, 2f, fill)
+                MilaSurfaceEngine.drawRoundedRect(canvas, RectF(31f, 50f, 46f, 54f), fill)
+                MilaSurfaceEngine.drawRoundedRect(canvas, RectF(31f, 59f, 65f, 63f), fill)
             }
             3 -> { // Media / play
                 fill.color = a
                 shape.set(18f, 16f, 82f, 84f)
-                canvas.drawRoundRect(shape, 15f, 15f, fill)
+                MilaSurfaceEngine.drawRoundedRect(canvas, shape, fill)
                 fill.color = c
                 canvas.drawCircle(69f, 30f, 8f, fill)
                 fill.color = applyAlpha(Color.WHITE)
@@ -121,7 +121,7 @@ class FlatIllustrationDrawable(
             4 -> { // Envelope / messages
                 fill.color = b
                 shape.set(14f, 25f, 86f, 76f)
-                canvas.drawRoundRect(shape, 11f, 11f, fill)
+                MilaSurfaceEngine.drawRoundedRect(canvas, shape, fill)
                 fill.color = applyAlpha(Color.WHITE)
                 val flap = Path().apply { moveTo(18f, 32f); lineTo(50f, 57f); lineTo(82f, 32f) }
                 stroke.color = applyAlpha(Color.WHITE)
@@ -139,7 +139,7 @@ class FlatIllustrationDrawable(
             5 -> { // Code / tools
                 fill.color = shade
                 shape.set(14f, 19f, 86f, 81f)
-                canvas.drawRoundRect(shape, 16f, 16f, fill)
+                MilaSurfaceEngine.drawRoundedRect(canvas, shape, fill)
                 stroke.color = a
                 stroke.strokeWidth = 8f
                 val left = Path().apply { moveTo(43f, 37f); lineTo(29f, 50f); lineTo(43f, 63f) }
@@ -153,7 +153,7 @@ class FlatIllustrationDrawable(
             6 -> { // Plant / growth
                 fill.color = c
                 shape.set(28f, 61f, 72f, 84f)
-                canvas.drawRoundRect(shape, 7f, 7f, fill)
+                MilaSurfaceEngine.drawRoundedRect(canvas, shape, fill)
                 fill.color = a
                 val stem = Path().apply { moveTo(50f, 65f); cubicTo(49f, 49f, 52f, 37f, 50f, 23f) }
                 stroke.color = a
@@ -174,7 +174,7 @@ class FlatIllustrationDrawable(
             else -> { // Spark / planner
                 fill.color = shade
                 shape.set(17f, 17f, 83f, 83f)
-                canvas.drawRoundRect(shape, 17f, 17f, fill)
+                MilaSurfaceEngine.drawRoundedRect(canvas, shape, fill)
                 fill.color = a
                 drawStar(canvas, 48f, 48f, 24f, 11f)
                 fill.color = c

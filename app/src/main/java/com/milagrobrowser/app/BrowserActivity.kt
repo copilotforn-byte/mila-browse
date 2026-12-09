@@ -150,6 +150,7 @@ open class BrowserActivity : MilaActivity(), ProfileSessionOwner {
     private var loadedScriptRevision: Long = -1L
     private var toolbarLayoutApplied = "top"
     private var morePositionApplied = "top"
+    private var toolbarDockPositionApplied = "bottom"
     private var toolbarButtonsApplied = ""
     private var accessibilityUiApplied = ""
     private fun accessibilityUiSignature(): String = listOf(
@@ -405,10 +406,12 @@ open class BrowserActivity : MilaActivity(), ProfileSessionOwner {
             requestedMode = AppPrefs.string(this, "toolbar_layout", "top"),
             enabledButtons = enabledToolbarButtons,
             morePosition = AppPrefs.string(this, "more_position", "top"),
-            desktopInputMode = adaptiveLayoutSpec.desktopInputMode
+            desktopInputMode = adaptiveLayoutSpec.desktopInputMode,
+            dockPosition = AppPrefs.string(this, "toolbar_dock_position", "bottom")
         )
         toolbarLayoutApplied = AppPrefs.string(this, "toolbar_layout", "top").ifBlank { "top" }
         morePositionApplied = AppPrefs.string(this, "more_position", "top")
+        toolbarDockPositionApplied = AppPrefs.string(this, "toolbar_dock_position", "bottom")
         toolbarButtonsApplied = toolbarButtonsPreferenceSignature()
         accessibilityUiApplied = accessibilityUiSignature()
         val profile = Profiles.all(this).firstOrNull { it.id == profileId }
@@ -541,13 +544,21 @@ open class BrowserActivity : MilaActivity(), ProfileSessionOwner {
             }
         }
 
-        // Top mode must not create a button dock. The optional dock belongs to
-        // Button-bar and Split modes and is added only after the WebView container.
-        val bottomToolbarItems: List<View> = toolbarPlan.bottomButtons.mapNotNull(buttonByKey::get) +
-            if (moreAtBottom) listOf(moreButton) else emptyList()
+        // Navigation dock placement and More-button placement are independent.
+        // Moving the navigation dock to the top must not silently move a More
+        // button explicitly configured for the bottom (or make it disappear).
+        val navigationDockItems: List<View> = toolbarPlan.bottomButtons.mapNotNull(buttonByKey::get)
+        val topButtonBar = if (toolbarPlan.dockAtTop && navigationDockItems.isNotEmpty())
+            buildToolbarDock(navigationDockItems) else null
+        val bottomToolbarItems: List<View> =
+            (if (toolbarPlan.dockAtTop) emptyList() else navigationDockItems) +
+                if (moreAtBottom) listOf(moreButton) else emptyList()
         val bottomButtonBar = if (bottomToolbarItems.isNotEmpty()) buildToolbarDock(bottomToolbarItems) else null
 
         root.addView(topRow, LinearLayout.LayoutParams(-1, UiKit.touchTargetDp(this, 48)))
+        topButtonBar?.let { dock -> root.addView(dock, LinearLayout.LayoutParams(-1, UiKit.touchTargetDp(this, 50)).apply {
+            leftMargin = dp(8); rightMargin = dp(8); topMargin = dp(2); bottomMargin = dp(3)
+        }) }
         desktopTabsHost = if (adaptiveLayoutSpec.showHorizontalTabStrip) {
             val host = LinearLayout(this).apply {
                 orientation = LinearLayout.HORIZONTAL
@@ -2595,7 +2606,8 @@ open class BrowserActivity : MilaActivity(), ProfileSessionOwner {
                 }
                 val displayedUrl = tab.pendingUrl ?: tab.url
                 val displayedHost = runCatching { displayedUrl.toUri().host?.removePrefix("www.").orEmpty() }.getOrDefault("")
-                val rowTitle = tab.title.takeIf { it.isNotBlank() } ?: displayedHost.ifBlank { "New tab" }
+                val showTabAddress = AppPrefs.bool(this@BrowserActivity, "tab_show_domain", true)
+                val rowTitle = BrowserTabLabelPolicy.title(tab.title, displayedHost, showTabAddress)
                 label.addView(UiKit.text(
                     this@BrowserActivity,
                     rowTitle.take(50),
@@ -2604,12 +2616,13 @@ open class BrowserActivity : MilaActivity(), ProfileSessionOwner {
                     true
                 ).apply { maxLines = 1; ellipsize = android.text.TextUtils.TruncateAt.END })
                 val features = if (isPrivateSession) BrowserTabFeatures() else BrowserTabLibrary.features(this@BrowserActivity, profileId, tab.sessionId)
-                val stateLabel = when {
-                    tab.rendererUnresponsive -> "Not responding"
-                    tab.isLoading -> "Loading"
-                    displayedUrl == HOME_ALIAS || isHomeAsset(displayedUrl) -> "Start page"
-                    else -> displayedHost
-                }
+                val stateLabel = BrowserTabLabelPolicy.stateLabel(
+                    rendererUnresponsive = tab.rendererUnresponsive,
+                    loading = tab.isLoading,
+                    isHome = displayedUrl == HOME_ALIAS || isHomeAsset(displayedUrl),
+                    host = displayedHost,
+                    showAddress = showTabAddress
+                )
                 val detail = listOfNotNull(
                     if (features.pinned) "Pinned" else null,
                     features.group.takeIf { it.isNotBlank() },
@@ -2907,7 +2920,11 @@ open class BrowserActivity : MilaActivity(), ProfileSessionOwner {
             it.isLoading && !it.stopRequested && (it.progressPercent < 100 || it.rendererUnresponsive)
         } == true
         val items = mutableListOf<BrowserMenuItem>()
-        fun toolEnabled(key: String): Boolean = AppPrefs.bool(this, "more_tool_$key", true)
+        fun toolEnabled(key: String): Boolean {
+            val definition = BrowserMenuToolCatalog.find(key) ?: return false
+            if (isPrivateSession && !definition.privateAllowed) return false
+            return AppPrefs.bool(this, "more_tool_$key", true)
+        }
         val pageUrl = current?.url.orEmpty()
         val isWebsite = pageUrl.startsWith("https://") || pageUrl.startsWith("http://")
         val isLocalHome = pageUrl == HOME_ALIAS || isHomeAsset(pageUrl)
@@ -3069,31 +3086,36 @@ open class BrowserActivity : MilaActivity(), ProfileSessionOwner {
     }
 
     private fun showQuickSettings() {
-        val panel = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(dp(16), dp(6), dp(16), dp(8)) }
-        fun profileToggle(label: String, enabled: Boolean, change: (BrowserOptions, Boolean) -> BrowserOptions) {
-            panel.addView(MilaComponents.settingsToggleRow(this, palette, label, enabled) { checked ->
-                val updatedOptions = change(options, checked)
-                val javaScriptChanged = options.javaScript != updatedOptions.javaScript
-                options = updatedOptions
-                Profiles.saveOptions(this@BrowserActivity, profileId, options)
-                applyOptionsToTabs(refreshScriptsForSettingsChange = javaScriptChanged)
-            })
+        if (isPrivateSession) return
+        val items = BrowserOptionsToggleCatalog.quickSettings.map { spec ->
+            MilaSurfaceEngine.ToggleItem(
+                key = spec.key,
+                title = spec.title,
+                description = spec.description,
+                group = spec.group,
+                checked = spec.enabled(options),
+                onChange = { checked ->
+                    val before = options
+                    val updated = spec.update(before, checked)
+                    if (updated == before) return@ToggleItem
+                    val javaScriptChanged = before.javaScript != updated.javaScript
+                    val userAgentChanged = before.userAgentPreset != updated.userAgentPreset ||
+                        before.customUserAgent != updated.customUserAgent
+                    options = updated
+                    Profiles.saveOptions(this, profileId, options)
+                    applyOptionsToTabs(refreshScriptsForSettingsChange = javaScriptChanged || userAgentChanged || spec.refreshScripts)
+                    hideAddressSuggestions()
+                }
+            )
         }
-        profileToggle("JavaScript", options.javaScript) { o, v -> o.copy(javaScript = v) }
-        profileToggle("Accept cookies", options.acceptCookies) { o, v -> o.copy(acceptCookies = v) }
-        profileToggle("Third-party cookies", options.thirdPartyCookies) { o, v -> o.copy(thirdPartyCookies = v) }
-        profileToggle("Allow pop-ups", options.allowPopups) { o, v -> o.copy(allowPopups = v) }
-        profileToggle("Images", options.loadImages) { o, v -> o.copy(loadImages = v) }
-        profileToggle("Dark webpages", options.darkWebPages) { o, v -> o.copy(darkWebPages = v) }
-        profileToggle("Tracking protection", options.blockTrackers) { o, v -> o.copy(blockTrackers = v) }
-        profileToggle("Disable website animations", options.reduceMotion) { o, v -> o.copy(reduceMotion = v) }
-        profileToggle("Disable page transitions", options.removeTransitions) { o, v -> o.copy(removeTransitions = v) }
-        profileToggle("Remove blur and shadows", options.removeVisualEffects) { o, v -> o.copy(removeVisualEffects = v) }
-        profileToggle("Lightweight pages", options.lightweightPages) { o, v -> o.copy(lightweightPages = v) }
-        profileToggle("Disable page CSS", options.disableWebsiteCss) { o, v -> o.copy(disableWebsiteCss = v) }
-        val dialog = AlertDialog.Builder(this).setTitle("Quick settings").setView(panel)
-            .setNegativeButton("Done", null).create()
-        showBrowserDialog(dialog)
+        MilaSurfaceEngine.showTogglePanel(
+            context = this,
+            anchor = moreButtonView?.takeIf { it.isAttachedToWindow } ?: window.decorView,
+            palette = palette,
+            title = "Quick settings",
+            items = items,
+            maxHeightDp = 620
+        )
     }
 
     private fun activeUserScripts(): List<UserScript> {
@@ -4050,6 +4072,7 @@ open class BrowserActivity : MilaActivity(), ProfileSessionOwner {
             return
         }
         if (!::palette.isInitialized) return
+        if (!isPrivateSession) Profiles.markUsed(this, profileId)
         val freshPalette = Palette.from(this, profileAccentIndex())
         val paletteChanged = freshPalette != palette
         if (paletteChanged) {
@@ -4072,8 +4095,10 @@ open class BrowserActivity : MilaActivity(), ProfileSessionOwner {
         val currentMorePosition = AppPrefs.string(this, "more_position", "top")
         val currentToolbarButtons = toolbarButtonsPreferenceSignature()
         val currentAccessibilityUi = accessibilityUiSignature()
+        val currentToolbarDockPosition = AppPrefs.string(this, "toolbar_dock_position", "bottom")
         if (paletteChanged || currentToolbar != toolbarLayoutApplied || currentMorePosition != morePositionApplied ||
-            currentToolbarButtons != toolbarButtonsApplied || currentAccessibilityUi != accessibilityUiApplied) {
+            currentToolbarDockPosition != toolbarDockPositionApplied || currentToolbarButtons != toolbarButtonsApplied ||
+            currentAccessibilityUi != accessibilityUiApplied) {
             val currentTab = activeTab
             buildBrowser()
             currentTab?.let(::selectTab)

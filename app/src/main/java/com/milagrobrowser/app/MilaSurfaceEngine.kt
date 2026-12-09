@@ -13,10 +13,10 @@ import android.graphics.drawable.RippleDrawable
 import android.graphics.drawable.ColorDrawable
 import android.view.Gravity
 import android.view.View
+import android.view.accessibility.AccessibilityNodeInfo
 import android.view.Window
 import android.view.ViewGroup
 import android.widget.BaseAdapter
-import android.widget.CheckBox
 import android.widget.EditText
 import android.widget.FrameLayout
 import android.widget.GridView
@@ -28,6 +28,76 @@ import android.widget.ScrollView
 import android.widget.TextView
 import androidx.core.graphics.drawable.toDrawable
 
+/** A deterministic, palette-aware switch independent of OEM platform styling. */
+class MilaSwitch(
+    context: Context,
+    private val palette: Palette,
+    private val title: String,
+    checked: Boolean,
+    private val onChange: (Boolean) -> Unit
+) : FrameLayout(context) {
+    constructor(context: Context) : this(context, Palette.from(context), "Setting", false, {})
+
+    private val track = View(context)
+    private val thumb = View(context)
+
+    var isChecked: Boolean = checked
+        set(value) {
+            if (field == value) return
+            field = value
+            renderState()
+        }
+
+    init {
+        minimumWidth = UiKit.dp(context, 56)
+        minimumHeight = UiKit.touchTargetDp(context, 48)
+        isClickable = true
+        isFocusable = true
+        clipChildren = false
+        clipToPadding = false
+        addView(track, LayoutParams(UiKit.dp(context, 50), UiKit.dp(context, 28), Gravity.CENTER))
+        addView(thumb, LayoutParams(UiKit.dp(context, 20), UiKit.dp(context, 20), Gravity.START or Gravity.CENTER_VERTICAL))
+        accessibilityDelegate = object : View.AccessibilityDelegate() {
+            override fun onInitializeAccessibilityNodeInfo(host: View, info: AccessibilityNodeInfo) {
+                super.onInitializeAccessibilityNodeInfo(host, info)
+                info.className = android.widget.Switch::class.java.name
+                info.isCheckable = true
+                info.isChecked = isChecked
+                info.isClickable = true
+            }
+        }
+        renderState()
+        UiKit.quiet(this)
+    }
+
+    private fun renderState() {
+        val trackFill = if (isChecked) palette.accent else palette.field
+        val trackStroke = if (isChecked) palette.accent else palette.outline
+        track.background = MilaSurfaceEngine.shape(context, trackFill, 18f, trackStroke)
+        thumb.background = MilaSurfaceEngine.shape(
+            context,
+            if (isChecked) UiKit.onAccent(palette) else palette.elevated,
+            20f,
+            if (isChecked) null else palette.outline
+        )
+        (thumb.layoutParams as? LayoutParams)?.let { params ->
+            params.marginStart = UiKit.dp(context, if (isChecked) 31 else 5)
+            thumb.layoutParams = params
+        }
+        contentDescription = "$title, ${if (isChecked) "on" else "off"}"
+        if (android.os.Build.VERSION.SDK_INT >= 30) stateDescription = if (isChecked) "On" else "Off"
+        invalidate()
+    }
+
+    override fun performClick(): Boolean {
+        super.performClick()
+        isChecked = !isChecked
+        onChange(isChecked)
+        return true
+    }
+}
+
+
 /**
  * The only entry point for native Mila surfaces: dialogs, menus, selectors,
  * multi-selects, palettes, wallpaper galleries, and anchored panels.
@@ -35,6 +105,15 @@ import androidx.core.graphics.drawable.toDrawable
  */
 internal object MilaSurfaceEngine {
     data class WallpaperChoice(val id: String, val title: String)
+
+    data class ToggleItem(
+        val key: String,
+        val title: String,
+        val description: String,
+        val group: String,
+        val checked: Boolean,
+        val onChange: (Boolean) -> Unit
+    )
 
     data class HeaderAction(val icon: Int, val description: String, val action: () -> Unit)
 
@@ -142,6 +221,7 @@ internal object MilaSurfaceEngine {
         palette: Palette,
         title: String,
         checked: Boolean,
+        description: String = "",
         trailingAction: HeaderAction? = null,
         onChange: (Boolean) -> Unit
     ): LinearLayout = LinearLayout(context).apply {
@@ -158,6 +238,11 @@ internal object MilaSurfaceEngine {
             addView(UiKit.text(context, title, 13.5f, palette.text, true).apply {
                 maxLines = 1
                 ellipsize = TextUtils.TruncateAt.END
+            })
+            if (description.isNotBlank()) addView(UiKit.text(context, description, 10.5f, palette.muted).apply {
+                maxLines = 2
+                ellipsize = TextUtils.TruncateAt.END
+                setPadding(0, UiKit.dp(context, 3), 0, 0)
             })
         }
         addView(labels, LinearLayout.LayoutParams(0, -2, 1f).apply { rightMargin = UiKit.dp(context, 8) })
@@ -312,7 +397,7 @@ internal object MilaSurfaceEngine {
         roundedSurface(context, color, radiusDp, strokeColor, strokeDp)
     private fun gradientShape(colors: IntArray, radiusDp: Float, context: Context, strokeColor: Int? = null): GradientDrawable =
         GradientDrawable(GradientDrawable.Orientation.TL_BR, colors.copyOf()).apply {
-            cornerRadius = radiusDp * context.resources.displayMetrics.density
+            cornerRadius = normalizedCornerRadius(context, radiusDp)
             if (strokeColor != null) setStroke(UiKit.dp(context, 1), strokeColor)
         }
     private fun text(context: Context, value: CharSequence, size: Float, color: Int, bold: Boolean = false): TextView =
@@ -521,32 +606,74 @@ internal object MilaSurfaceEngine {
         labels: List<String>,
         initial: BooleanArray,
         onApply: (BooleanArray) -> Unit,
-        maxHeightDp: Int = 540
+        maxHeightDp: Int = 540,
+        toggleLabel: String? = null,
+        toggleChecked: Boolean = false,
+        onToggleChange: ((Boolean) -> Unit)? = null
     ): PopupWindow? {
         if (labels.isEmpty()) return null
         val checked = BooleanArray(labels.size) { initial.getOrElse(it) { false } }
         var popup: PopupWindow? = null
         val panel = panel(context, palette, title) { popup?.dismiss() }
+        if (!toggleLabel.isNullOrBlank() && onToggleChange != null) {
+            panel.addView(settingsToggleRow(context, palette, toggleLabel, toggleChecked, onChange = onToggleChange),
+                LinearLayout.LayoutParams(-1, -2).apply {
+                    leftMargin = UiKit.dp(context, 5)
+                    rightMargin = UiKit.dp(context, 5)
+                    bottomMargin = UiKit.dp(context, 6)
+                })
+        }
         val rows = LinearLayout(context).apply { orientation = LinearLayout.VERTICAL }
-        val options = ArrayList<CheckBox>(labels.size)
+        val optionViews = ArrayList<LinearLayout>(labels.size)
+        fun renderOption(index: Int) {
+            val selected = checked[index]
+            val row = optionViews[index]
+            val mark = row.findViewWithTag<FrameLayout>("mila_multiselect_mark")
+            mark.background = roundedSquare(context,
+                if (selected) palette.accent else palette.field, 24,
+                if (selected) palette.accent else palette.outline)
+            val check = mark.findViewWithTag<ImageView>("mila_multiselect_check")
+            check.visibility = if (selected) View.VISIBLE else View.GONE
+            check.imageTintList = ColorStateList.valueOf(UiKit.onAccent(palette))
+            row.findViewWithTag<TextView>("mila_multiselect_label")?.setTextColor(if (selected) palette.accent else palette.text)
+            row.background = rowRipple(context, palette,
+                if (selected) palette.accentSoft else Color.TRANSPARENT, 12f)
+            row.contentDescription = "${labels[index]}${if (selected) ", selected" else ""}"
+        }
         labels.forEachIndexed { index, label ->
-            val check = CheckBox(context).apply {
-                text = label
-                textSize = 13f
-                setTextColor(palette.text)
-                buttonTintList = ColorStateList(
-                    arrayOf(intArrayOf(android.R.attr.state_checked), intArrayOf()),
-                    intArrayOf(palette.accent, palette.muted)
-                )
-                isChecked = checked[index]
-                minHeight = UiKit.touchTargetDp(context, 46)
-                setPadding(UiKit.dp(context, 10), UiKit.dp(context, 5), UiKit.dp(context, 8), UiKit.dp(context, 5))
-                background = rowRipple(context, palette)
-                setOnCheckedChangeListener { _, value -> checked[index] = value }
-                contentDescription = label
+            val row = LinearLayout(context).apply {
+                orientation = LinearLayout.HORIZONTAL
+                gravity = Gravity.CENTER_VERTICAL
+                minimumHeight = UiKit.touchTargetDp(context, 48)
+                setPadding(UiKit.dp(context, 10), UiKit.dp(context, 5), UiKit.dp(context, 10), UiKit.dp(context, 5))
+                isClickable = true
+                isFocusable = true
+                addView(FrameLayout(context).apply {
+                    tag = "mila_multiselect_mark"
+                    background = roundedSquare(context, palette.field, 24, palette.outline)
+                    addView(ImageView(context).apply {
+                        tag = "mila_multiselect_check"
+                        setImageResource(R.drawable.ic_check)
+                        scaleType = ImageView.ScaleType.FIT_CENTER
+                        visibility = View.GONE
+                    }, FrameLayout.LayoutParams(UiKit.dp(context, 14), UiKit.dp(context, 14), Gravity.CENTER))
+                }, LinearLayout.LayoutParams(UiKit.dp(context, 24), UiKit.dp(context, 24)).apply {
+                    rightMargin = UiKit.dp(context, 12)
+                })
+                addView(UiKit.text(context, label, 13f, palette.text, true).apply {
+                    tag = "mila_multiselect_label"
+                    maxLines = 2
+                    ellipsize = TextUtils.TruncateAt.END
+                }, LinearLayout.LayoutParams(0, -2, 1f))
+                setOnClickListener {
+                    checked[index] = !checked[index]
+                    renderOption(index)
+                }
+                UiKit.quiet(this)
             }
-            rows.addView(check, LinearLayout.LayoutParams(-1, -2))
-            options += check
+            optionViews += row
+            rows.addView(row, LinearLayout.LayoutParams(-1, -2))
+            renderOption(index)
         }
         val scroll = ScrollView(context).apply {
             isVerticalScrollBarEnabled = false
@@ -565,18 +692,20 @@ internal object MilaSurfaceEngine {
             gravity = Gravity.CENTER
             minHeight = UiKit.touchTargetDp(context, 42)
             setTextColor(if (emphasized) UiKit.onAccent(palette) else palette.accent)
-            background = rowRipple(context, palette, if (emphasized) palette.accent else palette.accentSoft, 12f)
+            background = rowRipple(context, palette,
+                if (emphasized) palette.accent else palette.accentSoft, 14f,
+                if (emphasized) palette.accent else palette.outline)
             setPadding(UiKit.dp(context, 7), UiKit.dp(context, 5), UiKit.dp(context, 7), UiKit.dp(context, 5))
             UiKit.quiet(this)
             setOnClickListener { callback() }
         }
         val all = action("All", false) {
             checked.fill(true)
-            options.forEach { it.isChecked = true }
+            optionViews.indices.forEach(::renderOption)
         }
         val none = action("None", false) {
             checked.fill(false)
-            options.forEach { it.isChecked = false }
+            optionViews.indices.forEach(::renderOption)
         }
         val cancel = action("Cancel", false) { popup?.dismiss() }
         val apply = action("Apply", true) {
@@ -589,10 +718,56 @@ internal object MilaSurfaceEngine {
             })
         }
         panel.addView(scroll, LinearLayout.LayoutParams(-1, UiKit.dp(context, 380).coerceAtMost(
-            context.resources.displayMetrics.heightPixels - UiKit.dp(context, 210)
+            context.resources.displayMetrics.heightPixels - UiKit.dp(context, 230)
         ).coerceAtLeast(UiKit.dp(context, 150))))
         panel.addView(actions, LinearLayout.LayoutParams(-1, -2))
-        popup = showPanel(context, anchor, panel, widthDp = 320, maxHeightDp = maxHeightDp)
+        popup = showPanel(context, anchor, panel, widthDp = 330, maxHeightDp = maxHeightDp)
+        return popup
+    }
+
+    fun showTogglePanel(
+        context: Context,
+        anchor: View,
+        palette: Palette,
+        title: String,
+        items: List<ToggleItem>,
+        maxHeightDp: Int = 620
+    ): PopupWindow? {
+        if (items.isEmpty()) return null
+        var popup: PopupWindow? = null
+        val content = panel(context, palette, title) { popup?.dismiss() }
+        val rows = LinearLayout(context).apply { orientation = LinearLayout.VERTICAL }
+        var previousGroup: String? = null
+        items.forEach { item ->
+            if (item.group != previousGroup) {
+                rows.addView(TextView(context).apply {
+                    text = item.group.uppercase(java.util.Locale.ROOT)
+                    textSize = 9.5f
+                    letterSpacing = 0.08f
+                    setTextColor(palette.muted)
+                    typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
+                    includeFontPadding = false
+                    gravity = Gravity.CENTER_VERTICAL
+                    setPadding(UiKit.dp(context, 10), UiKit.dp(context, 7), UiKit.dp(context, 7), UiKit.dp(context, 4))
+                }, LinearLayout.LayoutParams(-1, UiKit.dp(context, 27)))
+                previousGroup = item.group
+            }
+            rows.addView(settingsToggleRow(
+                context = context,
+                palette = palette,
+                title = item.title,
+                checked = item.checked,
+                description = item.description,
+                onChange = item.onChange
+            ), LinearLayout.LayoutParams(-1, -2))
+        }
+        val scroll = ScrollView(context).apply {
+            isVerticalScrollBarEnabled = false
+            overScrollMode = View.OVER_SCROLL_NEVER
+            addView(rows, ViewGroup.LayoutParams(-1, -2))
+        }
+        content.addView(scroll, LinearLayout.LayoutParams(-1, UiKit.dp(context, 510)))
+        popup = showPanel(context, anchor, content, widthDp = 350, maxHeightDp = maxHeightDp)
         return popup
     }
 
@@ -680,9 +855,9 @@ internal object MilaSurfaceEngine {
                 when {
                     gradient != null -> {
                         image.setImageDrawable(null)
-                        image.background = GradientDrawable(
-                            GradientDrawable.Orientation.TL_BR,
-                            intArrayOf(Color.parseColor(gradient.start), Color.parseColor(gradient.middle), Color.parseColor(gradient.end))
+                        image.background = gradientShape(
+                            intArrayOf(Color.parseColor(gradient.start), Color.parseColor(gradient.middle), Color.parseColor(gradient.end)),
+                            14f, context
                         )
                     }
                     choice.id.isBlank() || choice.id == "plain" -> {
@@ -741,9 +916,86 @@ internal object MilaSurfaceEngine {
         strokeWidthDp: Int = 1
     ): GradientDrawable = roundedSurface(context, color, radiusDp, strokeColor, strokeWidthDp)
 
+    /** Shared proportional corner geometry for native shapes and Canvas-drawn artwork. */
+    fun roundedCornerRadius(width: Float, height: Float, ratio: Float = 0.235f): Float =
+        minOf(width.coerceAtLeast(0f), height.coerceAtLeast(0f)) * ratio.coerceIn(0f, 0.5f)
+
+    fun drawRoundedRect(
+        canvas: android.graphics.Canvas,
+        rect: android.graphics.RectF,
+        paint: android.graphics.Paint,
+        ratio: Float = 0.235f
+    ) {
+        val radius = roundedCornerRadius(rect.width(), rect.height(), ratio)
+        canvas.drawRoundRect(rect, radius, radius, paint)
+    }
+
+    fun addRoundedRect(
+        path: android.graphics.Path,
+        rect: android.graphics.RectF,
+        direction: android.graphics.Path.Direction = android.graphics.Path.Direction.CW,
+        ratio: Float = 0.235f
+    ) {
+        val radius = roundedCornerRadius(rect.width(), rect.height(), ratio)
+        path.addRoundRect(rect, radius, radius, direction)
+    }
+
+    fun roundedSquare(
+        context: Context,
+        color: Int,
+        sizeDp: Int,
+        strokeColor: Int? = null,
+        strokeWidthDp: Int = 1
+    ): GradientDrawable = roundedSurface(
+        context, color, (sizeDp * 0.235f).coerceAtLeast(8f), strokeColor, strokeWidthDp
+    )
+
+    fun iconTile(
+        context: Context,
+        palette: Palette,
+        sizeDp: Int,
+        selected: Boolean = false
+    ): GradientDrawable = roundedSquare(
+        context,
+        if (selected) palette.accentSoft else palette.field,
+        sizeDp,
+        if (selected) palette.accent else null
+    )
+
+    fun profileTileBackground(context: Context, palette: Palette, appsStyle: Boolean = false): RippleDrawable =
+        rowRipple(context, palette,
+            if (appsStyle) Color.TRANSPARENT else palette.surface,
+            if (appsStyle) 17f else 18f,
+            if (appsStyle) null else palette.outline)
+
+    fun profileTileHighlight(context: Context, palette: Palette): GradientDrawable =
+        roundedSurface(context, blendColor(palette.surface, palette.accent, 0.18f), 18f, palette.accent, 2)
+
+    fun itemPressSelector(context: Context, palette: Palette, radiusDp: Float = 16f): RippleDrawable =
+        RippleDrawable(
+            ColorStateList.valueOf(palette.accentSoft),
+            roundedSurface(context, palette.surface, radiusDp, palette.accent, 1),
+            roundedSurface(context, Color.WHITE, radiusDp)
+        )
+
+    fun wallpaperGradient(context: Context, colors: IntArray): GradientDrawable =
+        GradientDrawable(GradientDrawable.Orientation.TL_BR, colors.copyOf()).apply {
+            cornerRadius = 0f // Full-bleed wallpaper, not a UI tile or control.
+        }
+
+    private fun blendColor(first: Int, second: Int, ratio: Float): Int {
+        val r = ratio.coerceIn(0f, 1f)
+        val inverse = 1f - r
+        return Color.rgb(
+            (Color.red(first) * inverse + Color.red(second) * r).toInt(),
+            (Color.green(first) * inverse + Color.green(second) * r).toInt(),
+            (Color.blue(first) * inverse + Color.blue(second) * r).toInt()
+        )
+    }
+
     fun gradientShape(context: Context, colors: IntArray, radiusDp: Float, strokeColor: Int? = null): GradientDrawable =
         GradientDrawable(GradientDrawable.Orientation.TL_BR, colors.copyOf()).apply {
-            cornerRadius = radiusDp * context.resources.displayMetrics.density
+            cornerRadius = normalizedCornerRadius(context, radiusDp)
             if (strokeColor != null) setStroke(UiKit.dp(context, 1), strokeColor)
         }
 
@@ -766,13 +1018,12 @@ internal object MilaSurfaceEngine {
         }
         val width = MilaPopupGeometryPolicy.availableWidth(visibleFrame.width(), margin, dp(context, 304))
         val columns = when {
-            width >= dp(context, 286) -> 5
-            width >= dp(context, 240) -> 4
-            width >= dp(context, 170) -> 3
+            width >= dp(context, 286) -> 4
+            width >= dp(context, 220) -> 3
             else -> 2
         }
-        val cellWidth = ((width - dp(context, 20)) / columns).coerceAtLeast(dp(context, 30))
-        val swatchSize = (cellWidth - dp(context, 18)).coerceIn(dp(context, 22), dp(context, 30))
+        val cellWidth = ((width - dp(context, 20)) / columns).coerceAtLeast(dp(context, 44))
+        val swatchSize = (cellWidth - dp(context, 18)).coerceIn(dp(context, 38), dp(context, 48))
         val rows = (Palette.ACCENT_NAMES.size + columns - 1) / columns
         val grid = GridLayout(context).apply {
             columnCount = columns
@@ -795,7 +1046,7 @@ internal object MilaSurfaceEngine {
             val swatch = FrameLayout(context).apply {
                 background = gradientShape(
                     intArrayOf(swatchPalette.accent, swatchPalette.secondaryAccent, swatchPalette.accentEnd),
-                    10f,
+                    (swatchSize / context.resources.displayMetrics.density * 0.235f).coerceAtLeast(8f),
                     context,
                     if (index == selectedIndex) contrastingForeground(swatchPalette.accent) else null
                 )
@@ -811,7 +1062,7 @@ internal object MilaSurfaceEngine {
             cell.addView(swatch, LinearLayout.LayoutParams(swatchSize, swatchSize).apply {
                 bottomMargin = dp(context, 3)
             })
-            cell.addView(text(context, name, 9f, palette.text, index == selectedIndex).apply {
+            cell.addView(text(context, name, 10.5f, palette.text, index == selectedIndex).apply {
                 maxLines = 2
                 minLines = 1
                 ellipsize = TextUtils.TruncateAt.END
@@ -827,7 +1078,7 @@ internal object MilaSurfaceEngine {
                 GridLayout.spec(index / columns), GridLayout.spec(index % columns, 1f)
             ).apply {
                 this.width = 0
-                height = dp(context, 58)
+                height = dp(context, 76)
                 setMargins(dp(context, 1), dp(context, 1), dp(context, 1), dp(context, 1))
             })
         }
@@ -847,7 +1098,7 @@ internal object MilaSurfaceEngine {
             addView(scroll, LinearLayout.LayoutParams(-1, -2))
         }
         val maximumPanelHeight = MilaPopupGeometryPolicy.availableHeight(
-            visibleFrame.height(), margin, dp(context, 430)
+            visibleFrame.height(), margin, dp(context, 500)
         )
         panel.measure(
             View.MeasureSpec.makeMeasureSpec(width, View.MeasureSpec.EXACTLY),
@@ -1010,10 +1261,7 @@ internal object MilaSurfaceEngine {
             }
             if (item.showIcon) {
                 val iconTile = FrameLayout(context).apply {
-                    background = shape(
-                        if (item.checked) palette.accentSoft else palette.field,
-                        10f, null, context = context
-                    )
+                    background = iconTile(context, palette, 32, selected = item.checked)
                     addView(ImageView(context).apply {
                         setImageResource(item.icon)
                         imageTintList = ColorStateList.valueOf(if (item.destructive) palette.danger else if (item.checked) palette.accent else palette.muted)
@@ -1103,7 +1351,7 @@ internal object MilaSurfaceEngine {
         val popup = PopupWindow(panel, anchor.width.coerceAtLeast(UiKit.dp(context, 220)), -2, false).apply {
             isOutsideTouchable = true
             isFocusable = false
-            setBackgroundDrawable(UiKit.shape(Color.TRANSPARENT, 17f, context = context))
+            setBackgroundDrawable(shape(context, Color.TRANSPARENT, 17f))
             elevation = UiKit.dp(context, 8).toFloat()
             inputMethodMode = PopupWindow.INPUT_METHOD_NOT_NEEDED
             animationStyle = 0
@@ -1143,6 +1391,12 @@ internal object MilaSurfaceEngine {
         }, LinearLayout.LayoutParams(-1, UiKit.dp(context, 40)))
     }
 
+    private fun normalizedCornerRadius(context: Context, radiusDp: Float): Float {
+        if (radiusDp <= 0f) return 0f
+        val roundedDp = radiusDp.coerceAtLeast(8f)
+        return roundedDp * context.resources.displayMetrics.density
+    }
+
     private fun roundedSurface(
         context: Context,
         color: Int,
@@ -1151,7 +1405,7 @@ internal object MilaSurfaceEngine {
         strokeWidthDp: Int = 1
     ): GradientDrawable = GradientDrawable().apply {
         setColor(color)
-        cornerRadius = radiusDp * context.resources.displayMetrics.density
+        cornerRadius = normalizedCornerRadius(context, radiusDp)
         if (stroke != null) setStroke(UiKit.dp(context, strokeWidthDp), stroke)
     }
 }

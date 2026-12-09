@@ -252,15 +252,34 @@ fun main() {
     }
     run {
         val profiles = listOf(
-            BrowserProfile("older", "Zeta", 0, createdAt = 100L),
-            BrowserProfile("newest", "Beta", 0, createdAt = 300L),
-            BrowserProfile("middle", "Alpha", 0, createdAt = 200L)
+            BrowserProfile("older", "Zeta", 4, createdAt = 100L, lastUsedAt = 300L, openCount = 9L),
+            BrowserProfile("newest", "Beta", 2, createdAt = 300L, lastUsedAt = 100L, openCount = 2L),
+            BrowserProfile("middle", "Alpha", 1, createdAt = 200L, lastUsedAt = 200L, openCount = 5L),
+            BrowserProfile("unused", "Gamma", 0, createdAt = 400L, lastUsedAt = 0L, openCount = 0L)
         )
-        check(ProfileSortPolicy.sort(profiles, "newest", emptyList()).map { it.id } == listOf("newest", "middle", "older"))
-        check(ProfileSortPolicy.sort(profiles, "oldest", emptyList()).map { it.id } == listOf("older", "middle", "newest"))
-        check(ProfileSortPolicy.sort(profiles, "az", emptyList()).map { it.title } == listOf("Alpha", "Beta", "Zeta"))
-        check(ProfileSortPolicy.sort(profiles, "za", emptyList()).map { it.title } == listOf("Zeta", "Beta", "Alpha"))
-        check(ProfileSortPolicy.sort(profiles, "manual", listOf("middle", "older", "newest")).map { it.id } == listOf("middle", "older", "newest"))
+        check(ProfileSortPolicy.sort(profiles, "newest", emptyList()).map { it.id } == listOf("unused", "newest", "middle", "older"))
+        check(ProfileSortPolicy.sort(profiles, "oldest", emptyList()).map { it.id } == listOf("older", "middle", "newest", "unused"))
+        check(ProfileSortPolicy.sort(profiles, "az", emptyList()).map { it.title } == listOf("Alpha", "Beta", "Gamma", "Zeta"))
+        check(ProfileSortPolicy.sort(profiles, "za", emptyList()).map { it.title } == listOf("Zeta", "Gamma", "Beta", "Alpha"))
+        check(ProfileSortPolicy.sort(profiles, "recent", emptyList()).map { it.id } == listOf("older", "middle", "newest", "unused"))
+        check(ProfileSortPolicy.sort(profiles, "least_recent", emptyList()).map { it.id } == listOf("unused", "newest", "middle", "older"))
+        check(ProfileSortPolicy.sort(profiles, "most_used", emptyList()).map { it.id } == listOf("older", "middle", "newest", "unused"))
+        check(ProfileSortPolicy.sort(profiles, "least_used", emptyList()).map { it.id } == listOf("unused", "newest", "middle", "older"))
+        check(ProfileSortPolicy.sort(profiles, "color", emptyList()).map { it.id } == listOf("unused", "middle", "newest", "older"))
+        check(ProfileSortPolicy.sort(profiles, "manual", listOf("middle", "older", "newest", "unused")).map { it.id } == listOf("middle", "older", "newest", "unused"))
+        check(BrowserOptionsToggleCatalog.quickSettings.size == 20)
+        check(BrowserOptionsToggleCatalog.quickSettings.map { it.key }.distinct().size == 20)
+        check(BrowserMenuToolCatalog.all.size == 20)
+        check(BrowserMenuToolCatalog.all.map { it.key }.distinct().size == 20)
+        check(BrowserMenuToolCatalog.all.all { BrowserMenuToolCatalog.isSupported(it.key) })
+        BrowserOptionsToggleCatalog.quickSettings.forEach { option ->
+            val baseline = BrowserOptions()
+            val initial = option.enabled(baseline)
+            val changed = option.update(baseline, !initial)
+            check(option.enabled(changed) == !initial)
+            val restored = option.update(changed, initial)
+            check(option.enabled(restored) == initial)
+        }
         val equalTime = listOf(
             BrowserProfile("id-z", "Same", 0, createdAt = 500L),
             BrowserProfile("id-a", "Same", 0, createdAt = 500L),
@@ -367,6 +386,22 @@ fun main() {
         check("setSheets(false)" in standard)
     }
     run {
+        check(BrowserTabLabelPolicy.title("ChatGPT", "chatgpt.com", true) == "ChatGPT")
+        check(BrowserTabLabelPolicy.title("", "chatgpt.com", true) == "chatgpt.com")
+        check(BrowserTabLabelPolicy.title("", "chatgpt.com", false) == "New tab")
+        check(BrowserTabLabelPolicy.stateLabel(false, false, false, "chatgpt.com", true) == "chatgpt.com")
+        check(BrowserTabLabelPolicy.stateLabel(false, false, false, "chatgpt.com", false).isEmpty())
+        check(BrowserTabLabelPolicy.stateLabel(true, true, false, "chatgpt.com", false) == "Not responding")
+        check(BrowserTabLabelPolicy.stateLabel(false, true, false, "chatgpt.com", false) == "Loading")
+        check(BrowserTabLabelPolicy.stateLabel(false, false, true, "", false) == "Start page")
+    }
+    run {
+        check(kotlin.math.abs(MilaSurfaceEngine.roundedCornerRadius(100f, 100f) - 23.5f) < 0.01f)
+        check(kotlin.math.abs(MilaSurfaceEngine.roundedCornerRadius(100f, 40f) - 9.4f) < 0.01f)
+        check(kotlin.math.abs(MilaSurfaceEngine.roundedCornerRadius(40f, 100f) - 9.4f) < 0.01f)
+        check(MilaSurfaceEngine.roundedCornerRadius(0f, 100f) == 0f)
+    }
+    run {
         val enabled = setOf("back", "forward", "tabs", "home", "new_tab")
         val top = BrowserToolbarEngine.resolve("top", enabled, "top", desktopInputMode = false)
         check(top.mode == "top")
@@ -378,7 +413,11 @@ fun main() {
         val buttonBar = BrowserToolbarEngine.resolve("buttons", enabled, "bottom", desktopInputMode = false)
         check(buttonBar.mode == "buttons" && buttonBar.topButtons.isEmpty())
         check(buttonBar.bottomButtons == listOf("back", "forward", "tabs", "home", "new_tab"))
-        check(buttonBar.moreAtBottom)
+        check(buttonBar.moreAtBottom && !buttonBar.dockAtTop)
+        val topDock = BrowserToolbarEngine.resolve("buttons", enabled, "top", desktopInputMode = false, dockPosition = "top")
+        check(topDock.mode == "buttons" && topDock.bottomButtons == buttonBar.bottomButtons && topDock.dockAtTop)
+        val topDockBottomMore = BrowserToolbarEngine.resolve("buttons", enabled, "bottom", desktopInputMode = false, dockPosition = "top")
+        check(topDockBottomMore.dockAtTop && topDockBottomMore.moreAtBottom)
         val buttonBarWithTopMore = BrowserToolbarEngine.resolve("buttons", enabled, "top", desktopInputMode = false)
         check(buttonBarWithTopMore.bottomButtons == listOf("back", "forward", "tabs", "home", "new_tab"))
         check(!buttonBarWithTopMore.moreAtBottom)
@@ -393,7 +432,7 @@ fun main() {
         check(filtered.bottomButtons == listOf("new_tab"))
         val desktop = BrowserToolbarEngine.resolve("buttons", enabled, "bottom", desktopInputMode = true)
         check(desktop.mode == "desktop" && desktop.topButtons == listOf("back", "forward", "tabs", "home", "new_tab"))
-        check(desktop.bottomButtons.isEmpty() && !desktop.moreAtBottom)
+        check(desktop.bottomButtons.isEmpty() && !desktop.moreAtBottom && !desktop.dockAtTop)
     }
-    println("Browser core checks passed: address 19, suggestions 4, UI 7, navigation 22, recovery 7, renderer pool 5, popup 5, memory 6, search 6, profile route 17, tabs 9, adaptive 12, profile sort 13, slot-00 10, back engine 13, browser engine 13, profile resume 6, page optimization 5, font policy 6, history navigation 5, cache fallback 5, popup geometry 10, toolbar engine 21")
+    println("Browser core checks passed: address 19, suggestions 4, UI 7, navigation 22, recovery 7, renderer pool 5, popup 5, memory 6, search 6, profile route 17, tabs 9, adaptive 12, profile sort 13, slot-00 10, back engine 13, browser engine 13, profile resume 6, page optimization 5, font policy 6, history navigation 5, cache fallback 5, popup geometry 10, toolbar engine 23, profile sort 20, quick settings 60, more tools 40, rounded geometry 4, tab labels 8")
 }

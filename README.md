@@ -1,4 +1,4 @@
-# Mila Browse 0.20.63
+# Mila Browse 0.20.64
 
 Mila Browse is a native Android browser built on the device's Android System WebView. The engine is supplied by Android / the installed WebView provider; Mila Browse does not bundle a second Chromium engine.
 
@@ -28,15 +28,24 @@ Blob URLs are not advertised as supported by the HTTP DownloadManager path.
 
 The profile dashboard supports Grid, Apps and List views with the website favicon as the only icon artwork, clipped to a rounded square without a coloured tile. Website favicons appear throughout profile cards, tabs, bookmarks, recent pages and Quick Access, using cached PNG/WebP sources. The profile icon picker includes a searchable site catalog and custom website favicon entry. The start page uses each profile’s live accent palette and removes its section arrows. App tint has three ordered strengths: Soft, Medium and Strong (maximum). The launcher, profile bootstrap, Recents task card and app header use the December 8 glossy gradient ribbon mark as a transparent foreground with no baked-in tile. Android applies the rounded adaptive-icon mask over the AMOLED dark launcher background; the OS app-launch splash remains dark. The Android Material VectorDrawable pack contains 97 alphabetically catalogued resources with its Apache-2.0 attribution retained.
 
-## Shared native UI engine — 0.20.63
+## Shared native UI engine — 0.20.64
 
 - `MilaSurfaceEngine` owns the native visual primitives and component renderers: shapes, gradients, ripples, cards, settings headers/rows/toggles, chips, editor fields, action buttons, dialogs, floating menus, selections, multi-selects, colour palettes, wallpaper galleries, and anchored/input popups.
 - `MilaComponents` and `UiKit` are compatibility facades for older call sites. They delegate rendering and geometry into the same engine; they do not maintain separate card, dialog or popup implementations.
 - The shared engine also applies the app window surface, edge-to-edge system bars, activity transitions and stable system-bar insets. Android 9/10 bottom padding uses the stable navigation inset rather than an IME-sensitive bottom inset.
 
+## Unified rounded surfaces, controls and profile tools — 0.20.64
+
+- `MilaSurfaceEngine` owns the single proportional rounded-corner geometry for native shape/ripple drawables, icons, favicon masks, selection marks, settings controls, task imagery and Canvas-drawn flat illustrations. `UiKit`, `MilaComponents` and the window-inset facade delegate to it.
+- The app's only custom `PopupWindow` constructors are in `MilaSurfaceEngine`; dialog, floating-menu, selection, multi-select, palette, wallpaper and quick-settings surfaces use its geometry and component renderers.
+- Quick Settings now has 20 registry-backed switches, each mapped to a real `BrowserOptions` field, persisted through the profile store and applied to active tabs. The 20 More tools share one catalogue between their settings picker and browser-menu dispatcher.
+- The Toolbar buttons picker contains a switch to place the entire button dock at the top with the address toolbar or keep it at the bottom. The preference is applied on return from Settings; More-button placement remains independent.
+- Profile sorting includes recently used, least recently used, most used, least used, newest, oldest, A–Z, Z–A, colour and manual order. Last-use time and open counts are persisted. The profile tile alone receives a rounded accent outline while its long-press menu is open.
+- The Page switcher address toggle now controls both the website-host fallback title and the secondary host line.
+
 ## Native interface and navigation
 
-- Top, Button and Split toolbar layouts share one layout policy. Top has only the normal address row with Back/Tabs; it never adds a second button dock. Button-bar places the selected navigation controls in a dock below the WebView, while Split keeps Back/Tabs above and Forward/Home/New tab below. More-button placement remains an independent preference. Legacy `bottom` values are accepted as Button-bar aliases.
+- Top, Button and Split toolbar layouts share one layout policy. Top has only the normal address row with Back/Tabs; it never adds a second button dock. Button-bar places the selected navigation controls in a dock below the WebView by default, with an option inside Toolbar buttons to move that dock above the WebView beside the address toolbar. Split keeps Back/Tabs above and Forward/Home/New tab below. More-button placement remains independent. Legacy `bottom` values are accepted as Button-bar aliases.
 - Browser windows use the OS input method without an in-app keyboard. The browser window uses a fixed IME adjustment policy; system-bar insets never add keyboard height to the bottom dock on Android 9/10 or newer. Form dialogs retain normal resize behavior.
 - Native dialogs, anchored menus, selections, colour pickers and panels route through one palette/geometry surface engine. Profile Grid, Apps and List layouts have separate rendering modes; Apps is an icon-first transparent launcher grid.
 - WebView-provided 16px favicons are not enlarged as app icons. The loader checks high-resolution touch icons and PNG/WebP alternatives, rejects undersized images and retains a host-specific cache.
@@ -58,14 +67,16 @@ Some identity providers reject OAuth requests inside embedded WebViews. In parti
 ```
 
 - Application ID: `com.milagrobrowser.app`
-- Version: `0.20.63` (versionCode 93)
+- Version: `0.20.64` (versionCode 94)
 - Minimum Android: 9 (API 28)
 
 ## Verification
 
-For **0.20.61**, the clean JVM policy runner passed **195 deterministic assertions**. Android release lint reports **No issues found**. The checks include profile sorting/order, slot-00 routing, shared Back and tab-session engines, profile resume recovery, font presets, history traversal and offline cache fallback. The start page and bridge actions were also exercised in desktop Chrome at constrained and desktop widths.
+For **0.20.64**, a clean `verifyBrowserCorePolicies`, `lintRelease` and `assembleRelease` run passed. The policy runner includes regression coverage for the 20 Quick Settings bindings, the 20 More-tool catalogue entries, 10 profile sort modes, top/bottom button-dock placement, rounded-corner geometry and page-switcher address visibility. Android lint reports **0 errors and 14 warnings**; Kotlin compiler deprecation/unused-result notices remain visible and were not suppressed.
 
-The signed **0.20.61 APK is 768,148 bytes**, package `com.milagrobrowser.app`, versionCode 91, minSdk 28 and targetSdk 37. ZIP alignment and APK Signature Scheme v3 verification passed. The public [GoFile download](https://gofile.io/d/RSLzPtGB) was opened in Chrome, downloaded and compared byte-for-byte with the locally signed APK. SHA-256: `b5324b4f2437a777bd19b47eeddedf3445835408d5b61538e2bb2c690ef0c971`. MD5: `ad63044d46e7b07e359f53ba00992c08`. The APK uses the same Android Debug keystore certificate as prior development releases. This is not a production-managed signing certificate. No physical Android installation, Android System WebView provider matrix, multi-profile cookie isolation, Google sign-in, Android 10 keyboard interaction, renderer stress test or native screenshot QA was run. JVM policy and desktop-browser checks do not replace real-device regression testing. Kotlin compiler deprecation/unused-result notices remain separate from Android lint findings.
+The signed **0.20.64 APK is 817,385 bytes**, package `com.milagrobrowser.app`, versionCode 94, minSdk 28 and targetSdk 37. APK Signature Scheme v3 verification and ZIP alignment passed. The public [GoFile download](https://gofile.io/d/5IWH80up) was opened, downloaded and compared byte-for-byte with the local signed APK. SHA-256: `90b28ab0a25a27ba58386281a97a4bdf6fd89c66649c522f4e4cb94705e725b8`. MD5: `1b3fc0fb766e641da846720c0eceb84d`. The APK uses the same Android Debug keystore certificate as prior development releases; this is not a production-managed signing certificate.
+
+No physical Android install, native screenshot/interaction pass, Android System WebView provider matrix, multi-profile cookie-isolation stress test or real-device keyboard test was run. The successful build and JVM policy checks do not replace those device tests. For reference, the earlier 0.20.61 release's separate GoFile/download verification and test scope are documented in the project history.
 
 
 ## Icon assets
