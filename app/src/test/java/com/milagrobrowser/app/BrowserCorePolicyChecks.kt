@@ -50,9 +50,23 @@ fun main() {
             requestedWarmTabs = 1,
             configuredWarmTabs = 1
         )
-        check(plan.warmBackgroundTabIds == setOf("warm-record"))
-        check(plan.evictColdTabIds == setOf("live-cold"))
+        // Cold records do not occupy renderer slots; the live background page stays warm.
+        check(plan.warmBackgroundTabIds == setOf("live-cold"))
+        check(plan.evictColdTabIds.isEmpty())
     }
+    run {
+        val plan = BrowserRendererPoolPolicy.plan(
+            tabs = listOf(candidate("selected", 10), candidate("cold-only", 9, live = false)),
+            selectedTabId = "selected",
+            requestedWarmTabs = 5,
+            configuredWarmTabs = 5
+        )
+        check(plan.warmBackgroundTabIds.isEmpty())
+        check(plan.evictColdTabIds.isEmpty())
+    }
+    check(MilaBrowserLimits.MAX_PROFILES == 20)
+    check(MilaBrowserLimits.MAX_TABS_PER_PROFILE == 20)
+    check(MilaBrowserLimits.MAX_WARM_BACKGROUND_TABS == 5)
     run {
         val plan = BrowserRendererPoolPolicy.plan(
             tabs = listOf(candidate("a", 1)),
@@ -153,6 +167,21 @@ fun main() {
     check(ProfileStorageRoutingPolicy.browserShouldUseNamedProfile(true, privateSession = false, requestedSlot = -1, existingSlot = null))
     check(!ProfileStorageRoutingPolicy.browserShouldUseNamedProfile(true, privateSession = false, requestedSlot = 4, existingSlot = 4))
     check(!ProfileStorageRoutingPolicy.browserShouldUseNamedProfile(false, privateSession = true, requestedSlot = -1, existingSlot = null))
+    run {
+        class EqualTab(override val sessionId: String) : BrowserTabIdentity {
+            override fun equals(other: Any?): Boolean = other is EqualTab
+            override fun hashCode(): Int = 1
+        }
+        val first = EqualTab("first")
+        val second = EqualTab("second")
+        val session = BrowserTabSession<EqualTab>()
+        session.add(first)
+        session.add(second)
+        session.select(second)
+        check(session.remove(second))
+        check(session.tabs.size == 1 && session.tabs.single() === first)
+        check(session.activeTab == null)
+    }
     run {
         data class TestTab(override val sessionId: String) : BrowserTabIdentity
         val first = TestTab("first")
@@ -644,5 +673,5 @@ fun main() {
         check(!MilaWallpaperEngine.safeCustomFileName("wallpaper_abc123.png"))
         check(!MilaWallpaperEngine.safeCustomFileName(""))
     }
-    println("Browser core checks passed: address 19, suggestions 4, UI 7, navigation 22, recovery 7, renderer pool 5, popup 5, memory 6, search 6, profile route 17, tabs 9, adaptive 12, profile sort 13, slot-00 10, back engine 13, browser engine 13, profile resume 6, page optimization 5, font policy 6, history navigation 5, cache fallback 5, popup geometry 10, toolbar engine 23, profile sort 20, settings registry 53, more tools 38, rounded geometry 4, tab labels 8, wallpapers 23, profile UI geometry 5, profile layout engine 10, dynamic colour 12, favicon quality 11, tab switcher 15, preference transfer 20, wallpaper validation 4")
+    println("Browser core checks passed: address 19, suggestions 4, UI 7, navigation 22, recovery 7, renderer pool 6, popup 5, memory 6, search 6, profile route 17, tabs 10, adaptive 12, profile sort 13, slot-00 10, back engine 13, browser engine 13, profile resume 6, page optimization 5, font policy 6, history navigation 5, cache fallback 5, popup geometry 10, toolbar engine 23, profile sort 20, settings registry 53, more tools 38, rounded geometry 4, tab labels 8, wallpapers 23, profile UI geometry 5, profile layout engine 10, dynamic colour 12, favicon quality 11, tab switcher 15, preference transfer 20, wallpaper validation 4")
 }

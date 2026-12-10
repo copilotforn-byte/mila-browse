@@ -19,13 +19,16 @@ internal object BrowserRendererPoolPolicy {
         selectedTabId: String?,
         requestedWarmTabs: Int,
         configuredWarmTabs: Int,
-        maximumBackgroundTabs: Int = 5
+        maximumBackgroundTabs: Int = MilaBrowserLimits.MAX_WARM_BACKGROUND_TABS
     ): RendererPoolPlan {
         val maximum = maximumBackgroundTabs.coerceAtLeast(0)
         val configured = configuredWarmTabs.coerceIn(0, maximum)
         val effective = requestedWarmTabs.coerceIn(0, configured)
+        // A URL-only/cold tab has no renderer to keep alive and must not consume
+        // one of the warm slots. Otherwise a recently opened cold record can evict
+        // a still-running background WebView and force an unnecessary page reload.
         val warm = tabs.asSequence()
-            .filter { it.tabId != selectedTabId }
+            .filter { it.hasLiveView && it.tabId != selectedTabId }
             .sortedByDescending { it.lastUsedAt }
             .take(effective)
             .map { it.tabId }
@@ -55,7 +58,7 @@ internal object BrowserMemoryPolicy {
         trimLevel: Int,
         configuredWarmTabs: Int,
         currentWarmTabs: Int,
-        maximumBackgroundTabs: Int = 5
+        maximumBackgroundTabs: Int = MilaBrowserLimits.MAX_WARM_BACKGROUND_TABS
     ): Int {
         val configured = configuredWarmTabs.coerceIn(0, maximumBackgroundTabs.coerceAtLeast(0))
         return when {

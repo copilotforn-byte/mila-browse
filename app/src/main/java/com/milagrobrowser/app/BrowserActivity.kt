@@ -82,8 +82,8 @@ open class BrowserActivity : MilaActivity(), ProfileSessionOwner {
         private const val BOOKMARK_EXPORT_REQUEST = 9414
         private const val DOWNLOAD_PERMISSION_REQUEST = 9415
         private const val INSTALL_SOURCE_REQUEST = 9416
-        internal const val MAX_OPEN_TABS = 20
-        private const val MAX_BACKGROUND_WARM_TABS = 5
+        internal const val MAX_OPEN_TABS = MilaBrowserLimits.MAX_TABS_PER_PROFILE
+        private const val MAX_BACKGROUND_WARM_TABS = MilaBrowserLimits.MAX_WARM_BACKGROUND_TABS
         private const val HOME_ALIAS = "mila://home"
         private const val HOME_ASSET_URL = "https://appassets.androidplatform.net/assets/home/index.html?v=090"
     }
@@ -1108,7 +1108,7 @@ open class BrowserActivity : MilaActivity(), ProfileSessionOwner {
     /** Existing tabs are never evicted in the background; new tabs stop at the per-profile limit. */
     private fun ensureTabSlot(): Boolean {
         if (browserEngine.canCreateTab()) return true
-        Toast.makeText(this, "20 tabs are already open. Close one to open another.", Toast.LENGTH_SHORT).show()
+        Toast.makeText(this, "$MAX_OPEN_TABS tabs are already open. Close one to open another.", Toast.LENGTH_SHORT).show()
         return false
     }
 

@@ -31,9 +31,13 @@ internal class BrowserTabSession<T : BrowserTabIdentity> {
     }
 
     fun remove(tab: T): Boolean {
-        val removed = entries.remove(tab)
-        if (removed && activeTab === tab) activeTab = null
-        return removed
+        // Membership, selection and replacement are identity-based. Use the same
+        // rule here so a custom tab type with value equality cannot remove a sibling.
+        val index = entries.indexOfFirst { it === tab }
+        if (index < 0) return false
+        val removed = entries.removeAt(index)
+        if (activeTab === removed) activeTab = null
+        return true
     }
 
     /** Replace a tab without changing its stable identity or its position in the switcher. */

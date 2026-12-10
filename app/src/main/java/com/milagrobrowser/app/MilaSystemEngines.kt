@@ -17,8 +17,8 @@ internal class MilaBrowserEngine<T : BrowserTabIdentity>(
     homeAlias: String,
     homeAssetUrl: String,
     homeAssetPrefix: String,
-    val maximumTabs: Int = 20,
-    val maximumWarmBackgroundTabs: Int = 5
+    val maximumTabs: Int = MilaBrowserLimits.MAX_TABS_PER_PROFILE,
+    val maximumWarmBackgroundTabs: Int = MilaBrowserLimits.MAX_WARM_BACKGROUND_TABS
 ) {
     val tabs = BrowserTabSession<T>()
     val navigation = BrowserNavigationStateMachine(homeAlias, homeAssetUrl, homeAssetPrefix)

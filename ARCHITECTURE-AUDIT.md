@@ -257,3 +257,19 @@ The browser toolbar layout plan now exposes all Top-mode buttons and supports th
 - The proxy preserves `SharedPreferences` value types and defensive-copy behavior for string sets. `Editor.clear()` follows Android's documented ordering (clear first, then staged puts/removals); null string/string-set values remove the key.
 - Verification so far: Debug Kotlin and unit-test compilation passed; `verifyBrowserCorePolicies` passed all reported checks; release lint completed. A combined clean release build was interrupted when the Gradle daemon disappeared during R8. A separate successful signed APK has not yet been produced.
 - Device-only gate still outstanding: Android 9/10 process-slot profile launch, create/rename/delete, cross-process settings/bookmark/history/tab restoration, profile isolation, Google login and download flows require an actual handset or emulator. No profile data was cleared or migrated.
+
+
+## Tab renderer and session identity repair — 0.20.82
+
+- Centralized profile, per-profile tab, and warm-background renderer capacities in `MilaBrowserLimits` so the dashboard, profile store, session engine, and renderer policy share 20 / 20 / 5 limits.
+- Fixed renderer planning so URL-only cold tab records do not consume one of the five live background renderer slots. The most-recent *live* background WebViews now retain the warm budget; other live views are evicted only when outside that set.
+- Fixed tab-session removal to use object identity, matching the identity contract already used by `contains`, `select`, and `replaceAt`; custom tab equality can no longer remove the wrong tab.
+- Added regression cases for cold-record renderer accounting, zero live background renderers, centralized capacity values, and equal-but-distinct tab instances.
+- Verification: `verifyBrowserCorePolicies`, `lintDebug`, and `assembleDebug` passed for the source changes. Release lint/signing and package verification are being run for this version.
+- Emulator gate: the Ramus and ApkRunner free quotas on this account are already exhausted for December 2026; the Box host has no Android Emulator binary or KVM device. No emulator or handset run is claimed for this release.
+- Google OAuth constraint: Google blocks OAuth authorization in embedded WebViews. System browser / Custom Tab authentication is the supported alternative, but its cookies are not the profile's isolated WebView cookies; this cannot be bypassed by UA spoofing.
+- Release artifact: `MilaBrowse-0.20.82.apk`, 920,386 bytes; package `com.milagrobrowser.app`; versionCode `112`; versionName `0.20.82`; minSdk `28`; targetSdk `37`.
+- Release checks: `verifyBrowserCorePolicies`, `lintRelease` (`No issues found`), and `assembleRelease` passed. APK Signature Scheme v3 verification passed; ZIP alignment passed. Signing certificate SHA-256: `bab5614eb5a6f7cc6f6d39a4fad269f22f280d2f27927d8811c54dd62477f9b0`.
+- APK SHA-256: `a56e735eca228a31ca9abff8617ab6ec568fb11b114a873ad76bbb358ca5fcd1`; MD5: `074c97b4ba52447a4b2cb2ac7ef4c6bc`.
+- Public GoFile page: `https://gofile.io/d/RQPLgljc`. The page's Download action was exercised and the downloaded 920,386-byte APK was compared byte-for-byte against the build output; the SHA-256 matched exactly.
+- Build reliability: Gradle is configured for a single sequential build with in-process Kotlin compilation and a 3 GiB heap. This avoids concurrent oversized Gradle/Kotlin daemons that previously caused the limited build host to kill the release build.

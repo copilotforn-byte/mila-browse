@@ -85,7 +85,7 @@ internal object BrowserMenuToolCatalog {
 }
 
 object Profiles {
-    const val MAX_PROFILES = 20
+    const val MAX_PROFILES = MilaBrowserLimits.MAX_PROFILES
     const val DEFAULT_PROFILE_ID = "mila_default_compat"
     private val mutationLock = Any()
     private const val PREFS = "mila_browse_profiles"
@@ -320,7 +320,7 @@ object Profiles {
         lastUsed: List<Long> = emptyList(),
         tabIds: List<String> = emptyList()
     ) {
-        val indexes = urls.indices.filter { urls[it].isNotBlank() }.take(20)
+        val indexes = urls.indices.filter { urls[it].isNotBlank() }.take(MilaBrowserLimits.MAX_TABS_PER_PROFILE)
         val array = org.json.JSONArray()
         val titleArray = org.json.JSONArray()
         val recencyArray = org.json.JSONArray()
@@ -345,7 +345,7 @@ object Profiles {
         val raw = prefs(context).getString("tabs_$id", null) ?: return SessionRestore(emptyList(), 0)
         val urls = runCatching {
             val array = org.json.JSONArray(raw)
-            (0 until array.length()).mapNotNull { array.optString(it).takeIf(String::isNotBlank) }.take(20)
+            (0 until array.length()).mapNotNull { array.optString(it).takeIf(String::isNotBlank) }.take(MilaBrowserLimits.MAX_TABS_PER_PROFILE)
         }.getOrDefault(emptyList())
         val titles = runCatching {
             val array = org.json.JSONArray(prefs(context).getString("tab_titles_$id", "[]"))

@@ -4,7 +4,7 @@ import android.webkit.WebView
 
 /** Owns renderer budgeting and lifecycle policy for the tabs in one browser process. */
 internal class BrowserRendererPool(
-    private val maximumBackgroundTabs: Int = 5
+    private val maximumBackgroundTabs: Int = MilaBrowserLimits.MAX_WARM_BACKGROUND_TABS
 ) {
     /**
      * Reconcile the live WebViews with the current foreground/background budget.
