@@ -1,0 +1,106 @@
+name: Android build and five-emulator install
+
+on:
+  push:
+    branches:
+      - main
+      - 'rebuild/**'
+      - 'ci/**'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    name: Build and verify APK
+    runs-on: ubuntu-latest
+    timeout-minutes: 35
+    steps:
+      - name: Check out GitHub source
+        uses: actions/checkout@v4
+
+      - name: Set up JDK 21
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+          cache: gradle
+
+      - name: Set up Android SDK command-line tools
+        uses: android-actions/setup-android@v3
+        with:
+          cmdline-tools-version: 12266719
+          packages: platform-tools
+
+      - name: Install Android 17 preview platform and Build Tools
+        run: |
+          sdkmanager --channel=3 --install "platforms;android-37.0" "build-tools;37.0.0" "platform-tools"
+          # Current API 37 preview package is installed as android-37.0;
+          # AGP 9.4.1 resolves compileSdk 37 from android-37.
+          if [ -d "$ANDROID_HOME/platforms/android-37.0" ] && [ ! -e "$ANDROID_HOME/platforms/android-37" ]; then
+            ln -s android-37.0 "$ANDROID_HOME/platforms/android-37"
+          fi
+          test -f "$ANDROID_HOME/platforms/android-37/android.jar"
+
+      - name: Run policy checks, lint and assemble both APK variants
+        run: |
+          chmod +x ./gradlew
+          ./gradlew --no-daemon --stacktrace \
+            :browser-core:verifyCorePolicies \
+            :app:verifyBrowserCorePolicies \
+            :app:lintRelease \
+            :app:assembleDebug \
+            :app:assembleRelease
+
+      - name: Upload debug APK for emulator installs
+        uses: actions/upload-artifact@v4
+        with:
+          name: mila-browse-debug-apk
+          path: app/build/outputs/apk/debug/app-debug.apk
+          if-no-files-found: error
+          retention-days: 3
+
+  emulator-install:
+    name: Install and launch on Android API ${{ matrix.api-level }}
+    needs: build
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    strategy:
+      fail-fast: false
+      max-parallel: 5
+      matrix:
+        api-level: [28, 29, 31, 34, 36]
+    steps:
+      - name: Download the APK built from GitHub source
+        uses: actions/download-artifact@v4
+        with:
+          name: mila-browse-debug-apk
+          path: build-output
+
+      - name: Enable KVM for hardware-accelerated emulator
+        run: |
+          if [ -c /dev/kvm ]; then
+            echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+            sudo udevadm control --reload-rules
+            sudo udevadm trigger --name-match=kvm
+            sudo chmod 666 /dev/kvm
+          fi
+          if [ ! -r /dev/kvm ] || [ ! -w /dev/kvm ]; then
+            echo "KVM unavailable; opting into Android Emulator TCG software mode."
+            echo "ANDROID_I_WANT_MY_TCG=yes" >> "$GITHUB_ENV"
+          else
+            echo "KVM is readable and writable; hardware acceleration is enabled."
+          fi
+
+      - name: Boot emulator, install app and verify launch
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: ${{ matrix.api-level }}
+          target: google_apis
+          arch: x86_64
+          profile: pixel_2
+          emulator-options: -no-window -no-audio -no-boot-anim -no-snapshot -gpu swiftshader_indirect
+          disable-animations: true
+          script: >-
+            set -euxo pipefail; test -s "$GITHUB_WORKSPACE/build-output/app-debug.apk"; adb install -r "$GITHUB_WORKSPACE/build-output/app-debug.apk"; adb shell am force-stop com.milagrobrowser.app; adb shell monkey -p com.milagrobrowser.app 1; sleep 8; adb shell pidof com.milagrobrowser.app; adb shell dumpsys package com.milagrobrowser.app | grep -E 'versionName=0.20.83|versionCode=113'; if adb logcat -d -s AndroidRuntime:E | grep -F -e 'FATAL EXCEPTION' -e 'Process: com.milagrobrowser.app'; then exit 1; fi;
