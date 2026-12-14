@@ -1,10 +1,13 @@
 name: Android build and emulator checks
 
 on:
-  push:
+  pull_request:
     branches:
       - main
-      - 'rebuild/**'
+    types:
+      - opened
+      - synchronize
+      - reopened
   workflow_dispatch:
 
 permissions:
