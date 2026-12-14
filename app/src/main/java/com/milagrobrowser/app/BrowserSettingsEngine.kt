@@ -1,6 +1,8 @@
 package com.milagrobrowser.app
 
+import com.milagrobrowser.core.*
 import android.content.Context
+import androidx.core.content.edit
 
 /**
  * Single mutation boundary for app-wide and profile browser settings.
@@ -114,6 +116,113 @@ internal object BrowserSettingsEngine {
         AppPrefs.putInt(context, key, value)
     }
 
+    private fun profilePreferences(context: Context) =
+        MilaPreferences.get(context, "mila_browse_profiles", Context.MODE_PRIVATE)
+
+    fun readProfile(context: Context, profileId: String): BrowserOptions {
+        val p = profilePreferences(context)
+        return BrowserOptions(
+            javaScript = p.getBoolean("js_$profileId", BrowserSettingsEngine.globalBoolean(context, "default_js", true)),
+            desktopMode = p.getBoolean("desktop_$profileId", BrowserSettingsEngine.globalBoolean(context, "default_desktop", false)),
+            blockTrackers = p.getBoolean("trackers_$profileId", BrowserSettingsEngine.globalBoolean(context, "default_trackers", false)),
+            loadImages = p.getBoolean("images_$profileId", BrowserSettingsEngine.globalBoolean(context, "default_images", true)),
+            acceptCookies = p.getBoolean("cookies_$profileId", BrowserSettingsEngine.globalBoolean(context, "default_cookies", true)),
+            thirdPartyCookies = p.getBoolean("thirdparty_$profileId", BrowserSettingsEngine.globalBoolean(context, "default_thirdparty", true)),
+            allowPopups = p.getBoolean("popups_$profileId", BrowserSettingsEngine.globalBoolean(context, "default_popups", false)),
+            safeBrowsing = p.getBoolean("safe_$profileId", BrowserSettingsEngine.globalBoolean(context, "default_safe", true)),
+            allowAutoplay = p.getBoolean("autoplay_$profileId", BrowserSettingsEngine.globalBoolean(context, "default_autoplay", false)),
+            zoomControls = p.getBoolean("zoomcontrols_$profileId", BrowserSettingsEngine.globalBoolean(context, "default_zoom_controls", true)),
+            textZoom = p.getInt("zoom_$profileId", BrowserSettingsEngine.globalInt(context, "default_text_zoom", 100)).coerceIn(50, 200),
+            fontFamilyPreset = BrowserFontCatalog.normalize(p.getString("font_family_$profileId", BrowserSettingsEngine.globalString(context, "default_font_family", "system")) ?: "system"),
+            customUserAgent = p.getString("ua_$profileId", BrowserSettingsEngine.globalString(context, "default_custom_user_agent", "")) ?: "",
+            userAgentPreset = p.getString("ua_preset_$profileId", null)
+                ?: if (p.getBoolean("desktop_$profileId", BrowserSettingsEngine.globalBoolean(context, "default_desktop", false))) "desktop_chrome_windows"
+                else (BrowserSettingsEngine.globalString(context, "default_user_agent", "android_chrome")),
+            cacheMode = p.getString("cache_$profileId", BrowserSettingsEngine.globalString(context, "default_cache", "default")) ?: "default",
+            searchEngine = SearchEngineCatalog.normalizeOverride(p.getString("search_engine_$profileId", "") ?: ""),
+            searchSuggestions = p.getBoolean("suggestions_$profileId", BrowserSettingsEngine.globalBoolean(context, "search_suggestions", true)),
+            restoreLastSession = p.getBoolean("restore_session_$profileId", BrowserSettingsEngine.globalBoolean(context, "restore_last_session", true)),
+            useSystemAutofill = p.getBoolean("autofill_$profileId", BrowserSettingsEngine.globalBoolean(context, "system_autofill", true)),
+            translationLanguage = LanguageCatalog.normalize(p.getString("translate_language_$profileId", BrowserSettingsEngine.globalString(context, "translation_language", "en")) ?: "en"),
+            blockedHosts = p.getString("blocked_hosts_$profileId", "") ?: "",
+            customCss = p.getString("custom_css_$profileId", "") ?: "",
+            darkWebPages = p.getBoolean("dark_pages_$profileId", BrowserSettingsEngine.globalBoolean(context, "default_dark_pages", false)),
+            homeWallpaper = p.getString("wallpaper_$profileId", "") ?: "",
+            reduceMotion = p.getBoolean("motion_$profileId", BrowserSettingsEngine.globalBoolean(context, "default_reduce_motion", true)),
+            removeTransitions = p.getBoolean("transitions_$profileId", BrowserSettingsEngine.globalBoolean(context, "default_remove_transitions", false)),
+            removeVisualEffects = p.getBoolean("visual_effects_$profileId", BrowserSettingsEngine.globalBoolean(context, "default_remove_visual_effects", false)),
+            lightweightPages = p.getBoolean("lightweight_$profileId", BrowserSettingsEngine.globalBoolean(context, "default_lightweight_pages", true)),
+            disableWebsiteCss = p.getBoolean("disable_css_$profileId", BrowserSettingsEngine.globalBoolean(context, "default_disable_website_css", false))
+        )
+    }
+
+    fun saveProfile(context: Context, profileId: String, options: BrowserOptions) {
+        profilePreferences(context).edit(commit = true) {
+            fun bool(key: String, value: Boolean, default: Boolean) {
+                if (value == default) remove("$key$profileId") else putBoolean("$key$profileId", value)
+            }
+            fun string(key: String, value: String, default: String = "") {
+                if (value == default) remove("$key$profileId") else putString("$key$profileId", value)
+            }
+            fun int(key: String, value: Int, default: Int) {
+                if (value == default) remove("$key$profileId") else putInt("$key$profileId", value)
+            }
+
+            // Only persist profile overrides. Matching the app default removes the
+            // profile key so future global changes continue to flow through.
+            bool("js_", options.javaScript, BrowserSettingsEngine.globalBoolean(context, "default_js", true))
+            bool("desktop_", options.desktopMode, BrowserSettingsEngine.globalBoolean(context, "default_desktop", false))
+            bool("trackers_", options.blockTrackers, BrowserSettingsEngine.globalBoolean(context, "default_trackers", false))
+            bool("images_", options.loadImages, BrowserSettingsEngine.globalBoolean(context, "default_images", true))
+            bool("cookies_", options.acceptCookies, BrowserSettingsEngine.globalBoolean(context, "default_cookies", true))
+            bool("thirdparty_", options.thirdPartyCookies, BrowserSettingsEngine.globalBoolean(context, "default_thirdparty", true))
+            bool("popups_", options.allowPopups, BrowserSettingsEngine.globalBoolean(context, "default_popups", false))
+            bool("safe_", options.safeBrowsing, BrowserSettingsEngine.globalBoolean(context, "default_safe", true))
+            bool("autoplay_", options.allowAutoplay, BrowserSettingsEngine.globalBoolean(context, "default_autoplay", false))
+            bool("zoomcontrols_", options.zoomControls, BrowserSettingsEngine.globalBoolean(context, "default_zoom_controls", true))
+            int("zoom_", options.textZoom, BrowserSettingsEngine.globalInt(context, "default_text_zoom", 100))
+            string("font_family_", BrowserFontCatalog.normalize(options.fontFamilyPreset), BrowserSettingsEngine.globalString(context, "default_font_family", "system"))
+            string("ua_", options.customUserAgent.trim(), BrowserSettingsEngine.globalString(context, "default_custom_user_agent", ""))
+            string("ua_preset_", options.userAgentPreset, BrowserSettingsEngine.globalString(context, "default_user_agent", "android_chrome"))
+            string("cache_", options.cacheMode, BrowserSettingsEngine.globalString(context, "default_cache", "default"))
+            string("search_engine_", options.searchEngine)
+            bool("suggestions_", options.searchSuggestions, BrowserSettingsEngine.globalBoolean(context, "search_suggestions", true))
+            bool("restore_session_", options.restoreLastSession, BrowserSettingsEngine.globalBoolean(context, "restore_last_session", true))
+            bool("autofill_", options.useSystemAutofill, BrowserSettingsEngine.globalBoolean(context, "system_autofill", true))
+            string("translate_language_", LanguageCatalog.normalize(options.translationLanguage), BrowserSettingsEngine.globalString(context, "translation_language", "en"))
+            string("blocked_hosts_", options.blockedHosts.trim())
+            string("custom_css_", options.customCss)
+            bool("dark_pages_", options.darkWebPages, BrowserSettingsEngine.globalBoolean(context, "default_dark_pages", false))
+            string("wallpaper_", options.homeWallpaper, BrowserSettingsEngine.globalString(context, "home_wallpaper", ""))
+            bool("motion_", options.reduceMotion, BrowserSettingsEngine.globalBoolean(context, "default_reduce_motion", true))
+            bool("transitions_", options.removeTransitions, BrowserSettingsEngine.globalBoolean(context, "default_remove_transitions", false))
+            bool("visual_effects_", options.removeVisualEffects, BrowserSettingsEngine.globalBoolean(context, "default_remove_visual_effects", false))
+            bool("lightweight_", options.lightweightPages, BrowserSettingsEngine.globalBoolean(context, "default_lightweight_pages", true))
+            bool("disable_css_", options.disableWebsiteCss, BrowserSettingsEngine.globalBoolean(context, "default_disable_website_css", false))
+            // Every profile has 20 retained tabs and exactly 5 warm renderers.
+            remove("max_open_tabs_$profileId")
+        }
+    }
+
+    /** All historical and current per-profile option keys; retained until profile deletion/reset. */
+    private val profileOptionPrefixes = listOf(
+        "js_", "desktop_", "trackers_", "home_", "images_", "cookies_", "thirdparty_",
+        "popups_", "safe_", "autoplay_", "zoomcontrols_", "zoom_", "font_family_",
+        "ua_", "ua_preset_", "cache_", "css_", "script_", "search_engine_", "search_url_",
+        "blocked_", "blocked_hosts_", "custom_css_", "dark_pages_", "wallpaper_", "motion_",
+        "suggestions_", "restore_session_", "autofill_", "translate_language_", "max_open_tabs_",
+        "transitions_", "visual_effects_", "lightweight_", "disable_css_"
+    )
+
+    fun clearProfile(context: Context, profileId: String) {
+        require(profileId.isNotBlank()) { "A profile must be selected" }
+        profilePreferences(context).edit(commit = true) {
+            profileOptionPrefixes.forEach { remove(it + profileId) }
+        }
+    }
+
+    fun resetProfile(context: Context, profileId: String) = clearProfile(context, profileId)
+
     fun updateProfile(
         context: Context,
         profileId: String,
@@ -122,15 +231,7 @@ internal object BrowserSettingsEngine {
     ): BrowserOptions {
         require(profileId.isNotBlank()) { "A profile must be selected" }
         val updated = current.change()
-        Profiles.saveOptions(context, profileId, updated)
+        saveProfile(context, profileId, updated)
         return updated
     }
-
-    fun saveProfile(context: Context, profileId: String, options: BrowserOptions) {
-        require(profileId.isNotBlank()) { "A profile must be selected" }
-        Profiles.saveOptions(context, profileId, options)
-    }
-
-    fun readProfile(context: Context, profileId: String): BrowserOptions =
-        Profiles.options(context, profileId)
 }

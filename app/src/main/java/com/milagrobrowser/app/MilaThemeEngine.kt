@@ -2,6 +2,7 @@ package com.milagrobrowser.app
 
 import androidx.core.content.edit
 import android.content.Context
+import android.content.SharedPreferences
 import android.content.res.Configuration
 import android.graphics.Color
 import android.os.Build
@@ -22,28 +23,35 @@ data class Palette(
     val secondaryAccent: Int = accent,
     val accentEnd: Int = secondaryAccent
 ) {
+    /** One role object per immutable palette; prevents repeated per-control colour blending. */
+    internal val material3Colors: MilaMaterial3ColorScheme by lazy(LazyThreadSafetyMode.PUBLICATION) {
+        MilaMaterial3ColorScheme.from(this)
+    }
+
     companion object {
+        // Keep this catalogue a plain ARGB value table so Android-free policy checks
+        // can exercise colour selection without loading android.graphics.Color.
         val ACCENTS = intArrayOf(
-            Color.rgb(8, 127, 111),    // Mint
-            Color.rgb(0, 105, 119),    // Ocean
-            Color.rgb(0, 121, 107),    // Teal
-            Color.rgb(0, 124, 145),    // Cyan
-            Color.rgb(2, 119, 189),    // Sky
-            Color.rgb(26, 115, 232),   // Blue
-            Color.rgb(36, 85, 197),    // Royal
-            Color.rgb(57, 73, 171),    // Indigo
-            Color.rgb(94, 53, 177),    // Violet
-            Color.rgb(123, 31, 162),   // Purple
-            Color.rgb(142, 36, 170),   // Orchid
-            Color.rgb(173, 20, 87),    // Magenta
-            Color.rgb(194, 24, 91),    // Rose
-            Color.rgb(197, 34, 31),    // Red
-            Color.rgb(216, 67, 21),    // Coral
-            Color.rgb(230, 81, 0),     // Orange
-            Color.rgb(154, 103, 0),    // Amber
-            Color.rgb(102, 124, 0),    // Olive
-            Color.rgb(46, 125, 50),    // Green
-            Color.rgb(69, 90, 100)     // Slate
+            0xff087f6f.toInt(), // Mint
+            0xff006977.toInt(), // Ocean
+            0xff00796b.toInt(), // Teal
+            0xff007c91.toInt(), // Cyan
+            0xff0277bd.toInt(), // Sky
+            0xff1a73e8.toInt(), // Blue
+            0xff2455c5.toInt(), // Royal
+            0xff3949ab.toInt(), // Indigo
+            0xff5e35b1.toInt(), // Violet
+            0xff7b1fa2.toInt(), // Purple
+            0xff8e24aa.toInt(), // Orchid
+            0xffad1457.toInt(), // Magenta
+            0xffc2185b.toInt(), // Rose
+            0xffc5221f.toInt(), // Red
+            0xffd84315.toInt(), // Coral
+            0xffe65100.toInt(), // Orange
+            0xff9a6700.toInt(), // Amber
+            0xff667c00.toInt(), // Olive
+            0xff2e7d32.toInt(), // Green
+            0xff455a64.toInt()  // Slate
         )
         val ACCENT_NAMES = arrayOf(
             "Mint", "Ocean", "Teal", "Cyan", "Sky", "Blue", "Royal", "Indigo", "Violet", "Purple",
@@ -97,20 +105,9 @@ data class Palette(
                 MilaColorEngine.fallbackAccentIndex(accentIndex, DYNAMIC_ACCENT_INDEX, savedManualAccent, ACCENTS.size)
             } else accentIndex
             val accent = dynamicColors?.first ?: ACCENTS[baseAccentIndex]
-            val hsv = FloatArray(3)
-            Color.colorToHSV(accent, hsv)
-            val middleHsv = hsv.copyOf().apply {
-                this[0] = (this[0] + 34f) % 360f
-                this[1] = (this[1] * 0.98f).coerceIn(0.68f, 1f)
-                this[2] = (this[2] * 1.06f).coerceIn(0.64f, 1f)
-            }
-            val endHsv = hsv.copyOf().apply {
-                this[0] = (this[0] + 76f) % 360f
-                this[1] = (this[1] * 0.94f).coerceIn(0.62f, 1f)
-                this[2] = (this[2] * 0.96f).coerceIn(0.56f, 1f)
-            }
-            val middle = dynamicColors?.second ?: Color.HSVToColor(middleHsv)
-            val end = dynamicColors?.third ?: Color.HSVToColor(endHsv)
+            val accentTriad = MilaColorEngine.accentTriad(accent)
+            val middle = dynamicColors?.second ?: accentTriad.secondary
+            val end = dynamicColors?.third ?: accentTriad.tertiary
             val tint = tintStrength(context)
             // A warm, muted neutral base keeps the website visually dominant. Accent
             // intensity changes the tonal surfaces in measurable steps; bright accents
@@ -130,30 +127,30 @@ data class Palette(
             val surfaceTint = 0.025f + tint * 0.31f
             val fieldTint = 0.04f + tint * 0.39f
             val accentSurface = if (dark) {
-                blend(Color.rgb(34, 39, 46), accent, 0.12f + tint * 0.42f)
+                MilaColorEngine.blend(Color.rgb(34, 39, 46), accent, 0.12f + tint * 0.42f)
             } else {
-                blend(Color.rgb(247, 248, 250), accent, 0.10f + tint * 0.44f)
+                MilaColorEngine.blend(Color.rgb(247, 248, 250), accent, 0.10f + tint * 0.44f)
             }
             return if (dark) Palette(
-                background = if (amoled) Color.BLACK else blend(darkBackground, accent, 0.025f + tint * 0.12f),
-                surface = blend(darkSurface, accent, surfaceTint),
-                elevated = blend(darkElevated, middle, surfaceTint * 0.88f),
+                background = if (amoled) Color.BLACK else MilaColorEngine.blend(darkBackground, accent, 0.025f + tint * 0.12f),
+                surface = MilaColorEngine.blend(darkSurface, accent, surfaceTint),
+                elevated = MilaColorEngine.blend(darkElevated, middle, surfaceTint * 0.88f),
                 text = Color.rgb(237, 240, 244),
                 muted = if (highContrast) Color.rgb(221, 226, 234) else Color.rgb(174, 183, 194),
-                outline = if (highContrast) Color.rgb(126, 139, 153) else blend(Color.rgb(65, 75, 87), middle, tint * 0.30f),
+                outline = if (highContrast) Color.rgb(126, 139, 153) else MilaColorEngine.blend(Color.rgb(65, 75, 87), middle, tint * 0.30f),
                 accent = accent, accentSoft = accentSurface,
-                field = blend(darkField, accent, fieldTint),
+                field = MilaColorEngine.blend(darkField, accent, fieldTint),
                 danger = Color.rgb(255, 133, 139), isDark = true,
                 secondaryAccent = middle, accentEnd = end
             ) else Palette(
-                background = blend(lightBackground, accent, 0.02f + tint * 0.14f),
-                surface = blend(lightSurface, accent, surfaceTint),
-                elevated = blend(lightElevated, middle, surfaceTint * 0.84f),
+                background = MilaColorEngine.blend(lightBackground, accent, 0.02f + tint * 0.14f),
+                surface = MilaColorEngine.blend(lightSurface, accent, surfaceTint),
+                elevated = MilaColorEngine.blend(lightElevated, middle, surfaceTint * 0.84f),
                 text = Color.rgb(31, 38, 46),
                 muted = if (highContrast) Color.rgb(66, 75, 86) else Color.rgb(101, 112, 124),
-                outline = if (highContrast) Color.rgb(151, 162, 174) else blend(Color.rgb(216, 222, 229), middle, tint * 0.28f),
+                outline = if (highContrast) Color.rgb(151, 162, 174) else MilaColorEngine.blend(Color.rgb(216, 222, 229), middle, tint * 0.28f),
                 accent = accent, accentSoft = accentSurface,
-                field = blend(lightField, accent, fieldTint),
+                field = MilaColorEngine.blend(lightField, accent, fieldTint),
                 danger = Color.rgb(184, 55, 68), isDark = false,
                 secondaryAccent = middle, accentEnd = end
             )
@@ -165,14 +162,6 @@ data class Palette(
             return when (mode) { "dark", "amoled" -> true; "light" -> false; else -> systemDark }
         }
 
-        private fun blend(a: Int, b: Int, ratio: Float): Int {
-            val inverse = 1f - ratio
-            return Color.rgb(
-                (Color.red(a) * inverse + Color.red(b) * ratio).toInt(),
-                (Color.green(a) * inverse + Color.green(b) * ratio).toInt(),
-                (Color.blue(a) * inverse + Color.blue(b) * ratio).toInt()
-            )
-        }
     }
 }
 
@@ -192,7 +181,7 @@ object MilaDesignTokens {
         const val XXXL = 32
     }
     object Radius {
-        const val ROUNDED_SQUARE_RATIO = 0.235f
+        const val ROUNDED_SQUARE_RATIO = MilaIconSystem.ROUNDED_SQUARE_RATIO
         const val CARD = 19f
         const val DIALOG = 22f
         const val CONTROL = 14f
@@ -222,15 +211,24 @@ object MilaDesignTokens {
     object Type {
         const val CAPTION = 11f
         const val LABEL = 12.5f
+        const val LABEL_LARGE = 14f
         const val BODY = 14f
         const val BODY_LARGE = 15f
         const val SECTION = 13f
         const val TITLE = 18f
+        const val TITLE_MEDIUM = 16f
         const val HEADLINE = 20f
+        const val HEADLINE_SMALL = 24f
         const val DIALOG_TITLE = 18f
         const val DIALOG_BODY = 13f
         const val MENU_ITEM = 13.5f
         const val CONTROL = 12.5f
+    }
+    object StateLayer {
+        const val HOVER = 0.08f
+        const val FOCUS = 0.12f
+        const val PRESSED = 0.12f
+        const val DRAGGED = 0.16f
     }
 }
 
@@ -245,11 +243,67 @@ object MilaDesignScalePolicy {
 
 /** One dimensional and typographic resolver for every native Mila component. */
 object MilaDesignSystem {
-    private fun densityMode(context: Context): Int = MilaPreferences.get(
-        context, "mila_browse_settings", Context.MODE_PRIVATE
-    ).getInt("density", 1)
+    private val VISUAL_KEYS = setOf(
+        "density", "app_text_scale", "accessibility_large_targets", "accessibility_bold_text",
+        "accessibility_high_contrast", "app_animations_enabled"
+    )
 
-    fun scale(context: Context): Float = MilaDesignScalePolicy.densityScale(densityMode(context))
+    internal data class VisualSettings(
+        val densityScale: Float,
+        val textScale: Float,
+        val largeTargets: Boolean,
+        val boldText: Boolean,
+        val highContrast: Boolean,
+        val animationsEnabled: Boolean
+    )
+
+    @Volatile private var visualSettings = VisualSettings(
+        densityScale = MilaDesignScalePolicy.densityScale(1),
+        textScale = 1f,
+        largeTargets = false,
+        boldText = false,
+        highContrast = false,
+        animationsEnabled = true
+    )
+    @Volatile private var observedPreferences: SharedPreferences? = null
+    private val preferenceLock = Any()
+    private val visualPreferenceListener = SharedPreferences.OnSharedPreferenceChangeListener { preferences, key ->
+        if (key == null || key in VISUAL_KEYS) refreshVisualSettings(preferences)
+    }
+
+    /**
+     * Observe the shared preference cache once per process. Dimension/text helpers are
+     * used heavily while building Views, so they must not cross the preference provider
+     * boundary or re-decode settings for every margin, icon and label.
+     */
+    private fun ensureVisualSettings(context: Context) {
+        if (observedPreferences != null) return
+        synchronized(preferenceLock) {
+            if (observedPreferences != null) return
+            val preferences = MilaPreferences.get(
+                context.applicationContext, "mila_browse_settings", Context.MODE_PRIVATE
+            )
+            refreshVisualSettings(preferences)
+            preferences.registerOnSharedPreferenceChangeListener(visualPreferenceListener)
+            observedPreferences = preferences
+        }
+    }
+
+    private fun refreshVisualSettings(preferences: SharedPreferences) {
+        visualSettings = VisualSettings(
+            densityScale = MilaDesignScalePolicy.densityScale(preferences.getInt("density", 1)),
+            textScale = preferences.getInt("app_text_scale", 100).coerceIn(85, 120) / 100f,
+            largeTargets = preferences.getBoolean("accessibility_large_targets", false),
+            boldText = preferences.getBoolean("accessibility_bold_text", false),
+            highContrast = preferences.getBoolean("accessibility_high_contrast", false),
+            animationsEnabled = preferences.getBoolean("app_animations_enabled", true)
+        )
+    }
+
+    fun scale(context: Context): Float {
+        ensureVisualSettings(context)
+        return visualSettings.densityScale
+    }
 
     fun dp(context: Context, value: Int): Int = dp(context, value.toFloat()).toInt()
 
@@ -259,9 +313,15 @@ object MilaDesignSystem {
     fun cornerRadiusPx(context: Context, radiusDp: Float): Float =
         if (radiusDp <= 0f) 0f else dp(context, radiusDp.coerceAtLeast(8f))
 
-    fun textScale(context: Context): Float = MilaPreferences.get(
-        context, "mila_browse_settings", Context.MODE_PRIVATE
-    ).getInt("app_text_scale", 100).coerceIn(85, 120) / 100f
+    fun textScale(context: Context): Float {
+        ensureVisualSettings(context)
+        return visualSettings.textScale
+    }
+
+    internal fun accessibility(context: Context): VisualSettings {
+        ensureVisualSettings(context)
+        return visualSettings
+    }
 
     fun scaledTextSize(context: Context, requestedSp: Float): Float = requestedSp * textScale(context)
 }

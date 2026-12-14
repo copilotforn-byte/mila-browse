@@ -1,11 +1,13 @@
-# Mila Browse 0.20.83
+# Mila Browse 0.20.84
 
 > **Current repository baseline — 14 December 2026**  
-> Application version `0.20.83` (`versionCode` 113), minimum Android 9 / API 28, target SDK 37. The historical release notes below are retained for project context; they are not all claims about the current build.
+> Application version `0.20.84` (`versionCode` 114), minimum Android 9 / API 28, target SDK 37. The historical release notes below are retained for project context; they are not all claims about the current build.
 
 ## Current source and verification
 
-The project remains the existing Mila Browse Android application; this repository does not replace it with a new browser implementation. The source and its assets are retained, while platform-independent browser policy types have been moved into the `com.milagrobrowser.core` package. Profile routing, named WebView profiles, process-isolated storage, cookies and existing profile data mappings were left in place by this source extraction.
+The project remains the existing Mila Browse Android application; this repository does not replace it with a new browser implementation. Existing artwork, assets, WebView partitions, profile IDs and saved preference formats are retained. The app now uses shared semantic Material 3 color/typography roles, adaptive window and component breakpoints, icon-role geometry, screen roots and system-glyph binding. Feature ownership has also been separated into profile-catalog, settings, content, session, storage, download, site-permission, browser-runtime, Back, window, and page-optimization engines. Legacy preference keys, WebView backend assignments and tab-snapshot file paths remain unchanged; this refactor performs no automatic profile-data migration or wipe.
+
+Profile-data deletion now fails closed: active renderers must release, WebStorage and cookies must clear, and local files/profile metadata must be removed before a profile backend reservation is released. Failed cleanup leaves the profile visible and its existing backend assignment intact. Dashboard and Settings surfaces receive explicit cleanup success/failure results rather than assuming success.
 
 - `:app` builds the Android application.
 - `:browser-core` compiles the shared policy source and runs its focused JVM-side invariant checks. Its source path is a relative symlink to `app/src/main/java/com/milagrobrowser/core`, so keep the single source of truth there when moving or renaming those files.
@@ -21,9 +23,11 @@ Build and verify with:
 ./gradlew :app:assembleRelease
 ```
 
-For the 0.20.83 source state, `:browser-core:verifyCorePolicies`, `:app:verifyBrowserCorePolicies`, `:app:lintRelease` and `:app:assembleRelease` completed successfully on 14 December 2026. The app release lint task reported no issues. Kotlin compiler warnings about deprecated Android APIs and unused results remain visible; they have not been globally suppressed. These checks do not substitute for installing the APK on Android hardware: no physical-device or emulator UI pass was available for this build.
+For the 0.20.84 development source state, a clean build completed `:browser-core:verifyCorePolicies`, `:app:verifyBrowserCorePolicies`, `:app:lintRelease`, `:app:assembleDebug` and `:app:assembleRelease`. The policy runner covers all 20 accents, four tint levels, light/dark/AMOLED and high-contrast combinations (3,520 foreground/background checks), plus adaptive component widths, profile backend routing, tab session restoration, Google OAuth routing, profile content, site-permission decisions and download request lifecycle. Release lint reports no issues. The debug APK packages the full 11-file home asset set; the minified release APK passes ZIP integrity checks. The release output is unsigned because no production signing key is configured in this checkout.
 
-The core extraction is an incremental architecture step, not a claim that the entire browser UI has been decomposed. `BrowserActivity`, `SettingsActivity` and `MainActivity` still have substantial responsibilities and remain candidates for further careful extraction.
+Cloud Android UI testing was attempted but unavailable: both available device runners refused to start a session after the account exhausted its free device minutes. Therefore no physical-device/emulator install, screenshot or interaction pass is claimed. Successful compilation and JVM policy checks do not replace that device validation.
+
+This remains a staged rebuild, not a claim that the entire browser UI has been decomposed. `BrowserActivity` and some settings/dashboard screen compositions still have substantial responsibilities and remain candidates for careful further extraction.
 
 ---
 
@@ -54,6 +58,16 @@ Blob URLs are not advertised as supported by the HTTP DownloadManager path.
 ## Appearance
 
 The profile dashboard supports Grid, Apps and List views with the website favicon as the only icon artwork, clipped to a rounded square without a coloured tile. Website favicons appear throughout profile cards, tabs, bookmarks, recent pages and Quick Access, using cached PNG/WebP sources. The profile icon picker includes a searchable site catalog and custom website favicon entry. The start page uses each profile’s live accent palette and removes its section arrows. App tint has three ordered strengths: Soft, Medium and Strong (maximum). The launcher, profile bootstrap, Recents task card and app header use the December 8 glossy gradient ribbon mark as a transparent foreground with no baked-in tile. Android applies the rounded adaptive-icon mask over the AMOLED dark launcher background; the OS app-launch splash remains dark. The Android Material VectorDrawable pack contains 97 alphabetically catalogued resources with its Apache-2.0 attribution retained.
+
+## Unified feature owners — 0.20.84
+
+- `MilaMaterial3System` resolves semantic colour roles, typography weights, accessibility text behavior and icon-role geometry. `AdaptiveWindowPolicy` is the single owner of window classes and component width breakpoints.
+- `MilaSurfaceEngine` owns screen roots, shared surfaces, native dialogs, floating menus, system glyphs, icon buttons and reusable controls. `UiKit` and `MilaComponents` are compatibility facades; website favicons and uploaded artwork retain their own untinted source-image path.
+- `MilaProfileCatalogEngine`, `BrowserSettingsEngine`, `MilaProfileContentEngine`, `MilaBrowserSessionEngine` and `MilaProfileStorageEngine` separately own profile metadata, browser options, bookmarks/history/Quick Access, durable tabs and WebView storage assignment.
+- `MilaDownloadEngine` owns browser-to-download requests, profile cookie capture, queue status, retry and transfer lifecycle; `DownloadRepository` is its Android DownloadManager/metadata adapter.
+- `MilaSitePermissionEngine` owns remembered site-permission decisions, private-mode behavior and Android camera/microphone permission mapping. `MilaAuthNavigationPolicy` applies the external-user-agent rule to recognized Google OAuth authorization URLs only.
+- `MilaBrowserRuntimeEngine`, `MilaBackNavigationEngine`, `MilaWindowEngine` and `MilaBrowserPageEngine` separate browser tab state, ordered Back handling, edge-to-edge insets and page-optimization/resume policy from the base Activity.
+- Existing `Profiles` entry points remain as thin compatibility delegates so older browser, backup and screen call sites preserve their public API while data ownership is centralized.
 
 ## Shared native UI engine — 0.20.66
 
@@ -123,7 +137,7 @@ Some identity providers reject OAuth requests inside embedded WebViews. In parti
 ```
 
 - Application ID: `com.milagrobrowser.app`
-- Version at this repository baseline: `0.20.83` (versionCode 113)
+- Current development version: `0.20.84` (versionCode 114)
 - Minimum Android: 9 (API 28)
 
 ## Verification

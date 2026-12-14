@@ -15,17 +15,13 @@ data class BrowserLayoutSpec(
 internal object BrowserLayoutPolicy {
     fun resolve(widthDp: Int, heightDp: Int, hasHardwareKeyboard: Boolean, hasMouse: Boolean): BrowserLayoutSpec {
         val width = widthDp.coerceAtLeast(320)
-        val windowClass = when {
-            width >= 840 -> BrowserWindowClass.EXPANDED
-            width >= 600 -> BrowserWindowClass.MEDIUM
-            else -> BrowserWindowClass.COMPACT
+        val windowClass = when (MilaAdaptiveLayoutPolicy.sizeClass(width)) {
+            MilaWindowSizeClass.COMPACT -> BrowserWindowClass.COMPACT
+            MilaWindowSizeClass.MEDIUM -> BrowserWindowClass.MEDIUM
+            MilaWindowSizeClass.EXPANDED -> BrowserWindowClass.EXPANDED
         }
         val desktopInput = windowClass == BrowserWindowClass.EXPANDED && (hasHardwareKeyboard || hasMouse)
-        val columns = when (windowClass) {
-            BrowserWindowClass.COMPACT -> 3
-            BrowserWindowClass.MEDIUM -> 4
-            BrowserWindowClass.EXPANDED -> if (desktopInput) 7 else 5
-        }
+        val columns = if (desktopInput) 7 else MilaAdaptiveLayoutPolicy.profileGridColumns(width)
         return BrowserLayoutSpec(
             windowClass = windowClass,
             showHorizontalTabStrip = windowClass == BrowserWindowClass.EXPANDED,
@@ -64,15 +60,10 @@ internal object ProfileLayoutEngine {
         val layout = BrowserLayoutPolicy.resolve(widthDp, heightDp, hasHardwareKeyboard = false, hasMouse = false)
         val columns = when (style) {
             "list" -> 1
-            "apps" -> when {
-                widthDp >= 1100 -> 9
-                widthDp >= 840 -> 8
-                widthDp >= 600 -> 7
-                else -> 5
-            }
+            "apps" -> MilaAdaptiveLayoutPolicy.profileAppsColumns(widthDp)
             else -> layout.profileGridColumns
         }
-        val horizontalGutter = if (widthDp >= 840) 36 else 32
+        val horizontalGutter = MilaAdaptiveLayoutPolicy.profileDashboardHorizontalGutterDp(widthDp)
         val spacing = if (style == "apps") 4 else 8
         val availableWidth = (widthDp - horizontalGutter).coerceAtLeast(280)
         val columnWidth = ((availableWidth - spacing * (columns - 1)) / columns)

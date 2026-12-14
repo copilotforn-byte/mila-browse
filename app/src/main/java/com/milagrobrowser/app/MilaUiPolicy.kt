@@ -19,6 +19,51 @@ internal object MilaUiPolicy {
         return if (luminance > BLACK_WHITE_CROSSOVER) BLACK else WHITE
     }
 
+    /** WCAG relative-luminance contrast ratio for two opaque sRGB colours. */
+    fun contrastRatio(foreground: Int, background: Int): Double {
+        fun luminance(color: Int): Double {
+            fun linear(channel: Int): Double {
+                val value = channel / 255.0
+                return if (value <= 0.04045) value / 12.92 else Math.pow((value + 0.055) / 1.055, 2.4)
+            }
+            val red = (color shr 16) and 0xff
+            val green = (color shr 8) and 0xff
+            val blue = color and 0xff
+            return 0.2126 * linear(red) + 0.7152 * linear(green) + 0.0722 * linear(blue)
+        }
+        val first = luminance(foreground)
+        val second = luminance(background)
+        val lighter = maxOf(first, second)
+        val darker = minOf(first, second)
+        return (lighter + 0.05) / (darker + 0.05)
+    }
+
+    /** Adjust a text/icon foreground only as far as needed to meet a contrast floor. */
+    fun ensureContrast(foreground: Int, background: Int, minimumRatio: Double = 4.5): Int {
+        require(minimumRatio >= 1.0) { "Minimum contrast ratio must be at least 1.0" }
+        if (contrastRatio(foreground, background) >= minimumRatio) return foreground
+        val blackContrast = contrastRatio(BLACK, background)
+        val whiteContrast = contrastRatio(WHITE, background)
+        val endpoint = if (blackContrast >= whiteContrast) BLACK else WHITE
+        if (maxOf(blackContrast, whiteContrast) < minimumRatio) return endpoint
+
+        fun blend(amount: Double): Int {
+            val inverse = 1.0 - amount
+            val red = (((foreground ushr 16) and 0xff) * inverse + ((endpoint ushr 16) and 0xff) * amount).toInt()
+            val green = (((foreground ushr 8) and 0xff) * inverse + ((endpoint ushr 8) and 0xff) * amount).toInt()
+            val blue = ((foreground and 0xff) * inverse + (endpoint and 0xff) * amount).toInt()
+            return (0xff shl 24) or (red.coerceIn(0, 255) shl 16) or
+                (green.coerceIn(0, 255) shl 8) or blue.coerceIn(0, 255)
+        }
+        var low = 0.0
+        var high = 1.0
+        repeat(24) {
+            val middle = (low + high) / 2.0
+            if (contrastRatio(blend(middle), background) >= minimumRatio) high = middle else low = middle
+        }
+        return blend(high)
+    }
+
     /** Enlarges controls only; ordinary layout gutters and surfaces stay unchanged. */
     fun touchTargetSize(requestedDp: Int, largeTargets: Boolean, minimumDp: Int = 48): Int =
         if (largeTargets) requestedDp.coerceAtLeast(minimumDp.coerceAtLeast(1)) else requestedDp

@@ -13,13 +13,23 @@ import kotlin.math.min
 /** Chrome-style tab outline from a native Android vector, with a live count overlaid. */
 class ChromeTabCountDrawable(context: Context, tint: Int) : Drawable() {
     private val density = context.resources.displayMetrics.density
+    private val textScale = MilaDesignSystem.textScale(context)
+    private val fontWeight = MilaTypographySystem.resolveWeight(
+        sizeSp = 10.5f,
+        bold = false,
+        accessibilityBold = MilaDesignSystem.accessibility(context).boldText
+    )
     private val tabShape = context.getDrawable(R.drawable.ic_tab_counter)!!.mutate().apply {
-        setColorFilter(tint, android.graphics.PorterDuff.Mode.SRC_IN)
+        setTint(tint)
     }
     private val numberPaint = TextPaint(Paint.ANTI_ALIAS_FLAG).apply {
         color = tint
         textAlign = Paint.Align.CENTER
-        typeface = android.graphics.Typeface.create("sans-serif-medium", android.graphics.Typeface.NORMAL)
+        typeface = when (fontWeight) {
+            MilaFontWeight.REGULAR -> android.graphics.Typeface.create("sans-serif", android.graphics.Typeface.NORMAL)
+            MilaFontWeight.MEDIUM -> android.graphics.Typeface.create("sans-serif-medium", android.graphics.Typeface.NORMAL)
+            MilaFontWeight.BOLD -> android.graphics.Typeface.create("sans-serif", android.graphics.Typeface.BOLD)
+        }
     }
     private var tabCount = 0
     private var alphaValue = 255
@@ -53,6 +63,7 @@ class ChromeTabCountDrawable(context: Context, tint: Int) : Drawable() {
                     countText.length == 2 -> 8.3f
                     else -> 6.7f
                 }
+                numberPaint.textSize *= textScale
                 numberPaint.alpha = alphaValue
                 val metrics = numberPaint.fontMetrics
                 val baseline = 12f - (metrics.ascent + metrics.descent) / 2f

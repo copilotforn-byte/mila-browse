@@ -94,7 +94,7 @@ internal object MilaWallpaperEngine {
             return MilaSurfaceEngine.wallpaperGradient(context,
                 intArrayOf(gradient.start.toColorInt(), gradient.middle.toColorInt(), gradient.end.toColorInt()))
         }
-        if (!wallpaper.isImage) return palette.background.toDrawable()
+        if (!wallpaper.isImage) return palette.material3Colors.background.toDrawable()
         val bitmap = runCatching {
             val options = BitmapFactory.Options().apply { inSampleSize = 2; inPreferredConfig = android.graphics.Bitmap.Config.ARGB_8888 }
             when (wallpaper.kind) {
@@ -103,7 +103,7 @@ internal object MilaWallpaperEngine {
                     ?.let { BitmapFactory.decodeFile(it.absolutePath, options) }
                 else -> null
             }
-        }.getOrNull() ?: return palette.background.toDrawable()
+        }.getOrNull() ?: return palette.material3Colors.background.toDrawable()
         val base = bitmap.toDrawable(context.resources).apply { gravity = android.view.Gravity.FILL }
         val veilColor = if (palette.isDark) Color.rgb(20, 28, 35) else Color.rgb(224, 230, 237)
         val veil = veilColor.toDrawable().apply { alpha = if (palette.isDark) 96 else 112 }

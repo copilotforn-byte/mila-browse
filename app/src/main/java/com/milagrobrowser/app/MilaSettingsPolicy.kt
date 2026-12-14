@@ -13,7 +13,8 @@ internal object MilaSettingsPolicy {
         "Profile", "Page", "Content & tools", "Privacy & safety", "Performance", "Data & safety"
     )
 
-    fun useNavigationRail(widthDp: Int): Boolean = widthDp >= NAV_RAIL_BREAKPOINT_DP
+    fun useNavigationRail(widthDp: Int): Boolean =
+        MilaAdaptiveLayoutPolicy.sizeClass(widthDp) != MilaWindowSizeClass.COMPACT
 
     fun categories(profileMode: Boolean): List<String> =
         if (profileMode) profileCategories else appCategories

@@ -97,12 +97,10 @@ class DownloadsActivity : MilaActivity() {
     }
 
     private fun buildUi() {
-        val root = LinearLayout(this).apply {
-            orientation = LinearLayout.VERTICAL
-            setBackgroundColor(palette.background)
-            val inset = UiKit.contentInset(this@DownloadsActivity, 920)
-            setPadding(inset, dp(7), inset, dp(10))
-        }
+        val root = UiKit.screenColumn(
+            this, palette, maxContentWidthDp = 920, minInsetDp = MilaDesignTokens.Space.LG,
+            topInsetDp = 7, bottomInsetDp = 10
+        )
         val header = MilaComponents.screenHeader(
             this, palette, "Downloads", "", onBack = { finish() },
             actions = listOf(
@@ -191,7 +189,7 @@ class DownloadsActivity : MilaActivity() {
         if (isFinishing || isDestroyed) return
         val token = refreshToken.incrementAndGet()
         worker.execute {
-            val result = runCatching { DownloadRepository.query(this) }
+            val result = runCatching { MilaDownloadEngine.query(this) }
             main.post {
                 if (token != refreshToken.get() || isFinishing || isDestroyed) return@post
                 result.onSuccess {
@@ -212,12 +210,13 @@ class DownloadsActivity : MilaActivity() {
     private fun render(entries: List<MilaDownload>) {
         list.removeAllViews()
         val filtered = entries.filter { item ->
-            val matchesFilter = when (filter) {
-                "Active" -> item.status == DownloadManager.STATUS_PENDING || item.status == DownloadManager.STATUS_RUNNING || item.status == DownloadManager.STATUS_PAUSED
-                "Completed" -> item.status == DownloadManager.STATUS_SUCCESSFUL
-                "Failed" -> item.status == DownloadManager.STATUS_FAILED
-                else -> true
+            val selectedFilter = when (filter) {
+                "Active" -> MilaDownloadFilter.ACTIVE
+                "Completed" -> MilaDownloadFilter.COMPLETED
+                "Failed" -> MilaDownloadFilter.FAILED
+                else -> MilaDownloadFilter.ALL
             }
+            val matchesFilter = MilaDownloadEngine.matchesFilter(item.status, selectedFilter)
             matchesFilter && (query.isBlank() || item.title.contains(query, true) || item.sourceUrl.contains(query, true))
         }
         if (filtered.isEmpty()) {
@@ -234,9 +233,8 @@ class DownloadsActivity : MilaActivity() {
         groups.forEach { (day, group) ->
             val label = TextView(this).apply {
                 text = day
-                textSize = MilaDesignSystem.scaledTextSize(this@DownloadsActivity, 11f)
-                typeface = Typeface.DEFAULT_BOLD
-                setTextColor(palette.muted)
+                MilaTypographySystem.apply(this, this@DownloadsActivity, 11f, bold = true)
+                setTextColor(palette.material3Colors.onSurfaceVariant)
                 setPadding(dp(4), dp(8), dp(4), dp(8))
             }
             list.addView(label)
@@ -246,33 +244,35 @@ class DownloadsActivity : MilaActivity() {
     }
 
     private fun downloadCard(item: MilaDownload): View {
-        val active = item.status == DownloadManager.STATUS_RUNNING || item.status == DownloadManager.STATUS_PENDING || item.status == DownloadManager.STATUS_PAUSED
-        val complete = item.status == DownloadManager.STATUS_SUCCESSFUL
-        val failed = item.status == DownloadManager.STATUS_FAILED
-        val apk = DownloadRepository.mimeType(item) == "application/vnd.android.package-archive" || item.title.endsWith(".apk", true)
+        val active = MilaDownloadEngine.isActive(item.status)
+        val complete = MilaDownloadEngine.isCompleted(item.status)
+        val failed = MilaDownloadEngine.isFailed(item.status)
+        val apk = MilaDownloadEngine.mimeType(item) == "application/vnd.android.package-archive" || item.title.endsWith(".apk", true)
         val card = MilaComponents.card(this, palette, radiusDp = MilaDesignTokens.Radius.CARD, horizontalPaddingDp = MilaDesignTokens.Space.MD) {
             setPadding(dp(12), dp(11), dp(10), dp(10))
         }
         val head = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL }
         val iconTile = FrameLayout(this).apply {
             background = UiKit.shape(
-                if (failed) palette.field else palette.accentSoft,
+                if (failed) palette.material3Colors.surfaceVariant else palette.material3Colors.primaryContainer,
                 13f, null, context = this@DownloadsActivity
             )
-            addView(ImageView(this@DownloadsActivity).apply {
-                setImageResource(if (apk) R.drawable.ic_apps else R.drawable.ic_download)
-                imageTintList = android.content.res.ColorStateList.valueOf(if (failed) palette.danger else palette.accent)
-                scaleType = ImageView.ScaleType.FIT_CENTER
-                contentDescription = if (apk) "Application file" else "Downloaded file"
-            }, FrameLayout.LayoutParams(dp(22), dp(22), Gravity.CENTER))
+            addView(UiKit.systemGlyph(
+                this@DownloadsActivity,
+                if (apk) R.drawable.ic_apps else R.drawable.ic_download,
+                palette,
+                MilaIconRole.FEATURE,
+                if (failed) palette.material3Colors.error else palette.material3Colors.primary,
+                if (apk) "Application file" else "Downloaded file"
+            ), FrameLayout.LayoutParams(dp(24), dp(24), Gravity.CENTER))
         }
         head.addView(iconTile, LinearLayout.LayoutParams(dp(44), dp(44)).apply { rightMargin = dp(11) })
         val titles = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
-        titles.addView(UiKit.text(this, item.title, 13.5f, palette.text, true).apply { maxLines = 1; ellipsize = android.text.TextUtils.TruncateAt.END })
+        titles.addView(UiKit.text(this, item.title, 13.5f, palette.material3Colors.onSurface, true).apply { maxLines = 1; ellipsize = android.text.TextUtils.TruncateAt.END })
         val detail = TextView(this).apply {
             text = getString(R.string.download_status_and_size, statusText(item), sizeText(item))
-            textSize = MilaDesignSystem.scaledTextSize(this@DownloadsActivity, 10.5f)
-            setTextColor(if (failed) palette.danger else palette.muted)
+            MilaTypographySystem.apply(this, this@DownloadsActivity, 10.5f)
+            setTextColor(if (failed) palette.material3Colors.error else palette.material3Colors.onSurfaceVariant)
             setPadding(0, dp(4), 0, 0)
             maxLines = 1
             ellipsize = android.text.TextUtils.TruncateAt.END
@@ -290,14 +290,14 @@ class DownloadsActivity : MilaActivity() {
             val progress = ProgressBar(this, null, android.R.attr.progressBarStyleHorizontal).apply {
                 max = 100
                 this.progress = item.progress
-                progressTintList = android.content.res.ColorStateList.valueOf(palette.accent)
-                progressBackgroundTintList = android.content.res.ColorStateList.valueOf(palette.outline)
+                progressTintList = android.content.res.ColorStateList.valueOf(palette.material3Colors.primary)
+                progressBackgroundTintList = android.content.res.ColorStateList.valueOf(palette.material3Colors.outlineVariant)
             }
             card.addView(progress, LinearLayout.LayoutParams(-1, dp(4)).apply { topMargin = dp(12) })
         } else if (active && item.status == DownloadManager.STATUS_RUNNING) {
             val progress = ProgressBar(this, null, android.R.attr.progressBarStyleHorizontal).apply {
                 isIndeterminate = true
-                indeterminateTintList = android.content.res.ColorStateList.valueOf(palette.accent)
+                indeterminateTintList = android.content.res.ColorStateList.valueOf(palette.material3Colors.primary)
             }
             card.addView(progress, LinearLayout.LayoutParams(-1, dp(3)).apply { topMargin = dp(12) })
         }
@@ -308,8 +308,8 @@ class DownloadsActivity : MilaActivity() {
             setPadding(0, dp(10), 0, 0)
         }
         when {
-            complete -> action(actions, if (apk) "Install" else "Open", R.drawable.ic_public, palette.accent) { open(item) }
-            failed || item.status == DownloadManager.STATUS_PAUSED -> action(actions, "Retry", R.drawable.ic_refresh, palette.accent) { retry(item) }
+            complete -> action(actions, if (apk) "Install" else "Open", R.drawable.ic_public, palette.material3Colors.primary) { open(item) }
+            MilaDownloadEngine.isRetryable(item.status) -> action(actions, "Retry", R.drawable.ic_refresh, palette.material3Colors.primary) { retry(item) }
             // Running items keep their progress surface clean; Cancel remains in More.
         }
         if (actions.isNotEmpty()) {
@@ -350,14 +350,12 @@ class DownloadsActivity : MilaActivity() {
         val item = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
-            background = UiKit.rippleBackground(this@DownloadsActivity, palette, palette.field, 12f)
+            background = UiKit.rippleBackground(this@DownloadsActivity, palette, palette.material3Colors.surfaceVariant, 12f)
             minimumHeight = UiKit.touchTargetDp(this@DownloadsActivity, 42)
             setPadding(dp(11), dp(8), dp(13), dp(8))
-            val icon = ImageView(this@DownloadsActivity).apply {
-                setImageResource(iconRes)
-                imageTintList = android.content.res.ColorStateList.valueOf(color)
-                scaleType = ImageView.ScaleType.CENTER
-            }
+            val icon = UiKit.systemGlyph(
+                this@DownloadsActivity, iconRes, palette, MilaIconRole.INLINE, color, label
+            )
             addView(icon, LinearLayout.LayoutParams(dp(17), dp(17)).apply { rightMargin = dp(6) })
             addView(UiKit.text(this@DownloadsActivity, label, 11.5f, color, true))
             setOnClickListener { onClick() }
@@ -415,12 +413,12 @@ class DownloadsActivity : MilaActivity() {
     }
 
     private fun open(item: MilaDownload) {
-        val uri = DownloadRepository.fileUri(this, item)
+        val uri = MilaDownloadEngine.fileUri(this, item)
         if (uri == null) {
             Toast.makeText(this, "Downloaded file is missing", Toast.LENGTH_SHORT).show()
             return
         }
-        val mime = DownloadRepository.mimeType(item)
+        val mime = MilaDownloadEngine.mimeType(item)
         if (mime == "application/vnd.android.package-archive" || item.title.endsWith(".apk", true)) {
             installApk(uri, item.title)
             return
@@ -436,10 +434,10 @@ class DownloadsActivity : MilaActivity() {
     }
 
     private fun share(item: MilaDownload) {
-        val uri = DownloadRepository.fileUri(this, item) ?: return
+        val uri = MilaDownloadEngine.fileUri(this, item) ?: return
         runCatching {
             val send = Intent(Intent.ACTION_SEND).apply {
-                type = DownloadRepository.mimeType(item)
+                type = MilaDownloadEngine.mimeType(item)
                 putExtra(Intent.EXTRA_STREAM, uri)
                 addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
                 clipData = ClipData.newUri(contentResolver, item.title, uri)
@@ -454,7 +452,7 @@ class DownloadsActivity : MilaActivity() {
             requestPermissions(arrayOf(Manifest.permission.WRITE_EXTERNAL_STORAGE), STORAGE_PERMISSION_REQUEST)
             return
         }
-        runCatching { DownloadRepository.retry(this, item) }
+        runCatching { MilaDownloadEngine.retry(this, item) }
             .onSuccess { id ->
                 if (id == null) Toast.makeText(this, "Original download details are unavailable", Toast.LENGTH_SHORT).show()
                 else {
@@ -467,7 +465,7 @@ class DownloadsActivity : MilaActivity() {
 
     private fun confirmRemove(item: MilaDownload, title: String) {
         MilaSurfaceEngine.showConfirmDialog(this, palette, title, "Remove", destructive = true, cancelLabel = "Keep", onConfirm = {
-            DownloadRepository.remove(this, item.id)
+            MilaDownloadEngine.remove(this, item.id)
             refresh()
         })
     }
@@ -488,7 +486,7 @@ class DownloadsActivity : MilaActivity() {
                         Toast.makeText(this, "No completed downloads to remove", Toast.LENGTH_SHORT).show()
                     } else {
                         MilaSurfaceEngine.showConfirmDialog(this, palette, "Remove completed downloads?", "Remove",
-                            destructive = true, onConfirm = { DownloadRepository.removeCompleted(this, completed); refresh() })
+                            destructive = true, onConfirm = { MilaDownloadEngine.removeCompleted(this, completed); refresh() })
                     }
                 }, destructive = true, section = "Manage")
         )
@@ -514,7 +512,7 @@ class DownloadsActivity : MilaActivity() {
     }
 
     private fun launchInstaller(uri: Uri, name: String) {
-        val intent = Intent(Intent.ACTION_INSTALL_PACKAGE).apply {
+        val intent = Intent(Intent.ACTION_VIEW).apply {
             setDataAndType(uri, "application/vnd.android.package-archive")
             addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
             clipData = ClipData.newUri(contentResolver, name, uri)
@@ -578,6 +576,7 @@ class DownloadsActivity : MilaActivity() {
         main.removeCallbacks(poll)
         if (receiverRegistered) {
             runCatching { unregisterReceiver(receiver) }
+                .onFailure { android.util.Log.w("MilaBrowse", "Could not unregister the downloads receiver", it) }
             receiverRegistered = false
         }
         super.onPause()
@@ -590,15 +589,6 @@ class DownloadsActivity : MilaActivity() {
         super.onDestroy()
     }
 
-    private fun blend(base: Int, tint: Int, amount: Float): Int {
-        val a = amount.coerceIn(0f, 1f)
-        val inverse = 1f - a
-        return Color.rgb(
-            (Color.red(base) * inverse + Color.red(tint) * a).toInt().coerceIn(0, 255),
-            (Color.green(base) * inverse + Color.green(tint) * a).toInt().coerceIn(0, 255),
-            (Color.blue(base) * inverse + Color.blue(tint) * a).toInt().coerceIn(0, 255)
-        )
-    }
 
     private fun dp(value: Int) = UiKit.dp(this, value)
 }

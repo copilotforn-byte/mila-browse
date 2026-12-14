@@ -31,12 +31,10 @@ class SitePermissionsActivity : MilaActivity() {
     }
 
     private fun buildScreen() {
-        val root = LinearLayout(this).apply {
-            orientation = LinearLayout.VERTICAL
-            val inset = UiKit.contentInset(this@SitePermissionsActivity, 820)
-            setPadding(inset, UiKit.dp(this@SitePermissionsActivity, 8), inset, UiKit.dp(this@SitePermissionsActivity, 8))
-            setBackgroundColor(palette.background)
-        }
+        val root = UiKit.screenColumn(
+            this, palette, maxContentWidthDp = 820,
+            minInsetDp = MilaDesignTokens.Space.LG, topInsetDp = 8, bottomInsetDp = 8
+        )
         root.addView(MilaComponents.screenHeader(
             this, palette, "Site permissions", onBack = { finish() },
             actions = listOf(MilaComponents.HeaderAction(R.drawable.ic_delete_sweep,
@@ -74,7 +72,7 @@ class SitePermissionsActivity : MilaActivity() {
         }
 
         grouped.toSortedMap().forEach { (origin, entries) ->
-            content.addView(UiKit.text(this, origin, 14f, palette.text, true).apply {
+            content.addView(UiKit.text(this, origin, 14f, palette.material3Colors.onSurface, true).apply {
                 setPadding(UiKit.dp(this@SitePermissionsActivity, 4), UiKit.dp(this@SitePermissionsActivity, 15),
                     UiKit.dp(this@SitePermissionsActivity, 4), UiKit.dp(this@SitePermissionsActivity, 7))
             })
@@ -86,7 +84,7 @@ class SitePermissionsActivity : MilaActivity() {
                 val profile = pair.first
                 val entry = pair.second
                 if (index > 0) {
-                    card.addView(View(this).apply { setBackgroundColor(palette.outline) },
+                    card.addView(View(this).apply { setBackgroundColor(palette.material3Colors.outlineVariant) },
                         LinearLayout.LayoutParams(-1, UiKit.dp(this@SitePermissionsActivity, 1)))
                 }
                 val row = MilaComponents.settingsToggleRow(

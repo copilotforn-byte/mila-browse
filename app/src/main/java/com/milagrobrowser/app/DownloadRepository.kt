@@ -27,7 +27,7 @@ data class MilaDownload(
     val description: String
 ) {
     val progress: Int
-        get() = if (totalBytes > 0L) ((bytesDownloaded * 100L) / totalBytes).toInt().coerceIn(0, 100) else 0
+        get() = MilaDownloadEngine.progressPercent(bytesDownloaded, totalBytes)
 }
 
 object DownloadRepository {
@@ -270,6 +270,10 @@ object DownloadRepository {
         val file = metadataFile(context, id)
         runCatching {
             val json = JSONObject(file.openRead().bufferedReader().use { it.readText() })
+            // DownloadManager completion can arrive from the manifest receiver and
+            // from a foreground queue refresh. Avoid rewriting the same AtomicFile
+            // on every subsequent refresh once the retry-only cookie has been erased.
+            if (!MilaDownloadEngine.needsCredentialCleanup(json.optString("cookie"))) return
             json.put("cookie", "")
             writeMetadata(context, id, json)
         }.onFailure { android.util.Log.w("MilaBrowse", "Could not clear completed download credentials", it) }

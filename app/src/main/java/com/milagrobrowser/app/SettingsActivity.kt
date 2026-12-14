@@ -148,14 +148,10 @@ class SettingsActivity : MilaActivity() {
         if (selectedCategory !in categories()) selectedCategory = categories().first()
         if (!::root.isInitialized) {
             expandedSettingsLayout = MilaSettingsPolicy.useNavigationRail(resources.configuration.screenWidthDp)
-            root = LinearLayout(this).apply {
-                layoutTransition = null
-                clearAnimation()
-                orientation = LinearLayout.VERTICAL
-                setBackgroundColor(palette.background)
-                val inset = UiKit.contentInset(this@SettingsActivity, 1040)
-                setPadding(inset, dp(8), inset, dp(8))
-            }
+            root = UiKit.screenColumn(
+                this, palette, maxContentWidthDp = 1040,
+                minInsetDp = MilaDesignTokens.Space.LG, topInsetDp = 8, bottomInsetDp = 8
+            )
             val header = MilaComponents.screenHeader(
                 this, palette, if (isProfileMode) "Customize profile" else "Settings",
                 onBack = { navigateBack() },
@@ -184,7 +180,7 @@ class SettingsActivity : MilaActivity() {
                 layoutTransition = null
                 orientation = LinearLayout.VERTICAL
                 setPadding(0, dp(6), 0, dp(22))
-                setBackgroundColor(palette.background)
+                setBackgroundColor(palette.material3Colors.background)
             }
             settingsScroll.addView(contentHost)
             if (expandedSettingsLayout) {
@@ -227,7 +223,7 @@ class SettingsActivity : MilaActivity() {
             MilaWindowInsets.install(root, inset, dp(8), inset, dp(8))
             UiKit.quietTree(window.decorView)
         } else {
-            root.setBackgroundColor(palette.background)
+            root.setBackgroundColor(palette.material3Colors.background)
             settingsHeaderTitle.text = if (isProfileMode) "Customize profile" else "Settings"
         }
         renderCategoryPills()
@@ -311,7 +307,7 @@ class SettingsActivity : MilaActivity() {
             layoutTransition = null
             orientation = LinearLayout.VERTICAL
             setPadding(0, dp(6), 0, dp(22))
-            setBackgroundColor(palette.background)
+            setBackgroundColor(palette.material3Colors.background)
         }
         if (isProfileMode) buildProfileSettings(nextHost, selectedCategory)
         else buildAppSettings(nextHost, selectedCategory)
@@ -718,13 +714,13 @@ class SettingsActivity : MilaActivity() {
     private fun canManageSiteData(targetProfileId: String): Boolean {
         // Slot-backed profiles are opened in their own declared SiteDataSlotXX activity.
         // The launcher process can safely route to that activity; it must not read WebStorage here.
-        if (ProfileProcessSlots.isNativeProfile(this, targetProfileId)) return true
-        return ProfileProcessSlots.existingSlot(this, targetProfileId) != null
+        if (MilaProfileStorageEngine.isNamedBackend(this, targetProfileId)) return true
+        return MilaProfileStorageEngine.existingProcessSlot(this, targetProfileId) != null
     }
 
     private fun openSiteData(targetProfileId: String) {
-        val existingSlot = ProfileProcessSlots.existingSlot(this, targetProfileId)
-        val target = if (ProfileProcessSlots.isNativeProfile(this, targetProfileId)) {
+        val existingSlot = MilaProfileStorageEngine.existingProcessSlot(this, targetProfileId)
+        val target = if (MilaProfileStorageEngine.isNamedBackend(this, targetProfileId)) {
             Intent(this, SiteDataActivity::class.java)
         } else {
             val slot = existingSlot ?: run {
@@ -774,13 +770,13 @@ class SettingsActivity : MilaActivity() {
 
     private fun headerButton(symbol: String, description: String, action: () -> Unit): TextView = TextView(this).apply {
         text = symbol
-        textSize = MilaDesignSystem.scaledTextSize(this@SettingsActivity, if (symbol == "‹") 27f else 17f)
+        MilaTypographySystem.apply(this, this@SettingsActivity, if (symbol == "‹") 27f else 17f)
         minWidth = dp(44)
         minHeight = dp(44)
         gravity = Gravity.CENTER
-        setTextColor(palette.text)
+        setTextColor(palette.material3Colors.onSurface)
         contentDescription = description
-        background = UiKit.rippleBackground(this@SettingsActivity, palette, palette.surface, 13f, palette.outline)
+        background = UiKit.rippleBackground(this@SettingsActivity, palette, palette.material3Colors.surface, 13f, palette.material3Colors.outlineVariant)
         isClickable = true
         isFocusable = true
         UiKit.quiet(this)
@@ -817,8 +813,8 @@ class SettingsActivity : MilaActivity() {
     }
 
     private fun button(value: String, size: Float, action: () -> Unit) = TextView(this).apply {
-        text = value; textSize = MilaDesignSystem.scaledTextSize(this@SettingsActivity, size); gravity = Gravity.CENTER; setTextColor(palette.text)
-        background = UiKit.rippleBackground(this@SettingsActivity, palette, palette.field, 14f)
+        text = value; MilaTypographySystem.apply(this, this@SettingsActivity, size); gravity = Gravity.CENTER; setTextColor(palette.material3Colors.onSurface)
+        background = UiKit.rippleBackground(this@SettingsActivity, palette, palette.material3Colors.surfaceVariant, 14f)
         UiKit.quiet(this); setOnClickListener { action() }
     }
 
@@ -1422,9 +1418,9 @@ class SettingsActivity : MilaActivity() {
     }
 
     private fun styleInput(input: EditText) {
-        input.textSize = MilaDesignSystem.scaledTextSize(this@SettingsActivity, 15f)
-        input.setTextColor(palette.text)
-        input.setHintTextColor(palette.muted)
+        MilaTypographySystem.apply(input, this@SettingsActivity, 15f)
+        input.setTextColor(palette.material3Colors.onSurface)
+        input.setHintTextColor(palette.material3Colors.onSurfaceVariant)
         input.setPadding(dp(15), dp(12), dp(15), dp(12))
         input.background = UiKit.inputBackground(this, palette, 14f)
         input.backgroundTintList = android.content.res.ColorStateList.valueOf(Color.TRANSPARENT)
@@ -1489,12 +1485,18 @@ class SettingsActivity : MilaActivity() {
             if (profiles.isEmpty()) Toast.makeText(this, "No profile data to clear", Toast.LENGTH_SHORT).show()
             else {
                 val remaining = java.util.concurrent.atomic.AtomicInteger(profiles.size)
+                val allSucceeded = java.util.concurrent.atomic.AtomicBoolean(true)
                 profiles.forEach { profile ->
-                    app.clearProfileData(profile.id) {
+                    app.clearProfileData(profile.id, onResult = { success ->
+                        if (!success) allSucceeded.set(false)
                         if (remaining.decrementAndGet() == 0) runOnUiThread {
-                            Toast.makeText(this, "Browsing data cleared", Toast.LENGTH_SHORT).show()
+                            Toast.makeText(
+                                this,
+                                if (allSucceeded.get()) "Browsing data cleared" else "Some profile data could not be cleared",
+                                Toast.LENGTH_LONG
+                            ).show()
                         }
-                    }
+                    })
                 }
             }
         })
@@ -1503,16 +1505,23 @@ class SettingsActivity : MilaActivity() {
     private fun confirmClearProfile() {
         val id = profileId ?: return
         MilaSurfaceEngine.showConfirmDialog(this, palette, "Clear this profile?", "Clear", destructive = true, onConfirm = {
-            (application as MilaApplication).clearProfileData(id) {
-                runOnUiThread { Toast.makeText(this, "Profile data cleared", Toast.LENGTH_SHORT).show(); finish() }
-            }
+            (application as MilaApplication).clearProfileData(id, onResult = { success ->
+                runOnUiThread {
+                    if (success) {
+                        Toast.makeText(this, "Profile data cleared", Toast.LENGTH_SHORT).show()
+                        finish()
+                    } else {
+                        Toast.makeText(this, "Could not clear all profile data. Its storage assignment was kept.", Toast.LENGTH_LONG).show()
+                    }
+                }
+            })
         })
     }
 
     private fun confirmResetProfile() {
         MilaSurfaceEngine.showConfirmDialog(this, palette, "Reset settings?", "Reset", destructive = true, onConfirm = {
             val id = profileId ?: return@showConfirmDialog
-            Profiles.resetOptions(this, id)
+            BrowserSettingsEngine.resetProfile(this, id)
             profileOptions = BrowserSettingsEngine.readProfile(this, id)
             buildScreen()
         })

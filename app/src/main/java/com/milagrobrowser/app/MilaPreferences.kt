@@ -274,8 +274,10 @@ internal object MilaPreferences {
         }
 
         fun awaitPendingWrites() {
-            runCatching { writer.submit { Unit }.get() }
-                .onFailure { Log.e(TAG, "Could not flush pending preferences for $name", it) }
+            val failure = runCatching {
+                writer.submit(java.util.concurrent.Callable { true }).get()
+            }.exceptionOrNull()
+            if (failure != null) Log.e(TAG, "Could not flush pending preferences for $name", failure)
         }
 
         fun invalidateAll() {

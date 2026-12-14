@@ -1,0 +1,141 @@
+#!/usr/bin/env bash
+set -Eeuo pipefail
+
+PACKAGE_NAME="com.milagrobrowser.app"
+APK_PATH="${1:-artifacts/apk/app-debug.apk}"
+ARTIFACT_ROOT="artifacts"
+
+if [[ ! -f "$APK_PATH" ]]; then
+  echo "Debug APK not found: $APK_PATH" >&2
+  exit 2
+fi
+
+adb wait-for-device
+SDK_LEVEL="$(adb shell getprop ro.build.version.sdk | tr -d '\r')"
+ARTIFACT_DIR="$ARTIFACT_ROOT/emulator-api-$SDK_LEVEL"
+mkdir -p "$ARTIFACT_DIR"
+
+capture_evidence() {
+  local exit_code=$?
+  adb logcat -d -v threadtime > "$ARTIFACT_DIR/logcat.txt" 2>&1 || true
+  adb shell dumpsys activity activities > "$ARTIFACT_DIR/activities.txt" 2>&1 || true
+  adb shell dumpsys window windows > "$ARTIFACT_DIR/windows.txt" 2>&1 || true
+  adb shell ps -A > "$ARTIFACT_DIR/processes.txt" 2>&1 || true
+  adb shell getprop > "$ARTIFACT_DIR/device-properties.txt" 2>&1 || true
+  adb exec-out screencap -p > "$ARTIFACT_DIR/screenshot.png" 2>/dev/null || true
+  adb shell uiautomator dump /sdcard/mila-window.xml > "$ARTIFACT_DIR/uiautomator-dump.txt" 2>&1 || true
+  adb pull /sdcard/mila-window.xml "$ARTIFACT_DIR/window.xml" >/dev/null 2>&1 || true
+  if [[ "$exit_code" -ne 0 ]]; then
+    echo "Emulator smoke test failed with exit code $exit_code. Recent app crash records:" >&2
+    grep -nE 'FATAL EXCEPTION|ANR in com\.milagrobrowser\.app|Process: com\.milagrobrowser\.app.*has died|Fatal signal' "$ARTIFACT_DIR/logcat.txt" | tail -80 >&2 || true
+  fi
+  return "$exit_code"
+}
+trap capture_evidence EXIT
+
+case "$SDK_LEVEL" in
+  28|35) ;;
+  *) echo "Unexpected Android API level: $SDK_LEVEL" >&2; exit 3 ;;
+esac
+
+printf 'Android API: %s\n' "$SDK_LEVEL"
+adb shell settings put global window_animation_scale 0
+adb shell settings put global transition_animation_scale 0
+adb shell settings put global animator_duration_scale 0
+adb install -r "$APK_PATH"
+adb shell pm clear "$PACKAGE_NAME" >/dev/null
+adb logcat -c
+adb shell monkey -p "$PACKAGE_NAME" -c android.intent.category.LAUNCHER 1
+
+wait_for_resumed_activity() {
+  local expected_regex="$1"
+  local timeout_seconds="$2"
+  local resumed=""
+  for attempt in $(seq 1 "$timeout_seconds"); do
+    resumed="$(adb shell dumpsys activity activities | grep -E 'mResumedActivity|topResumedActivity' | grep -E "$expected_regex" | head -1 || true)"
+    if [[ -n "$resumed" ]]; then
+      printf '%s\n' "$resumed"
+      return 0
+    fi
+    sleep 1
+  done
+  return 1
+}
+
+MAIN_ACTIVITY="$(wait_for_resumed_activity "$PACKAGE_NAME/.*MainActivity" 45)" || {
+  echo "Mila Browse dashboard did not become the resumed activity." >&2
+  exit 10
+}
+echo "Dashboard launched: $MAIN_ACTIVITY"
+
+# Resolve a tappable control from the accessibility tree instead of assuming
+# fixed screen coordinates. This creates a real profile through the app UI.
+dump_accessibility_tree() {
+  adb shell uiautomator dump /sdcard/mila-window.xml >/dev/null
+  adb pull /sdcard/mila-window.xml "$ARTIFACT_DIR/current-window.xml" >/dev/null
+}
+
+find_node_center() {
+  local selector="$1"
+  python3 - "$ARTIFACT_DIR/current-window.xml" "$selector" <<'PY'
+import re
+import sys
+import xml.etree.ElementTree as ET
+
+path, selector = sys.argv[1:]
+root = ET.parse(path).getroot()
+nodes = list(root.iter("node"))
+match = None
+if selector == "new":
+    match = next((n for n in nodes if n.attrib.get("content-desc") == "New" and n.attrib.get("clickable") == "true"), None)
+elif selector == "edit":
+    fields = [n for n in nodes if n.attrib.get("class") == "android.widget.EditText"]
+    match = fields[-1] if fields else None
+elif selector == "create":
+    match = next((n for n in nodes if (n.attrib.get("text") == "Create" or n.attrib.get("content-desc") == "Create") and n.attrib.get("clickable") == "true"), None)
+if match is None:
+    print(f"Could not locate accessibility target: {selector}", file=sys.stderr)
+    print(ET.tostring(root, encoding="unicode")[:12000], file=sys.stderr)
+    sys.exit(4)
+bounds = match.attrib.get("bounds", "")
+coords = [int(v) for v in re.findall(r"-?\d+", bounds)]
+if len(coords) != 4:
+    raise SystemExit(f"Invalid bounds for {selector}: {bounds}")
+print((coords[0] + coords[2]) // 2, (coords[1] + coords[3]) // 2)
+PY
+}
+
+dump_accessibility_tree
+read -r NEW_X NEW_Y < <(find_node_center new)
+adb shell input tap "$NEW_X" "$NEW_Y"
+sleep 1
+dump_accessibility_tree
+read -r INPUT_X INPUT_Y < <(find_node_center edit)
+adb shell input tap "$INPUT_X" "$INPUT_Y"
+adb shell input text 'MilaCITest'
+adb shell input keyevent 4
+sleep 1
+dump_accessibility_tree
+read -r CREATE_X CREATE_Y < <(find_node_center create)
+adb shell input tap "$CREATE_X" "$CREATE_Y"
+
+PROFILE_ACTIVITY="$(wait_for_resumed_activity "$PACKAGE_NAME/.*(BrowserActivity|ProfileBrowserSlot[0-9][0-9]Activity)" 60)" || {
+  echo "A newly created profile did not open its browser activity." >&2
+  adb shell dumpsys activity activities | tail -160 >&2 || true
+  exit 11
+}
+echo "Profile browser opened: $PROFILE_ACTIVITY"
+
+adb logcat -d -v threadtime > "$ARTIFACT_DIR/live-logcat.txt"
+if ! grep -E 'Browser entry: profile=.*route=(NamedWebViewProfile|IsolatedProcess)' "$ARTIFACT_DIR/live-logcat.txt" >/dev/null; then
+  echo "No successful profile storage route was logged during browser entry." >&2
+  exit 12
+fi
+
+if adb logcat -d -v brief | grep -E 'FATAL EXCEPTION|ANR in com\.milagrobrowser\.app|Process: com\.milagrobrowser\.app.*has died|Fatal signal' >/dev/null; then
+  echo "Android reported an application crash or ANR during the profile launch smoke test." >&2
+  exit 13
+fi
+
+printf 'EMULATOR_SMOKE_OK api=%s package=%s\n' "$SDK_LEVEL" "$PACKAGE_NAME"
+echo "Profile creation and isolated browser launch passed."

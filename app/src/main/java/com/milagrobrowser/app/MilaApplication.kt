@@ -129,18 +129,14 @@ class MilaApplication : Application() {
     private val ownerLock = Any()
     private val sessionOwners = mutableListOf<WeakReference<ProfileSessionOwner>>()
     private val privateSessionOwners = mutableSetOf<ProfileSessionOwner>()
-    private val privateReadyCallbacks = mutableListOf<() -> Unit>()
+    private val privateReadyCallbacks = mutableListOf<(Boolean) -> Unit>()
     private var privateStoreReady = false
     private var privateStorePreparing = false
 
     /** True only in the default process and when the provider exposes AndroidX named profiles. */
     @android.annotation.SuppressLint("RequiresFeature")
-    fun supportsWebViewProfiles(): Boolean = !webViewProcess && runCatching {
-        // MULTI_PROFILE is the storage-isolation capability. MULTI_PROCESS is a
-        // separate renderer capability and must not gate access to existing profile
-        // stores, or an upgrade could strand a user's saved cookies in a new process.
-        WebViewFeature.isFeatureSupported(WebViewFeature.MULTI_PROFILE)
-    }.getOrDefault(false)
+    fun supportsWebViewProfiles(): Boolean = !webViewProcess &&
+        MilaProfileStorageEngine.supportsNamedProfiles()
 
     /** API 28+ has process/data-directory isolation as a provider-independent fallback. */
     fun supportsIsolatedProfiles(): Boolean = true
@@ -160,9 +156,9 @@ class MilaApplication : Application() {
     }
 
     /** All private windows share a dedicated private-only process and data directory. */
-    fun beginPrivateSession(owner: ProfileSessionOwner, onReady: () -> Unit) {
+    fun beginPrivateSession(owner: ProfileSessionOwner, onReady: (Boolean) -> Unit) {
         if (supportsWebViewProfiles()) {
-            onReady()
+            onReady(true)
             return
         }
         val shouldClear = synchronized(ownerLock) {
@@ -176,7 +172,7 @@ class MilaApplication : Application() {
             }
         }
         if (shouldClear) clearPrivateStoreAndNotify()
-        else if (synchronized(ownerLock) { privateStoreReady }) onReady()
+        else if (synchronized(ownerLock) { privateStoreReady }) onReady(true)
     }
 
     /** Clear the private partition only after its last private browser window closes. */
@@ -195,22 +191,26 @@ class MilaApplication : Application() {
                 } else false
             } else false
         }
-        if (shouldClear) clearPrivateStoreAndNotify(onComplete) else onComplete?.invoke()
+        if (shouldClear) clearPrivateStoreAndNotify { success -> if (success) onComplete?.invoke() }
+        else onComplete?.invoke()
     }
 
     fun clearPrivateSessionData(onComplete: (() -> Unit)? = null) {
-        clearDefaultBrowsingData { onComplete?.invoke() }
+        clearDefaultBrowsingData { success ->
+            if (success) onComplete?.invoke()
+            else android.util.Log.e("MilaBrowse", "Private browsing data could not be completely cleared")
+        }
     }
 
-    private fun clearPrivateStoreAndNotify(onComplete: (() -> Unit)? = null) {
-        clearDefaultBrowsingData {
+    private fun clearPrivateStoreAndNotify(onComplete: ((Boolean) -> Unit)? = null) {
+        clearDefaultBrowsingData { success ->
             val callbacks = synchronized(ownerLock) {
                 privateStorePreparing = false
-                privateStoreReady = true
+                privateStoreReady = success
                 privateReadyCallbacks.toList().also { privateReadyCallbacks.clear() }
             }
-            callbacks.forEach { callback -> callback() }
-            onComplete?.invoke()
+            callbacks.forEach { callback -> callback(success) }
+            onComplete?.invoke(success)
         }
     }
 
@@ -245,61 +245,110 @@ class MilaApplication : Application() {
         return runCatching {
             if (owners.isNotEmpty()) owners.forEach { it.clearBrowserCacheForProfile() }
             else {
-                ProfileStore.getInstance().getOrCreateProfile(profileId)
+                MilaProfileStorageEngine.namedProfile(this, profileId)
                 val probe = WebView(this)
                 try {
-                    WebViewCompat.setProfile(probe, profileId)
-                    check(WebViewCompat.getProfile(probe).name == profileId) { "WebView cache profile mismatch" }
-                    ProfileProcessSlots.markNativeProfile(this, profileId)
+                    MilaProfileStorageEngine.bindNamedProfile(probe, profileId)
+                    MilaProfileStorageEngine.markNamedBackend(this, profileId)
                     probe.clearCache(true)
                 } finally { probe.destroy() }
             }
         }.onFailure { android.util.Log.e("MilaBrowse", "Could not clear native website cache for $profileId", it) }.isSuccess
     }
 
-    /** Clears the default WebView store in the calling isolated process only. */
-    fun clearCurrentProcessProfileData(profileId: String, expectedSlot: Int, onComplete: () -> Unit) {
-        val processSlot = ProfileProcessSlots.currentProcessSlot()
-        if (processSlot == null || processSlot != expectedSlot) {
-            android.util.Log.e("MilaBrowse", "Refusing to clear the wrong WebView data directory for $profileId")
-            onComplete()
-            return
-        }
+    /** Release every live renderer before clearing its process-local website storage. */
+    private fun releaseProfileOwners(profileId: String): Boolean {
         val owners = synchronized(ownerLock) {
             sessionOwners.removeAll { it.get() == null }
             sessionOwners.mapNotNull { it.get() }.filter { it.profileSessionId == profileId }
         }
-        owners.forEach { owner -> runCatching { owner.releaseSessionsForDataClear() } }
+        var success = true
+        owners.forEach { owner ->
+            runCatching { owner.releaseSessionsForDataClear() }.onFailure { error ->
+                success = false
+                android.util.Log.e("MilaBrowse", "Could not release browser renderers for profile $profileId", error)
+            }
+        }
+        return success
+    }
+
+    /** Clears the default WebView store in the calling isolated process only. */
+    fun clearCurrentProcessProfileData(profileId: String, expectedSlot: Int, onComplete: (Boolean) -> Unit) {
+        val processSlot = ProfileProcessSlots.currentProcessSlot()
+        if (processSlot == null || processSlot != expectedSlot) {
+            android.util.Log.e("MilaBrowse", "Refusing to clear the wrong WebView data directory for $profileId")
+            onComplete(false)
+            return
+        }
+        if (!releaseProfileOwners(profileId)) {
+            onComplete(false)
+            return
+        }
         clearDefaultBrowsingData(onComplete)
     }
 
-    private fun clearDefaultBrowsingData(onComplete: () -> Unit) {
+    /**
+     * Delete DOM storage first, then remove cookies and flush them to disk. A failed
+     * WebStorage operation or cookie API call is reported as failure; callers retain
+     * the profile backend mapping and must not recycle that storage directory.
+     */
+    private fun clearStorageAndCookies(
+        storage: WebStorage,
+        cookies: CookieManager,
+        onComplete: (Boolean) -> Unit
+    ) {
         val completed = AtomicBoolean(false)
-        val finishOnce = { if (completed.compareAndSet(false, true)) onComplete() }
-        val clearCookies = {
-            val cookies = CookieManager.getInstance()
+        val finishOnce: (Boolean) -> Unit = { success ->
+            if (completed.compareAndSet(false, true)) onComplete(success)
+        }
+        val clearCookies: () -> Unit = {
             runCatching {
+                // The Boolean indicates whether any cookies existed, not whether the
+                // clear operation itself was accepted. A false result with an empty jar
+                // is valid; successful callback + flush is the completion contract.
                 cookies.removeAllCookies {
                     runCatching { cookies.flush() }
-                    finishOnce()
+                        .onSuccess { finishOnce(true) }
+                        .onFailure { error ->
+                            android.util.Log.e("MilaBrowse", "Could not flush cleared profile cookies", error)
+                            finishOnce(false)
+                        }
                 }
-            }.onFailure {
-                runCatching { cookies.removeAllCookie(); cookies.flush() }
-                finishOnce()
+            }.onFailure { error ->
+                android.util.Log.e("MilaBrowse", "Could not clear profile cookies", error)
+                finishOnce(false)
             }
         }
         runCatching {
-            val storage = WebStorage.getInstance()
             if (WebViewFeature.isFeatureSupported(WebViewFeature.DELETE_BROWSING_DATA)) {
                 WebStorageCompat.deleteBrowsingData(storage, Runnable { clearCookies() })
             } else {
                 storage.deleteAllData()
                 clearCookies()
             }
-        }.onFailure {
-            runCatching { WebStorage.getInstance().deleteAllData() }
-            clearCookies()
+        }.onFailure { error ->
+            android.util.Log.w("MilaBrowse", "Provider browsing-data deletion failed; trying its legacy storage clear", error)
+            runCatching { storage.deleteAllData() }
+                .onSuccess { clearCookies() }
+                .onFailure { fallbackError ->
+                    android.util.Log.e("MilaBrowse", "Could not clear profile WebStorage", fallbackError)
+                    finishOnce(false)
+                }
         }
+    }
+
+    private fun clearDefaultBrowsingData(onComplete: (Boolean) -> Unit) {
+        val storage = runCatching { WebStorage.getInstance() }.getOrElse { error ->
+            android.util.Log.e("MilaBrowse", "Could not access profile WebStorage", error)
+            onComplete(false)
+            return
+        }
+        val cookies = runCatching { CookieManager.getInstance() }.getOrElse { error ->
+            android.util.Log.e("MilaBrowse", "Could not access profile CookieManager", error)
+            onComplete(false)
+            return
+        }
+        clearStorageAndCookies(storage, cookies, onComplete)
     }
 
     /**
@@ -307,33 +356,16 @@ class MilaApplication : Application() {
      * inside that profile's own WebView process. CookieManager/WebStorage are process-local.
      */
     @android.annotation.SuppressLint("RequiresFeature")
-    private fun clearNativeWebViewProfile(profile: androidx.webkit.Profile, profileId: String, onComplete: (Boolean) -> Unit) {
-        val owners = synchronized(ownerLock) {
-            sessionOwners.removeAll { it.get() == null }
-            sessionOwners.mapNotNull { it.get() }.filter { it.profileSessionId == profileId }
+    private fun clearNativeWebViewProfile(
+        profile: androidx.webkit.Profile,
+        profileId: String,
+        onComplete: (Boolean) -> Unit
+    ) {
+        if (!releaseProfileOwners(profileId)) {
+            onComplete(false)
+            return
         }
-        owners.forEach { owner -> runCatching { owner.releaseSessionsForDataClear() } }
-        val done = AtomicBoolean(false)
-        val finish = { success: Boolean -> if (done.compareAndSet(false, true)) onComplete(success) }
-        runCatching {
-            val clearCookies = {
-                runCatching {
-                    profile.cookieManager.removeAllCookies {
-                        runCatching { profile.cookieManager.flush() }
-                        finish(true)
-                    }
-                }.onFailure { finish(false) }
-            }
-            if (WebViewFeature.isFeatureSupported(WebViewFeature.DELETE_BROWSING_DATA)) {
-                WebStorageCompat.deleteBrowsingData(profile.webStorage, Runnable { clearCookies() })
-            } else {
-                profile.webStorage.deleteAllData()
-                clearCookies()
-            }
-        }.onFailure {
-            android.util.Log.e("MilaBrowse", "Could not clear native WebView profile $profileId", it)
-            finish(false)
-        }
+        clearStorageAndCookies(profile.webStorage, profile.cookieManager, onComplete)
     }
 
     @android.annotation.SuppressLint("RequiresFeature")
@@ -342,42 +374,46 @@ class MilaApplication : Application() {
             onComplete(false)
             return
         }
-        val existingSlot = ProfileProcessSlots.existingSlot(this, profileId)
-        val nativeWasAssigned = ProfileProcessSlots.isNativeProfile(this, profileId)
         val nativeAvailable = supportsWebViewProfiles()
-        if (nativeWasAssigned && existingSlot != null) {
-            android.util.Log.e("MilaBrowse", "Profile $profileId has conflicting storage-backend records")
+        val route = runCatching {
+            MilaProfileStorageEngine.resolve(
+                existingSlot = MilaProfileStorageEngine.existingProcessSlot(this, profileId),
+                nativeWasAssigned = MilaProfileStorageEngine.isNamedBackend(this, profileId),
+                nativeAvailable = nativeAvailable
+            )
+        }.getOrElse { error ->
+            android.util.Log.e("MilaBrowse", "Refusing unsafe profile-data clear for $profileId", error)
             onComplete(false)
             return
         }
-        if (nativeWasAssigned && !nativeAvailable) {
-            android.util.Log.e("MilaBrowse", "Refusing to clear $profileId through a different storage backend")
-            onComplete(false)
-            return
-        }
-        // Once a profile uses AndroidX named storage, never fall back to a process
-        // slot on a transient API failure: that would clear a different cookie jar.
-        val nativeProfile = if (existingSlot == null && nativeAvailable) {
-            runCatching { ProfileStore.getInstance().getOrCreateProfile(profileId) }
-                .onFailure { android.util.Log.e("MilaBrowse", "Could not open native profile storage for $profileId", it) }
+        val nativeProfile = if (route === MilaProfileStorageEngine.Route.NamedWebViewProfile) {
+            runCatching { MilaProfileStorageEngine.namedProfile(this, profileId) }
+                .onFailure { android.util.Log.e("MilaBrowse", "Could not open named profile storage for $profileId", it) }
                 .getOrNull()
         } else null
-        if (nativeAvailable && existingSlot == null && nativeProfile == null) {
+        if (route === MilaProfileStorageEngine.Route.NamedWebViewProfile && nativeProfile == null) {
             onComplete(false)
             return
         }
         if (nativeProfile != null) {
-            ProfileProcessSlots.markNativeProfile(this, profileId)
+            MilaProfileStorageEngine.markNamedBackend(this, profileId)
             clearNativeWebViewProfile(nativeProfile, profileId, onComplete)
             return
         }
-        val slot = runCatching { existingSlot ?: ProfileProcessSlots.slotFor(this, profileId) }.getOrElse {
+        val processRoute = route as? MilaProfileStorageEngine.Route.IsolatedProcess
+            ?: run {
+                onComplete(false)
+                return
+            }
+        val slot = runCatching {
+            processRoute.existingSlot ?: MilaProfileStorageEngine.reserveProcessSlot(this, profileId)
+        }.getOrElse {
             android.util.Log.e("MilaBrowse", "Could not locate profile storage slot", it)
             onComplete(false)
             return
         }
         if (ProfileProcessSlots.currentProcessSlot() == slot) {
-            clearCurrentProcessProfileData(profileId, slot) { onComplete(true) }
+            clearCurrentProcessProfileData(profileId, slot, onComplete)
             return
         }
         val resultReceiver = object : ResultReceiver(Handler(Looper.getMainLooper())) {
@@ -397,47 +433,95 @@ class MilaApplication : Application() {
             }
     }
 
-    fun clearProfileData(profileId: String, onComplete: (() -> Unit)? = null) {
-        clearProfileDataInternal(profileId) { success ->
-            if (success) {
-                Profiles.clearHistory(this, profileId)
-                Profiles.clearSession(this, profileId)
-                onComplete?.invoke()
-            } else {
-                android.util.Log.e("MilaBrowse", "Profile data cleanup failed for $profileId")
-            }
+    fun clearProfileData(
+        profileId: String,
+        onComplete: (() -> Unit)? = null,
+        onResult: ((Boolean) -> Unit)? = null
+    ) {
+        clearProfileDataInternal(profileId) { storageCleared ->
+            val success = if (storageCleared) {
+                runCatching {
+                    Profiles.clearHistory(this, profileId)
+                    Profiles.clearSession(this, profileId)
+                }.onFailure { error ->
+                    android.util.Log.e("MilaBrowse", "Saved profile data cleanup failed for $profileId", error)
+                }.isSuccess
+            } else false
+            if (success) onComplete?.invoke()
+            else android.util.Log.e("MilaBrowse", "Profile data cleanup failed for $profileId")
+            onResult?.invoke(success)
         }
     }
 
     @android.annotation.SuppressLint("RequiresFeature")
-    fun deleteProfileData(profileId: String, onComplete: (() -> Unit)? = null) {
+    fun deleteProfileData(
+        profileId: String,
+        onComplete: (() -> Unit)? = null,
+        onResult: ((Boolean) -> Unit)? = null
+    ) {
         if (profileId.isBlank()) {
-            onComplete?.invoke()
+            onResult?.invoke(false)
             return
         }
-        clearProfileDataInternal(profileId) { success ->
-            if (!success) {
-                android.util.Log.e("MilaBrowse", "Refusing to release profile slot without wiping its browser data")
+        clearProfileDataInternal(profileId) { storageCleared ->
+            if (!storageCleared) {
+                android.util.Log.e("MilaBrowse", "Refusing to release profile storage after an incomplete wipe")
+                onResult?.invoke(false)
                 return@clearProfileDataInternal
             }
-            if (ProfileProcessSlots.isNativeProfile(this, profileId)) {
+
+            // Remove profile-local files before releasing the pinned WebView backend.
+            // On failure the profile remains visible and keeps its original assignment,
+            // so the owner can retry cleanup instead of silently creating a new store.
+            val localFilesRemoved = runCatching {
+                val offlineDirectory = File(filesDir, "Offline/$profileId")
+                val wallpaperDirectory = File(File(filesDir, "ProfileWallpapers"), profileId)
+                (!offlineDirectory.exists() || offlineDirectory.deleteRecursively()) &&
+                    (!wallpaperDirectory.exists() || wallpaperDirectory.deleteRecursively())
+            }.onFailure { error ->
+                android.util.Log.e("MilaBrowse", "Could not remove local profile files for $profileId", error)
+            }.getOrDefault(false)
+            if (!localFilesRemoved) {
+                onResult?.invoke(false)
+                return@clearProfileDataInternal
+            }
+
+            if (MilaProfileStorageEngine.isNamedBackend(this, profileId)) {
                 if (!supportsWebViewProfiles()) {
-                    android.util.Log.e("MilaBrowse", "Keeping native profile metadata because its storage provider is unavailable")
+                    android.util.Log.e("MilaBrowse", "Keeping named profile assignment because its provider is unavailable")
+                    onResult?.invoke(false)
                     return@clearProfileDataInternal
                 }
-                val removed = runCatching { ProfileStore.getInstance().deleteProfile(profileId); true }
-                    .onFailure { android.util.Log.w("MilaBrowse", "Native profile data was cleared but its WebView handle could not be deleted", it) }
-                    .getOrDefault(false)
-                // Keep the native-backend marker if the provider refuses deletion. Never
-                // let the same profile ID be reassigned to a different cookie directory.
-                if (removed) ProfileProcessSlots.release(this, profileId)
-            } else {
-                ProfileProcessSlots.release(this, profileId)
+                val removed = runCatching {
+                    MilaProfileStorageEngine.deleteNamedProfile(profileId)
+                    true
+                }.onFailure { error ->
+                    android.util.Log.e("MilaBrowse", "Could not delete cleared named WebView profile $profileId", error)
+                }.getOrDefault(false)
+                if (!removed) {
+                    // Keep visible metadata and the backend marker for a safe retry.
+                    onResult?.invoke(false)
+                    return@clearProfileDataInternal
+                }
             }
-            Profiles.removeMetadata(this, profileId)
-            File(filesDir, "Offline/$profileId").deleteRecursively()
-            File(File(filesDir, "ProfileWallpapers"), profileId).deleteRecursively()
+
+            val metadataRemoved = runCatching {
+                Profiles.removeMetadata(this, profileId)
+            }.onFailure { error ->
+                android.util.Log.e("MilaBrowse", "Could not remove profile metadata for $profileId", error)
+            }.isSuccess
+            if (!metadataRemoved) {
+                // Do not recycle the old storage mapping if metadata still references it.
+                onResult?.invoke(false)
+                return@clearProfileDataInternal
+            }
+
+            runCatching { MilaProfileStorageEngine.releaseBackend(this, profileId) }
+                .onFailure { error ->
+                    android.util.Log.e("MilaBrowse", "Profile was deleted but its empty backend reservation could not be released", error)
+                }
             onComplete?.invoke()
+            onResult?.invoke(true)
         }
     }
 
@@ -452,13 +536,13 @@ class MilaApplication : Application() {
             return
         }
         val nativeProfilesAvailable = supportsWebViewProfiles()
-        val pinnedNativeIds = profileIds.filter { ProfileProcessSlots.isNativeProfile(appContext, it) }
+        val pinnedNativeIds = profileIds.filter { MilaProfileStorageEngine.isNamedBackend(appContext, it) }
         val unsupportedNativeIds = if (nativeProfilesAvailable) emptyList() else pinnedNativeIds
         val nativeIds = if (nativeProfilesAvailable) {
-            profileIds.filter { ProfileProcessSlots.existingSlot(appContext, it) == null }
+            profileIds.filter { MilaProfileStorageEngine.existingProcessSlot(appContext, it) == null }
         } else emptyList()
         val fallbackIds = profileIds.filter { id ->
-            id !in pinnedNativeIds && (ProfileProcessSlots.existingSlot(appContext, id) != null || !nativeProfilesAvailable)
+            id !in pinnedNativeIds && (MilaProfileStorageEngine.existingProcessSlot(appContext, id) != null || !nativeProfilesAvailable)
         }
         var allSucceeded = unsupportedNativeIds.isEmpty()
 
@@ -468,8 +552,8 @@ class MilaApplication : Application() {
                 return
             }
             val profileId = fallbackIds[index]
-            val slot = ProfileProcessSlots.existingSlot(appContext, profileId)
-                ?: runCatching { ProfileProcessSlots.slotFor(appContext, profileId) }.getOrNull()
+            val slot = MilaProfileStorageEngine.existingProcessSlot(appContext, profileId)
+                ?: runCatching { MilaProfileStorageEngine.reserveProcessSlot(appContext, profileId) }.getOrNull()
             if (slot == null) {
                 allSucceeded = false
                 finishFallback(index + 1)

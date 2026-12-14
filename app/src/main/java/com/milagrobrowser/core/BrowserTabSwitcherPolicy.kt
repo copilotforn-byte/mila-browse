@@ -32,11 +32,7 @@ object BrowserTabSwitcherPolicy {
     fun sort(value: String): String = value.lowercase(Locale.ROOT).takeIf { it in sorts } ?: "recent"
 
     fun columns(layoutValue: String, availableWidthDp: Int): Int = when (layout(layoutValue)) {
-        "grid" -> when {
-            availableWidthDp >= 720 -> 3
-            availableWidthDp >= 350 -> 2
-            else -> 1
-        }
+        "grid" -> AdaptiveWindowPolicy.tabSwitcherColumns(availableWidthDp)
         else -> 1
     }
 

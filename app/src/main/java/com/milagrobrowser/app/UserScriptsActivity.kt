@@ -60,11 +60,10 @@ class UserScriptsActivity : MilaActivity() {
     }
 
     private fun buildScreen() {
-        root = LinearLayout(this).apply {
-            orientation = LinearLayout.VERTICAL
-            setBackgroundColor(palette.background)
-            setPadding(dp(16), dp(8), dp(16), dp(8))
-        }
+        root = UiKit.screenColumn(
+            this, palette, maxContentWidthDp = 920,
+            minInsetDp = MilaDesignTokens.Space.LG, topInsetDp = 8, bottomInsetDp = 8
+        )
         val scripts = UserScriptStore.all(this, profileId)
         root.addView(MilaComponents.screenHeader(
             this, palette, "Scripts", profileName(), onBack = { finish() },
@@ -110,7 +109,7 @@ class UserScriptsActivity : MilaActivity() {
                 UserScriptStore.toggle(this@UserScriptsActivity, profileId, script.id, checked)
                 render()
             }.apply {
-                background = UiKit.rippleBackground(this@UserScriptsActivity, palette, palette.surface, 15f, palette.outline)
+                background = UiKit.rippleBackground(this@UserScriptsActivity, palette, palette.material3Colors.surface, 15f, palette.material3Colors.outlineVariant)
                 setOnLongClickListener { showScriptActions(script); true }
             }
             list.addView(row, LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = dp(7) })
@@ -154,14 +153,14 @@ class UserScriptsActivity : MilaActivity() {
             minLines = 8
             maxLines = 12
             typeface = android.graphics.Typeface.MONOSPACE
-            textSize = MilaDesignSystem.scaledTextSize(this@UserScriptsActivity, 12f)
+            MilaTypographySystem.apply(this, this@UserScriptsActivity, 12f)
             isVerticalScrollBarEnabled = true
             setHorizontallyScrolling(false)
         }
         var enabledValue = current.enabled
         val enabledControl = MilaComponents.switchControl(this, palette, "Enabled", current.enabled) { enabledValue = it }
         listOf("Name", "Websites and @include patterns", "Excluded websites", "Run timing", "JavaScript").forEach {
-            panel.addView(UiKit.text(this, it, 12f, palette.muted, true).apply { setPadding(dp(2), dp(10), 0, dp(5)) })
+            panel.addView(UiKit.text(this, it, 12f, palette.material3Colors.onSurfaceVariant, true).apply { setPadding(dp(2), dp(10), 0, dp(5)) })
         }
         panel.addView(name, LinearLayout.LayoutParams(-1, dp(46)))
         panel.addView(matches, LinearLayout.LayoutParams(-1, dp(82)).apply { topMargin = dp(6) })
@@ -170,7 +169,7 @@ class UserScriptsActivity : MilaActivity() {
         panel.addView(code, LinearLayout.LayoutParams(-1, dp(190)).apply { topMargin = dp(6) })
         panel.addView(LinearLayout(this).apply {
             gravity = Gravity.CENTER_VERTICAL
-            addView(UiKit.text(this@UserScriptsActivity, "Enabled", 13f, palette.text, true), LinearLayout.LayoutParams(0, -2, 1f))
+            addView(UiKit.text(this@UserScriptsActivity, "Enabled", 13f, palette.material3Colors.onSurface, true), LinearLayout.LayoutParams(0, -2, 1f))
             addView(enabledControl, LinearLayout.LayoutParams(dp(58), UiKit.touchTargetDp(this@UserScriptsActivity, 48)))
         }.apply { setPadding(0, dp(10), 0, 0) })
         val scroll = ScrollView(this).apply { overScrollMode = View.OVER_SCROLL_NEVER; addView(panel) }
