@@ -104,8 +104,10 @@ jobs:
           disable-animations: true
           script: |
             set -euxo pipefail
-            APK="$(find build-output -type f -name '*.apk' -print -quit)"
-            test -n "$APK"
+            echo "GitHub workspace: $GITHUB_WORKSPACE"
+            ls -la "$GITHUB_WORKSPACE/build-output"
+            APK="$GITHUB_WORKSPACE/build-output/app-debug.apk"
+            test -s "$APK"
             adb install -r "$APK"
             adb shell am force-stop com.milagrobrowser.app
             adb shell monkey -p com.milagrobrowser.app 1
