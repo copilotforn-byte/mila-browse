@@ -424,7 +424,6 @@ open class BrowserActivity : MilaActivity(), ProfileSessionOwner {
     private fun buildBrowser() {
         adaptiveLayoutSpec = currentAdaptiveLayoutSpec()
         desktopTabsSignature = ""
-        val root = UiKit.screenRoot(this, palette)
         val enabledToolbarButtons = listOf("back", "forward", "tabs", "home", "new_tab")
             .filter { AppPrefs.bool(this, "toolbar_button_$it", true) }.toSet()
         val toolbarPlan = BrowserToolbarEngine.resolve(
@@ -533,23 +532,6 @@ open class BrowserActivity : MilaActivity(), ProfileSessionOwner {
         moreButton.setOnLongClickListener {
             if (moreTrigger() == "long_press" || moreTrigger() == "both") { showBrowserMenu(moreButton); true } else false
         }
-        // Top mode hosts the navigation controls beside the address field; use
-        // compact 34dp controls so the address bar still has useful width on phones.
-        val toolbarButtonSize = dp(when {
-            toolbarPlan.mode != "top" -> 40
-            MilaAdaptiveLayoutPolicy.isNarrowBrowser(resources.configuration.screenWidthDp) -> 32
-            else -> 34
-        })
-        val moreAtBottom = toolbarPlan.moreAtBottom
-
-        fun barButton(button: ImageView): View {
-            button.background = if (button === tabsButton) Color.TRANSPARENT.toDrawable()
-                else MilaSurfaceEngine.roundedSquare(this, palette.material3Colors.surface, 34)
-            val inset = dp(if (toolbarPlan.mode == "top") 4 else 8)
-            button.setPadding(inset, inset, inset, inset)
-            button.scaleType = ImageView.ScaleType.FIT_CENTER
-            return button
-        }
         val buttonByKey = mapOf(
             "back" to backButton,
             "forward" to forward,
@@ -557,98 +539,29 @@ open class BrowserActivity : MilaActivity(), ProfileSessionOwner {
             "home" to home,
             "new_tab" to newTab
         )
-        val topRow = LinearLayout(this).apply {
-            orientation = LinearLayout.HORIZONTAL
-            gravity = Gravity.CENTER_VERTICAL
-            setPadding(dp(if (toolbarPlan.mode == "top" && MilaAdaptiveLayoutPolicy.isNarrowBrowser(resources.configuration.screenWidthDp)) 5 else 8), dp(4),
-                dp(if (toolbarPlan.mode == "top" && MilaAdaptiveLayoutPolicy.isNarrowBrowser(resources.configuration.screenWidthDp)) 5 else 8), dp(4))
-            addView(profileMark, LinearLayout.LayoutParams(toolbarButtonSize, toolbarButtonSize).apply { rightMargin = dp(4) })
-            toolbarPlan.topButtons.filter { it == "back" || it == "forward" || it == "home" }.forEach { key ->
-                addView(barButton(buttonByKey.getValue(key)), LinearLayout.LayoutParams(toolbarButtonSize, toolbarButtonSize).apply { rightMargin = dp(2) })
-            }
-            addView(address, LinearLayout.LayoutParams(0, dp(40), 1f).apply {
-                leftMargin = dp(1)
-                rightMargin = dp(3)
-                width = 0
-            })
-            toolbarPlan.topButtons.filter { it == "tabs" || it == "new_tab" }.forEach { key ->
-                addView(barButton(buttonByKey.getValue(key)), LinearLayout.LayoutParams(toolbarButtonSize, toolbarButtonSize).apply { leftMargin = dp(2) })
-            }
-            if (!moreAtBottom) addView(barButton(moreButton), LinearLayout.LayoutParams(toolbarButtonSize, toolbarButtonSize).apply { leftMargin = dp(2) })
+        val loadingOverlay = if (!firstProfileDocumentVisible) createProfileLoadingOverlay() else null
+        val chrome = MilaBrowserChromeLayoutEngine.build(
+            activity = this,
+            palette = palette,
+            adaptiveLayoutSpec = adaptiveLayoutSpec,
+            toolbarPlan = toolbarPlan,
+            profileMark = profileMark,
+            address = address,
+            tabsButton = tabsButton,
+            navigationButtons = buttonByKey,
+            moreButton = moreButton,
+            loadingOverlay = loadingOverlay
+        )
+        desktopTabsHost = chrome.desktopTabsHost
+        progress = chrome.progress
+        webContainer = chrome.webContainer
+        if (loadingOverlay != null) {
+            profileLoadingContent = chrome.root
+            profileLoadingShell = chrome.shell
+            profileLoadingOverlay = loadingOverlay
         }
-
-        fun buildToolbarDock(items: List<View>): LinearLayout = LinearLayout(this).apply {
-            orientation = LinearLayout.HORIZONTAL
-            gravity = Gravity.CENTER
-            setPadding(dp(5), dp(3), dp(5), dp(3))
-            background = UiKit.shape(palette.material3Colors.surface, 16f, palette.material3Colors.outlineVariant, context = this@BrowserActivity)
-            items.forEach { item ->
-                if (item is ImageView) barButton(item)
-                addView(item, LinearLayout.LayoutParams(0, UiKit.touchTargetDp(this@BrowserActivity, 42, 44), 1f).apply {
-                    leftMargin = dp(2)
-                    rightMargin = dp(2)
-                })
-            }
-        }
-
-        // Navigation dock placement and More-button placement are independent.
-        // Moving the navigation dock to the top must not silently move a More
-        // button explicitly configured for the bottom (or make it disappear).
-        val navigationDockItems: List<View> = toolbarPlan.bottomButtons.mapNotNull(buttonByKey::get)
-        val topButtonBar = if (toolbarPlan.dockAtTop && navigationDockItems.isNotEmpty())
-            buildToolbarDock(navigationDockItems) else null
-        val bottomToolbarItems: List<View> =
-            (if (toolbarPlan.dockAtTop) emptyList() else navigationDockItems) +
-                if (moreAtBottom) listOf(moreButton) else emptyList()
-        val bottomButtonBar = if (bottomToolbarItems.isNotEmpty()) buildToolbarDock(bottomToolbarItems) else null
-
-        root.addView(topRow, LinearLayout.LayoutParams(-1, UiKit.touchTargetDp(this, if (toolbarPlan.mode == "top") 46 else 48)))
-        topButtonBar?.let { dock -> root.addView(dock, LinearLayout.LayoutParams(-1, UiKit.touchTargetDp(this, 50)).apply {
-            leftMargin = dp(8); rightMargin = dp(8); topMargin = dp(2); bottomMargin = dp(3)
-        }) }
-        desktopTabsHost = if (adaptiveLayoutSpec.showHorizontalTabStrip) {
-            val host = LinearLayout(this).apply {
-                orientation = LinearLayout.HORIZONTAL
-                gravity = Gravity.CENTER_VERTICAL
-                setPadding(dp(7), dp(3), dp(7), dp(3))
-            }
-            val scroller = android.widget.HorizontalScrollView(this).apply {
-                isHorizontalScrollBarEnabled = false
-                overScrollMode = View.OVER_SCROLL_NEVER
-                clipToPadding = false
-                addView(host, android.view.ViewGroup.LayoutParams(-2, -1))
-            }
-            root.addView(scroller, LinearLayout.LayoutParams(-1, dp(46)))
-            host
-        } else null
-
-        progress = ProgressBar(this, null, android.R.attr.progressBarStyleHorizontal).apply {
-            max = 100; progress = 0; isIndeterminate = false; visibility = View.GONE
-            progressTintList = android.content.res.ColorStateList.valueOf(palette.material3Colors.primary)
-        }
-        root.addView(progress, LinearLayout.LayoutParams(-1, dp(2)))
-        webContainer = FrameLayout(this).apply { setBackgroundColor(palette.material3Colors.background) }
-        root.addView(webContainer, LinearLayout.LayoutParams(-1, 0, 1f))
-        bottomButtonBar?.let { dock -> root.addView(dock, LinearLayout.LayoutParams(-1, UiKit.touchTargetDp(this, 50)).apply {
-            leftMargin = dp(8); rightMargin = dp(8); topMargin = dp(4); bottomMargin = dp(5)
-        }) }
-        val loading = !firstProfileDocumentVisible
-        val shell = FrameLayout(this).apply {
-            setBackgroundColor(if (loading) Color.TRANSPARENT else palette.material3Colors.background)
-        }
-        if (loading) {
-            root.alpha = 0f
-            profileLoadingContent = root
-            profileLoadingShell = shell
-        }
-        shell.addView(root, FrameLayout.LayoutParams(-1, -1))
-        if (loading) {
-            profileLoadingOverlay = createProfileLoadingOverlay().also { overlay ->
-                shell.addView(overlay, FrameLayout.LayoutParams(-1, -1))
-            }
-        }
-        setContentView(shell)
-        MilaWindowInsets.install(root)
+        setContentView(chrome.shell)
+        MilaWindowInsets.install(chrome.root)
         UiKit.quietTree(window.decorView)
         // Detach inactive WebViews from the previous toolbar/container hierarchy.
         // Their tab objects and renderer state remain in the profile list; only the
