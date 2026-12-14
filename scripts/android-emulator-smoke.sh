@@ -157,7 +157,7 @@ checks = {
     "profile identity": any(node.get("content-desc") == "MilaCITest" for node in nodes),
     "address field": any(node.get("class") == "android.widget.EditText" and node.get("text") == "Search or enter URL" for node in nodes),
     "back control": any(node.get("content-desc") == "Back" for node in nodes),
-    "tab counter": any(re.fullmatch(r"\\d+ open tabs", node.get("content-desc", "")) for node in nodes),
+    "tab counter": any(re.fullmatch(r"\d+ open tabs", node.get("content-desc", "")) for node in nodes),
     "new-tab control": any(node.get("content-desc") == "New tab" for node in nodes),
     "more menu": any(node.get("content-desc", "").startswith("More options") for node in nodes),
     "WebView viewport": any(node.get("class") == "android.webkit.WebView" for node in nodes),
