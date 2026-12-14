@@ -78,6 +78,21 @@ jobs:
           name: mila-browse-debug-apk
           path: build-output
 
+      - name: Enable KVM for hardware-accelerated emulator
+        run: |
+          if [ -c /dev/kvm ]; then
+            echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+            sudo udevadm control --reload-rules
+            sudo udevadm trigger --name-match=kvm
+            sudo chmod 666 /dev/kvm
+          fi
+          if [ ! -r /dev/kvm ] || [ ! -w /dev/kvm ]; then
+            echo "KVM unavailable; opting into Android Emulator TCG software mode."
+            echo "ANDROID_I_WANT_MY_TCG=yes" >> "$GITHUB_ENV"
+          else
+            echo "KVM is readable and writable; hardware acceleration is enabled."
+          fi
+
       - name: Boot emulator, install app and verify launch
         uses: reactivecircus/android-emulator-runner@v2
         with:
