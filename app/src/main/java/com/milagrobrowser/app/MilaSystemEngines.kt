@@ -1,5 +1,7 @@
 package com.milagrobrowser.app
 
+import com.milagrobrowser.core.*
+
 import androidx.core.view.ViewCompat
 import androidx.core.view.WindowInsetsCompat
 import android.app.Activity

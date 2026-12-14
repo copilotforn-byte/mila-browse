@@ -1,5 +1,7 @@
 package com.milagrobrowser.app
 
+import com.milagrobrowser.core.*
+
 private fun candidate(id: String, recency: Long, live: Boolean = true) =
     RendererTabCandidate(id, recency, live)
 

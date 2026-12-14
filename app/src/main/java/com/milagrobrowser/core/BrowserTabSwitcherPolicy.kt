@@ -1,9 +1,9 @@
-package com.milagrobrowser.app
+package com.milagrobrowser.core
 
 import java.util.Locale
 
 /** Pure presentation and ordering rules for the native tab switcher. */
-internal object BrowserTabSwitcherPolicy {
+object BrowserTabSwitcherPolicy {
     val layouts = listOf("grid", "list", "compact")
     val sorts = listOf("recent", "oldest", "title", "domain", "group")
 

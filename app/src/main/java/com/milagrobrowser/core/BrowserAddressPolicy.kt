@@ -1,9 +1,9 @@
-package com.milagrobrowser.app
+package com.milagrobrowser.core
 
 import java.net.URI
 
 /** Pure address-bar resolution and navigation-scheme policy. */
-internal object BrowserAddressPolicy {
+object BrowserAddressPolicy {
     private val explicitScheme = Regex("^[A-Za-z][A-Za-z0-9+.-]*:")
     private val domainLike = Regex(
         "^(?:[A-Za-z0-9](?:[A-Za-z0-9-]{0,61}[A-Za-z0-9])?\\.)+[A-Za-z]{2,}(?::[0-9]{1,5})?(?:[/?#].*)?$|^localhost(?::[0-9]{1,5})?(?:[/?#].*)?$",
@@ -53,7 +53,7 @@ internal object BrowserAddressPolicy {
 
 
 /** Search history/shortcut suggestions are opt-in, profile-scoped and never shown in Private. */
-internal object BrowserSuggestionPolicy {
+object BrowserSuggestionPolicy {
     fun shouldShow(enabled: Boolean, privateSession: Boolean, addressFocused: Boolean): Boolean =
         enabled && !privateSession && addressFocused
 }

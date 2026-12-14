@@ -1,5 +1,7 @@
 package com.milagrobrowser.app
 
+import com.milagrobrowser.core.*
+
 import android.webkit.WebView
 
 /**

@@ -1,5 +1,7 @@
 package com.milagrobrowser.app
 
+import com.milagrobrowser.core.*
+
 import androidx.core.content.edit
 import androidx.core.net.toUri
 import android.content.Context

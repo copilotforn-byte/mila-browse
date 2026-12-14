@@ -1,9 +1,9 @@
-package com.milagrobrowser.app
+package com.milagrobrowser.core
 
 import java.net.URLEncoder
 
 /** Supported search destinations. Custom URL templates are intentionally not exposed. */
-internal object SearchEngineCatalog {
+object SearchEngineCatalog {
     data class Engine(val id: String, val label: String)
 
     const val DEFAULT_ID = "google"

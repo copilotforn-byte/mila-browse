@@ -11,4 +11,12 @@ buildscript {
 
 plugins {
     id("com.android.application") version "9.4.1" apply false
+    id("com.android.library") version "9.4.1" apply false
+}
+
+
+tasks.register("verifyCorePolicies") {
+    group = "verification"
+    description = "Runs core and app-level browser regression checks."
+    dependsOn(":browser-core:verifyCorePolicies", ":app:verifyBrowserCorePolicies")
 }

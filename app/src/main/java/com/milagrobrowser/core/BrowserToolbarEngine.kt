@@ -1,7 +1,7 @@
-package com.milagrobrowser.app
+package com.milagrobrowser.core
 
 /** One source of truth for address-toolbar and navigation-dock placement. */
-internal object BrowserToolbarEngine {
+object BrowserToolbarEngine {
     data class Plan(
         val mode: String,
         val topButtons: List<String>,
@@ -53,7 +53,7 @@ internal object BrowserToolbarEngine {
     }
 }
 
-internal object BrowserTabLabelPolicy {
+object BrowserTabLabelPolicy {
     fun title(pageTitle: String, host: String, showAddress: Boolean): String =
         pageTitle.takeIf(String::isNotBlank) ?: if (showAddress) host.ifBlank { "New tab" } else "New tab"
 

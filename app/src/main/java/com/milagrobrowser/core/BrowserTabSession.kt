@@ -1,7 +1,7 @@
-package com.milagrobrowser.app
+package com.milagrobrowser.core
 
 /** Stable identity required by the tab-session model; deliberately contains no Android types. */
-internal interface BrowserTabIdentity {
+interface BrowserTabIdentity {
     val sessionId: String
 }
 
@@ -9,7 +9,7 @@ internal interface BrowserTabIdentity {
  * Owns one profile window's ordered tab set and selected-tab identity.
  * Generic tab identities keep membership/selection rules testable without WebView or Activity.
  */
-internal class BrowserTabSession<T : BrowserTabIdentity> {
+class BrowserTabSession<T : BrowserTabIdentity> {
     private val entries = mutableListOf<T>()
     val tabs: List<T> get() = entries
     var activeTab: T? = null

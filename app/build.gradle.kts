@@ -5,14 +5,14 @@ plugins {
 android {
     namespace = "com.milagrobrowser.app"
     compileSdk = 37
-    compileSdkMinor = 2
+    buildToolsVersion = "37.0.0"
 
     defaultConfig {
         applicationId = "com.milagrobrowser.app"
         minSdk = 28
         targetSdk = 37
-        versionCode = 112
-        versionName = "0.20.82"
+        versionCode = 113
+        versionName = "0.20.83"
     }
 
 

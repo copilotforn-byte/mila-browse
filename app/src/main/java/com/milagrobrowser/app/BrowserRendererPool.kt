@@ -1,5 +1,7 @@
 package com.milagrobrowser.app
 
+import com.milagrobrowser.core.*
+
 import android.webkit.WebView
 
 /** Owns renderer budgeting and lifecycle policy for the tabs in one browser process. */

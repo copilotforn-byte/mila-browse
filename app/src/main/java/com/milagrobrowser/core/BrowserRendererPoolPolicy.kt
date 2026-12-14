@@ -1,19 +1,19 @@
-package com.milagrobrowser.app
+package com.milagrobrowser.core
 
 /** The small, platform-independent part of renderer budgeting that can be regression-tested. */
-internal data class RendererTabCandidate(
+data class RendererTabCandidate(
     val tabId: String,
     val lastUsedAt: Long,
     val hasLiveView: Boolean
 )
 
-internal data class RendererPoolPlan(
+data class RendererPoolPlan(
     val warmBackgroundTabIds: Set<String>,
     val evictColdTabIds: Set<String>,
     val effectiveWarmLimit: Int
 )
 
-internal object BrowserRendererPoolPolicy {
+object BrowserRendererPoolPolicy {
     fun plan(
         tabs: List<RendererTabCandidate>,
         selectedTabId: String?,
@@ -42,13 +42,13 @@ internal object BrowserRendererPoolPolicy {
 }
 
 /** Explicit site blocks override both global popup preferences and transient gestures. */
-internal object BrowserPopupPolicy {
+object BrowserPopupPolicy {
     fun shouldAllow(siteDecision: Boolean?, globallyAllowed: Boolean, userGesture: Boolean): Boolean =
         siteDecision ?: (globallyAllowed || userGesture)
 }
 
 /** Maps Android trim callbacks to a warm-WebView budget without confusing UI-hidden with pressure. */
-internal object BrowserMemoryPolicy {
+object BrowserMemoryPolicy {
     private const val TRIM_MEMORY_RUNNING_LOW = 10
     private const val TRIM_MEMORY_RUNNING_CRITICAL = 15
     private const val TRIM_MEMORY_UI_HIDDEN = 20

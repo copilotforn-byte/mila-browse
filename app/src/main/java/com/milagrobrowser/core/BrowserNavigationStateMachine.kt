@@ -1,7 +1,7 @@
-package com.milagrobrowser.app
+package com.milagrobrowser.core
 
 /** Mutable navigation fields required by the state machine; no Android types are exposed. */
-internal interface BrowserNavigationRecord {
+interface BrowserNavigationRecord {
     var url: String
     var pendingUrl: String?
     var navigationEpoch: Long
@@ -17,13 +17,13 @@ internal interface BrowserNavigationRecord {
     var offlineFailedDescription: String?
 }
 
-internal enum class BrowserNavigationDestination { HOME, WEBSITE }
+enum class BrowserNavigationDestination { HOME, WEBSITE }
 
 /**
  * Owns the state transitions for one navigation record. WebView calls and UI updates stay
  * in the Android host; this class makes the ordering and invariants deterministic/testable.
  */
-internal class BrowserNavigationStateMachine(
+class BrowserNavigationStateMachine(
     private val homeAlias: String,
     private val homeAssetUrl: String,
     private val homeAssetPrefix: String
