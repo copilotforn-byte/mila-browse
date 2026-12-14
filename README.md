@@ -1,4 +1,31 @@
-# Mila Browse 0.20.67
+# Mila Browse 0.20.83
+
+> **Current repository baseline — 14 December 2026**  
+> Application version `0.20.83` (`versionCode` 113), minimum Android 9 / API 28, target SDK 37. The historical release notes below are retained for project context; they are not all claims about the current build.
+
+## Current source and verification
+
+The project remains the existing Mila Browse Android application; this repository does not replace it with a new browser implementation. The source and its assets are retained, while platform-independent browser policy types have been moved into the `com.milagrobrowser.core` package. Profile routing, named WebView profiles, process-isolated storage, cookies and existing profile data mappings were left in place by this source extraction.
+
+- `:app` builds the Android application.
+- `:browser-core` compiles the shared policy source and runs its focused JVM-side invariant checks. Its source path is a relative symlink to `app/src/main/java/com/milagrobrowser/core`, so keep the single source of truth there when moving or renaming those files.
+- `verifyCorePolicies` runs the core invariants and the app-level browser policy checks.
+- `local.properties` is intentionally not version-controlled; set `sdk.dir` locally or define `ANDROID_HOME` for your Android SDK.
+- Build output directories are excluded from Git. The repository contains source/resources and full Git history, not generated APKs or local signing keys.
+
+Build and verify with:
+
+```bash
+./gradlew verifyCorePolicies
+./gradlew :app:lintRelease
+./gradlew :app:assembleRelease
+```
+
+For the 0.20.83 source state, `:browser-core:verifyCorePolicies`, `:app:verifyBrowserCorePolicies`, `:app:lintRelease` and `:app:assembleRelease` completed successfully on 14 December 2026. The app release lint task reported no issues. Kotlin compiler warnings about deprecated Android APIs and unused results remain visible; they have not been globally suppressed. These checks do not substitute for installing the APK on Android hardware: no physical-device or emulator UI pass was available for this build.
+
+The core extraction is an incremental architecture step, not a claim that the entire browser UI has been decomposed. `BrowserActivity`, `SettingsActivity` and `MainActivity` still have substantial responsibilities and remain candidates for further careful extraction.
+
+---
 
 Mila Browse is a native Android browser built on the device's Android System WebView. The engine is supplied by Android / the installed WebView provider; Mila Browse does not bundle a second Chromium engine.
 
@@ -96,7 +123,7 @@ Some identity providers reject OAuth requests inside embedded WebViews. In parti
 ```
 
 - Application ID: `com.milagrobrowser.app`
-- Version: `0.20.67` (versionCode 97)
+- Version at this repository baseline: `0.20.83` (versionCode 113)
 - Minimum Android: 9 (API 28)
 
 ## Verification
