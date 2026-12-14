@@ -482,6 +482,10 @@ fun main() {
     check(!MilaProfileStorageEngine.mayFallbackFromUnassignedNamedProfile(
         nativeWasAssigned = false, existingSlot = null, namedProfileExists = true
     ))
+    check(!MilaProfileStorageEngine.namedProfileExists(emptyList(), "profile-a"))
+    check(MilaProfileStorageEngine.namedProfileExists(listOf("default", "profile-a"), "profile-a"))
+    check(!MilaProfileStorageEngine.namedProfileExists(listOf("profile-ab"), "profile-a"))
+    check(!MilaProfileStorageEngine.namedProfileExists(listOf("profile-a"), ""))
     run {
         check(MilaProfileStorageEngine.resolveBrowserEntry(
             privateSession = true, requestedSlot = -1, existingSlot = null,

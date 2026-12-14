@@ -105,12 +105,21 @@ internal object MilaProfileStorageEngine {
         }
     }
 
-    /** A conservative lookup: provider errors are treated as an existing named store. */
+    /**
+     * Check a profile name without materializing a Profile wrapper. Some WebView
+     * providers expose MULTI_PROFILE but return a broken boundary object from
+     * getProfile(); AndroidX then dereferences getName() while constructing the
+     * wrapper. The name list is the non-materializing source of truth.
+     */
+    internal fun namedProfileExists(profileNames: Collection<String>, profileId: String): Boolean =
+        profileId.isNotBlank() && profileId in profileNames
+
     @android.annotation.SuppressLint("RequiresFeature")
     fun hasNamedProfile(context: Context, profileId: String): Boolean {
         if (profileId.isBlank() || !supportsNamedProfiles()) return false
-        return runCatching { ProfileStore.getInstance().getProfile(profileId) != null }
-            .getOrDefault(true)
+        return runCatching {
+            namedProfileExists(ProfileStore.getInstance().getAllProfileNames(), profileId)
+        }.getOrDefault(true)
     }
 
     /**
@@ -127,7 +136,18 @@ internal object MilaProfileStorageEngine {
         return when (val route = resolve(existingSlot, nativeWasAssigned, nativeAvailable)) {
             Route.NamedWebViewProfile -> {
                 val store = ProfileStore.getInstance()
-                val namedProfileExisted = store.getProfile(profileId) != null
+                // getProfile() constructs an AndroidX Profile wrapper and can throw
+                // inside the provider boundary on otherwise feature-advertising WebView
+                // builds. getAllProfileNames() lets us prove whether this exact name
+                // already owns data without touching/constructing that wrapper.
+                val namedProfileExisted = runCatching {
+                    namedProfileExists(store.getAllProfileNames(), profileId)
+                }.getOrElse { error ->
+                    throw IllegalStateException(
+                        "The WebView provider could not verify existing named profiles. No storage backend was changed.",
+                        error
+                    )
+                }
                 val probeResult = runCatching {
                     namedProfile(context, profileId)
                     val probe = WebView(context)
@@ -141,7 +161,11 @@ internal object MilaProfileStorageEngine {
                     }
                 }
                 probeResult.exceptionOrNull()?.let { error ->
-                    if (nativeWasAssigned || namedProfileExisted) {
+                    if (!mayFallbackFromUnassignedNamedProfile(
+                            nativeWasAssigned = nativeWasAssigned,
+                            existingSlot = existingSlot,
+                            namedProfileExists = namedProfileExisted
+                        )) {
                         throw IllegalStateException(
                             "The existing named WebView profile could not be verified. Its cookie store was kept and no fallback was opened.",
                             error
