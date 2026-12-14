@@ -143,6 +143,32 @@ PROFILE_ACTIVITY="$(wait_for_resumed_activity "$PACKAGE_NAME/.*(BrowserActivity|
 }
 echo "Profile browser opened: $PROFILE_ACTIVITY"
 
+# Assert the extracted browser chrome and the WebView viewport are attached to
+# the profile Activity on both Android API levels.
+dump_accessibility_tree
+python3 - "$ARTIFACT_DIR/current-window.xml" <<'PY'
+import re
+import sys
+import xml.etree.ElementTree as ET
+
+root = ET.parse(sys.argv[1]).getroot()
+nodes = [node.attrib for node in root.iter("node")]
+checks = {
+    "profile identity": any(node.get("content-desc") == "MilaCITest" for node in nodes),
+    "address field": any(node.get("class") == "android.widget.EditText" and node.get("text") == "Search or enter URL" for node in nodes),
+    "back control": any(node.get("content-desc") == "Back" for node in nodes),
+    "tab counter": any(re.fullmatch(r"\\d+ open tabs", node.get("content-desc", "")) for node in nodes),
+    "new-tab control": any(node.get("content-desc") == "New tab" for node in nodes),
+    "more menu": any(node.get("content-desc", "").startswith("More options") for node in nodes),
+    "WebView viewport": any(node.get("class") == "android.webkit.WebView" for node in nodes),
+}
+for label, passed in checks.items():
+    print(("PASS" if passed else "FAIL") + " browser chrome: " + label)
+if not all(checks.values()):
+    print(ET.tostring(root, encoding="unicode")[:16000], file=sys.stderr)
+    raise SystemExit(14)
+PY
+
 adb logcat -d -v threadtime > "$ARTIFACT_DIR/live-logcat.txt"
 if ! grep -E 'Browser entry: profile=.*route=(NamedWebViewProfile|IsolatedProcess)' "$ARTIFACT_DIR/live-logcat.txt" >/dev/null; then
   echo "No successful profile storage route was logged during browser entry." >&2
