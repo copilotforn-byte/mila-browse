@@ -11,7 +11,7 @@ if [[ ! -f "$APK_PATH" ]]; then
 fi
 
 adb wait-for-device
-SDK_LEVEL="$(adb shell getprop ro.build.version.sdk | tr -d '\r')"
+SDK_LEVEL="$(adb shell getprop ro.build.version.sdk | tr -d '\\r')"
 ARTIFACT_DIR="$ARTIFACT_ROOT/emulator-api-$SDK_LEVEL"
 mkdir -p "$ARTIFACT_DIR"
 
@@ -27,7 +27,7 @@ capture_evidence() {
   adb pull /sdcard/mila-window.xml "$ARTIFACT_DIR/window.xml" >/dev/null 2>&1 || true
   if [[ "$exit_code" -ne 0 ]]; then
     echo "Emulator smoke test failed with exit code $exit_code. Recent app crash records:" >&2
-    grep -nE 'FATAL EXCEPTION|ANR in com\.milagrobrowser\.app|Process: com\.milagrobrowser\.app.*has died|Fatal signal' "$ARTIFACT_DIR/logcat.txt" | tail -80 >&2 || true
+    grep -nE 'FATAL EXCEPTION|ANR in com\\.milagrobrowser\\.app|Process: com\\.milagrobrowser\\.app.*has died|Fatal signal' "$ARTIFACT_DIR/logcat.txt" | tail -80 >&2 || true
   fi
   return "$exit_code"
 }
@@ -38,7 +38,7 @@ case "$SDK_LEVEL" in
   *) echo "Unexpected Android API level: $SDK_LEVEL" >&2; exit 3 ;;
 esac
 
-printf 'Android API: %s\n' "$SDK_LEVEL"
+printf 'Android API: %s\\n' "$SDK_LEVEL"
 adb shell settings put global window_animation_scale 0
 adb shell settings put global transition_animation_scale 0
 adb shell settings put global animator_duration_scale 0
@@ -54,7 +54,7 @@ wait_for_resumed_activity() {
   for attempt in $(seq 1 "$timeout_seconds"); do
     resumed="$(adb shell dumpsys activity activities | grep -E 'mResumedActivity|topResumedActivity' | grep -E "$expected_regex" | head -1 || true)"
     if [[ -n "$resumed" ]]; then
-      printf '%s\n' "$resumed"
+      printf '%s\\n' "$resumed"
       return 0
     fi
     sleep 1
@@ -68,11 +68,27 @@ MAIN_ACTIVITY="$(wait_for_resumed_activity "$PACKAGE_NAME/.*MainActivity" 45)" |
 }
 echo "Dashboard launched: $MAIN_ACTIVITY"
 
-# Resolve a tappable control from the accessibility tree instead of assuming
-# fixed screen coordinates. This creates a real profile through the app UI.
+# UIAutomator can briefly report a null accessibility root while Android 12+
+# is attaching the first app window. Retry until a fresh, complete hierarchy
+# arrives; never use a stale file left by an earlier attempt.
 dump_accessibility_tree() {
-  adb shell uiautomator dump /sdcard/mila-window.xml >/dev/null
-  adb pull /sdcard/mila-window.xml "$ARTIFACT_DIR/current-window.xml" >/dev/null
+  local attempt
+  local remote_path="/sdcard/mila-window.xml"
+  for attempt in $(seq 1 20); do
+    adb shell rm -f "$remote_path" >/dev/null 2>&1 || true
+    if adb shell uiautomator dump "$remote_path" >"$ARTIFACT_DIR/uiautomator-attempt-$attempt.txt" 2>&1 \
+      && adb shell test -s "$remote_path" >/dev/null 2>&1; then
+      if adb pull "$remote_path" "$ARTIFACT_DIR/current-window.xml" >/dev/null 2>&1 \
+        && grep -q '<hierarchy' "$ARTIFACT_DIR/current-window.xml"; then
+        return 0
+      fi
+    fi
+    sleep 1
+  done
+  echo "UIAutomator did not produce an accessibility hierarchy after 20 attempts." >&2
+  tail -40 "$ARTIFACT_DIR/uiautomator-attempt-$attempt.txt" >&2 || true
+  adb shell dumpsys activity activities | tail -100 >&2 || true
+  exit 5
 }
 
 find_node_center() {
@@ -98,13 +114,14 @@ if match is None:
     print(ET.tostring(root, encoding="unicode")[:12000], file=sys.stderr)
     sys.exit(4)
 bounds = match.attrib.get("bounds", "")
-coords = [int(v) for v in re.findall(r"-?\d+", bounds)]
+coords = [int(v) for v in re.findall(r"-?\\d+", bounds)]
 if len(coords) != 4:
     raise SystemExit(f"Invalid bounds for {selector}: {bounds}")
 print((coords[0] + coords[2]) // 2, (coords[1] + coords[3]) // 2)
 PY
 }
 
+sleep 2
 dump_accessibility_tree
 read -r NEW_X NEW_Y < <(find_node_center new)
 adb shell input tap "$NEW_X" "$NEW_Y"
@@ -132,10 +149,10 @@ if ! grep -E 'Browser entry: profile=.*route=(NamedWebViewProfile|IsolatedProces
   exit 12
 fi
 
-if adb logcat -d -v brief | grep -E 'FATAL EXCEPTION|ANR in com\.milagrobrowser\.app|Process: com\.milagrobrowser\.app.*has died|Fatal signal' >/dev/null; then
+if adb logcat -d -v brief | grep -E 'FATAL EXCEPTION|ANR in com\\.milagrobrowser\\.app|Process: com\\.milagrobrowser\\.app.*has died|Fatal signal' >/dev/null; then
   echo "Android reported an application crash or ANR during the profile launch smoke test." >&2
   exit 13
 fi
 
-printf 'EMULATOR_SMOKE_OK api=%s package=%s\n' "$SDK_LEVEL" "$PACKAGE_NAME"
+printf 'EMULATOR_SMOKE_OK api=%s package=%s\\n' "$SDK_LEVEL" "$PACKAGE_NAME"
 echo "Profile creation and isolated browser launch passed."
