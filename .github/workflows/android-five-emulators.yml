@@ -33,8 +33,15 @@ jobs:
           cmdline-tools-version: 12266719
           packages: platform-tools
 
-      - name: Install Android 37 build platform
-        run: sdkmanager --channel=3 --install "platforms;android-37" "build-tools;37.0.0" "platform-tools"
+      - name: Install Android 17 preview platform and Build Tools
+        run: |
+          sdkmanager --channel=3 --install "platforms;android-37.0" "build-tools;37.0.0" "platform-tools"
+          # Current API 37 preview package is installed as android-37.0;
+          # AGP 9.4.1 resolves compileSdk 37 from android-37.
+          if [ -d "$ANDROID_HOME/platforms/android-37.0" ] && [ ! -e "$ANDROID_HOME/platforms/android-37" ]; then
+            ln -s android-37.0 "$ANDROID_HOME/platforms/android-37"
+          fi
+          test -f "$ANDROID_HOME/platforms/android-37/android.jar"
 
       - name: Run policy checks, lint and assemble both APK variants
         run: |
