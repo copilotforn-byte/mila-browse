@@ -34,7 +34,7 @@ jobs:
           packages: platform-tools
 
       - name: Install Android 37 build platform
-        run: sdkmanager --install "platforms;android-37" "build-tools;37.0.0" "platform-tools"
+        run: sdkmanager --channel=3 --install "platforms;android-37" "build-tools;37.0.0" "platform-tools"
 
       - name: Run policy checks, lint and assemble both APK variants
         run: |
