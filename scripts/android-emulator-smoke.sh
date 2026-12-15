@@ -369,6 +369,7 @@ configure_profile_one_bottom_toolbar() {
     exit 31
   }
   sleep 1
+  dump_accessibility_tree
   if ! grep -q 'PROFILE_STORAGE_CHECK' "$ARTIFACT_DIR/current-window.xml"; then
     echo "Returning from Settings did not preserve the active profile page." >&2
     echo "Current accessibility tree:" >&2
