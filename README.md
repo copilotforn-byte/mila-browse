@@ -50,7 +50,7 @@ A profile is never declared isolated just because a feature flag is present: the
 - Per-profile tabs with preserved background WebViews and tab history. The selected tab and five recent background tabs remain warm while the browser is foregrounded; all WebViews owned by that browser window are paused when it leaves the foreground and resumed when it returns.
 - Download detection through WebView's `DownloadListener` and file transfer through Android `DownloadManager`.
 - Authenticated download requests use the active profile's cookie manager, user-agent and referer.
-- Arbitrary HTTPS and HTTP navigation are supported. HTTP is unencrypted; use HTTPS for sign-ins and sensitive activity. The emulator smoke suite checks real HTTP navigation and JavaScript against a local fixture.
+- Arbitrary HTTPS and HTTP navigation are supported. HTTP is unencrypted; use HTTPS for sign-ins and sensitive activity. The emulator smoke suite checks real HTTP navigation, JavaScript, and two-profile cookie/localStorage isolation across profile switching using a local fixture.
 - Download library with active/completed/failed filters, progress, open/install, share, retry, cancel and delete actions.
 - Filename parsing supports RFC 6266 `filename` and UTF-8 `filename*`, plus MIME-based extensions.
 

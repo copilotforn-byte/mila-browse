@@ -488,7 +488,8 @@ open class BrowserActivity : MilaActivity(), ProfileSessionOwner {
                 if (text.toString() != shown) setText(shown)
                 if (focused) setSelection(text.length)
             }
-            setOnClickListener { showAddressActions() }
+            // A normal tap should focus/select the address for typing. Copy, clear and
+            // select-all actions belong to the explicit long-press affordance.
             setOnLongClickListener { showAddressActions(); true }
             setOnEditorActionListener { _, actionId, event ->
                 val enter = event?.keyCode == KeyEvent.KEYCODE_ENTER && event.action == KeyEvent.ACTION_DOWN
