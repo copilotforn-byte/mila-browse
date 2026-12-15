@@ -195,7 +195,14 @@ elif selector == "tabs":
 elif selector == "done":
     match = next((n for n in nodes if n.attrib.get("text") == "Done" and n.attrib.get("clickable") == "true"), None)
 elif selector == "web-input":
-    match = next((n for n in nodes if n.attrib.get("content-desc") == "Web form input" or n.attrib.get("text") == "Type into webpage"), None)
+    # WebView form controls are exposed by WebView accessibility using their HTML
+    # resource-id and hint, not the parent label's text/content-description. Match
+    # those stable attributes across Android 12 and 16 WebView providers.
+    match = next((n for n in nodes if
+        n.attrib.get("resource-id") == "web-input" or
+        (n.attrib.get("class") == "android.widget.EditText" and n.attrib.get("hint") == "Web form input") or
+        n.attrib.get("content-desc") == "Web form input" or
+        n.attrib.get("text") == "Type into webpage"), None)
 elif selector == "second-page":
     match = next((n for n in nodes if n.attrib.get("text") == "Open second test page" or n.attrib.get("content-desc") == "Open second test page"), None)
 elif selector == "back":
