@@ -587,9 +587,13 @@ class MainActivity : MilaActivity() {
                     // tap here as a guarded fallback; return false so ViewGroup scrolling,
                     // pressed-state handling and the configured long-press callback remain intact.
                     if (!touchMoved && !longPressHandled && !tapDispatched) {
-                        tapDispatched = true
                         logProfileRoute("Dispatching direct ACTION_UP tap for ${profile.title}")
-                        tile.performClick()
+                        // Do not set tapDispatched here. The OnClickListener below owns
+                        // that transition; it marks the gesture consumed immediately
+                        // before dispatching the profile action. Setting it first makes
+                        // performClick() invoke a listener that rejects its own click.
+                        val delivered = tile.performClick()
+                        logProfileRoute("Direct ACTION_UP performClick delivered=$delivered for ${profile.title}")
                     }
                 }
                 android.view.MotionEvent.ACTION_CANCEL -> {
@@ -602,7 +606,10 @@ class MainActivity : MilaActivity() {
         tile.setOnClickListener {
             if (!tapDispatched && !longPressHandled) {
                 tapDispatched = true
+                logProfileRoute("Profile tile OnClickListener accepted ${profile.title}")
                 performProfileTileClick(profile, tile)
+            } else {
+                logProfileRoute("Ignored duplicate profile tile click for ${profile.title}; tapDispatched=$tapDispatched longPress=$longPressHandled")
             }
         }
         tile.setOnLongClickListener {

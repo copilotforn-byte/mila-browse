@@ -342,6 +342,12 @@ open_profile_tile() {
   adb shell input tap "$PROFILE_X" "$PROFILE_Y"
   wait_for_resumed_activity "$PACKAGE_NAME/.*(BrowserActivity|ProfileBrowserSlot[0-9][0-9]Activity)" 60 >/dev/null || {
     echo "Could not foreground the requested profile browser." >&2
+    echo "Recent Mila profile-routing events:" >&2
+    adb logcat -d -v threadtime -s MilaProfileRoute:I MilaProfileRoute:W MilaProfileRoute:E ActivityTaskManager:I AndroidRuntime:E | tail -180 >&2 || true
+    echo "Current ActivityTaskManager state:" >&2
+    adb shell dumpsys activity activities | tail -180 >&2 || true
+    echo "Current window focus:" >&2
+    adb shell dumpsys window windows | grep -E 'mCurrentFocus|mFocusedApp|mTopFullscreenOpaqueWindowState' | tail -20 >&2 || true
     exit 17
   }
 }
