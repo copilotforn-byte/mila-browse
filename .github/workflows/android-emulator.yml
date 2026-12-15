@@ -212,9 +212,7 @@ jobs:
             echo "Applying 0.20.85 with Android v3.0 legacy signer and v3.1 rotated signer"
             adb install -r artifacts/apk/MilaBrowse-0.20.85.apk
             echo "SIGNED_RELEASE_KEY_ROTATION_UPGRADE_OK api=$(adb shell getprop ro.build.version.sdk | tr -d '\\r')"
-            MILA_ARTIFACT_ROOT=artifacts/release \
-              MILA_EXPECT_PROFILE_CALLBACK_LOG=0 \
-              bash scripts/android-emulator-smoke.sh artifacts/apk/MilaBrowse-0.20.85.apk
+            env MILA_ARTIFACT_ROOT=artifacts/release MILA_EXPECT_PROFILE_CALLBACK_LOG=0 bash scripts/android-emulator-smoke.sh artifacts/apk/MilaBrowse-0.20.85.apk
 
       - name: Preserve signed release emulator evidence
         if: always()
