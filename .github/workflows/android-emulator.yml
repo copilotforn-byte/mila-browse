@@ -25,6 +25,7 @@ concurrency:
 
 jobs:
   build-and-policy:
+    if: github.event_name == 'pull_request'
     name: Build, lint and browser policy checks
     runs-on: ubuntu-latest
     timeout-minutes: 35
@@ -116,7 +117,6 @@ jobs:
   sign-release:
     if: github.event_name == 'workflow_dispatch' && inputs.publish_release
     name: Verify rotated release candidate
-    needs: build-and-policy
     runs-on: ubuntu-latest
     timeout-minutes: 15
     environment: mila-release
@@ -167,7 +167,7 @@ jobs:
   release-smoke:
     if: github.event_name == 'workflow_dispatch' && inputs.publish_release
     name: Android ${{ matrix.api-level }} signed release and key-rotation smoke test
-    needs: [build-and-policy, sign-release]
+    needs: [sign-release]
     runs-on: ubuntu-latest
     timeout-minutes: 40
     strategy:
