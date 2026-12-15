@@ -1107,8 +1107,8 @@ assert_toolbar_more_position bottom
 echo "PROFILE_TOOLBAR_RESTORE_AFTER_RESTART_OK api=$SDK_LEVEL"
 
 adb logcat -d -v threadtime > "$ARTIFACT_DIR/live-logcat.txt"
-if ! grep -E 'Browser entry: profile=.*route=(NamedWebViewProfile|IsolatedProcess)' "$ARTIFACT_DIR/live-logcat.txt" >/dev/null; then
-  echo "No successful profile storage route was logged during browser entry." >&2
+if ! grep -E 'Browser storage ready: profile=.*backend=(named|process-slot)' "$ARTIFACT_DIR/live-logcat.txt" >/dev/null; then
+  echo "No profile WebView storage backend reached its ready state during browser entry." >&2
   exit 12
 fi
 
