@@ -82,11 +82,20 @@ This is a working candidate, not a release acceptance declaration.
 - `:app:assembleDebug` and `:app:assembleRelease`: passed.
 - The local release output is **unsigned** (`app-release-unsigned.apk`); it is not a publishable install artifact. Debug APK build size is about 12 MB.
 
-### Outstanding acceptance gates
+### Acceptance status — API 31 / API 36 passed (commit `567bae2`)
 
-- Run this exact revision on API 31 (Android 12) and API 36 (Android 16) using the GitHub Actions Android emulators. The Box build host does not contain `adb` or an Android Emulator binary.
-- Resolve any failures found by those real UI/WebView smoke runs and rerun both API levels.
-- Review the resulting emulator screenshots/accessibility dumps for the reference toolbar proportions and compact tab previews. The original screenshot file was not present in the mounted project tree during this pass, so a side-by-side visual comparison is still pending.
-- Confirm device keyboard response on both emulators; the implementation uses the recommended AndroidX IME controller API, but a hard 1–100 ms latency cannot be guaranteed by app code or claimed without device measurements.
-- A production-signed release artifact requires the project's authorized release signing configuration and verification; do not distribute the unsigned release output.
-- Minimum API 28 / Android 9–10, OEM keyboards, Google sign-in, downloads and renderer recovery still require broader device coverage beyond the two requested emulator API levels.
+- Exact verified source revision: `567bae2da598c632ce2d7fe779907547a5329c8b`. CI run [49589287626](https://github.com/copilotforn-byte/mila-browse/actions/runs/49589287626) completed successfully.
+- The clean build, `:browser-core:verifyCorePolicies`, `:app:verifyBrowserCorePolicies`, release lint, debug APK assembly, release assembly and debug APK upload all passed.
+- Android 12 / API 31 job `152705253442` and Android 16 / API 36 job `152705253630` both passed the complete smoke suite and emitted `EMULATOR_SMOKE_OK`.
+- Device tests cover ChatGPT starter-profile launch; native chrome identity/address/tab controls; HTTP and JavaScript; webpage keyboard/input; Back/Forward; title preview; home and new-tab creation; and a two-profile cookie/localStorage isolation round trip.
+- The expanded settings checks prove that changing Profile 1 to a bottom button bar with bottom More placement leaves Profile 2 on the app-wide top defaults. Profile 1's active webpage remains alive when Settings opens, and its two bottom placements survive profile switching and a force-stop/relaunch.
+- The new-tab smoke test verifies the WebView home document title and a fresh profile-scoped `MilaHomeBridge` Quick Access data request. It does not depend on child text exposed by a particular WebView accessibility provider.
+- The final crash gate checks the Mila Browse process, not a separate Android `UiAutomation` service exception.
+
+### Remaining acceptance limits
+
+- The reference toolbar screenshot was not present in the mounted project tree; a pixel-by-pixel comparison has not been performed.
+- The suite confirms the system keyboard appears for a webpage input, but it does not claim a measured 1–100 ms response target. OEM IMEs and physical-device viewport behavior still require broader checks.
+- Android 9/10 physical-device compatibility, downloads end-to-end, renderer recovery under memory pressure, OEM keyboard variance and broader website compatibility remain outside this emulator suite.
+- Google restricts OAuth authorization in embedded WebViews. Mila Browse uses the supported system-browser flow for Google authorization; that flow does not share the isolated profile WebView cookie jar. No per-profile Google WebView OAuth session guarantee is claimed.
+- `assembleRelease` passed, but the release output remains unsigned because no authorized production signing configuration is present. The CI debug APK is what the emulator matrix installs; this is not yet a distributable production release.

@@ -298,11 +298,29 @@ The browser toolbar layout plan now exposes all Top-mode buttons and supports th
 - The local release APK is emitted as `app-release-unsigned.apk`; no production signing credentials/configuration were found, so it is not a distributable release. Debug APK is approximately 12 MB.
 - Android SDK repository metadata produced network-unreachable warnings on the Box host; builds used already-installed/cached SDK components and completed. Kotlin deprecation and unused-result warnings remain in legacy areas; Android lint tasks passed.
 
-### Acceptance status and limitations
+### Acceptance status and remaining limits
 
-- The local Box host has no `adb` or Android Emulator executable. Android 12 / API 31 and Android 16 / API 36 validation is delegated to the repository's GitHub Actions emulator matrix; it is **not recorded as passed until the jobs complete against this revision**.
-- The latest earlier emulator run on the pre-rebuild workflow (API 28 and API 35) failed the ChatGPT home-card check and the profile-isolation fixture's long marker input respectively. The current workflow now targets API 31 / API 36, uses shorter isolation markers, waits for exact address-bar entry, and adds the title-preview assertion. Those previous failures remain historical evidence, not proof that the new tests pass.
-- The reference toolbar screenshot was not present in the mounted project tree, so a pixel-by-pixel comparison has not been performed.
-- The keyboard is invoked using Android's recommended insets-controller path, but the requested 1–100 ms response target is not claimed without timing measurements on both devices. OEM IMEs and website-specific focus/viewport behavior still require emulator/handset evidence.
-- Android 9–10, OEM keyboard variance, full OAuth sign-in, download completion, renderer recovery under memory pressure and physical-device compatibility remain broader acceptance items.
-- Google restricts OAuth authorization in embedded WebViews; Mila Browse routes Google authorization through the supported system-browser flow. That flow does not share the profile's isolated WebView cookie jar, so the browser does not claim an impossible per-profile Google WebView session guarantee.
+- The exact API 31 / API 36 acceptance evidence is recorded in the following section, for commit `567bae2`; both required emulator suites passed on that revision.
+- The original reference toolbar screenshot was not present in the mounted project tree, so a pixel-by-pixel comparison has not been performed.
+- The keyboard suite verifies that the system keyboard becomes visible for webpage input, but it does not measure or claim a 1–100 ms response target. OEM IMEs and physical-device viewport behavior still need broader validation.
+- Android 9/10 physical-device compatibility, end-to-end downloads, renderer recovery under memory pressure, OEM keyboard variance and broader website compatibility remain outside the two-emulator acceptance suite.
+- Google restricts OAuth authorization in embedded WebViews. Mila Browse uses the supported system-browser flow for Google authorization; that flow does not share the isolated profile WebView cookie jar. No per-profile Google WebView OAuth session guarantee is claimed.
+- `assembleRelease` passed, but the release output remains unsigned because no authorized production signing configuration is present. The CI debug APK is the artifact installed by the emulator matrix; this is not yet a distributable production release.
+
+
+## 0.20.84 emulator acceptance — commit `567bae2` (2026-12-15)
+
+The rebuilt candidate has now passed the required API 31 / API 36 GitHub Actions matrix on the same source revision.
+
+- Source commit: `567bae2da598c632ce2d7fe779907547a5329c8b` on `rebuild/complete-ui-common-engine`.
+- CI run: [Android build and emulator checks #2](https://github.com/copilotforn-byte/mila-browse/actions/runs/49589287626); clean build, browser policy checks, Android debug/release lint, release assembly and debug APK upload all passed.
+- Android 12 / API 31 job `152705253442`: passed. Android 16 / API 36 job `152705253630`: passed. Both emitted `EMULATOR_SMOKE_OK`.
+- Both emulators passed the starter ChatGPT profile launch, browser chrome identity/address/tab controls, HTTP and JavaScript, webpage input and system keyboard visibility, Back/Forward, title-based tab preview, starter Quick Access and new-tab creation/home-data checks.
+- Both completed two-profile cookie and localStorage isolation checks. Profile 1 and Profile 2 values were verified independently, including an empty third-party/default profile store and the reverse profile-switching round trip.
+- Both completed `PROFILE_PAGE_PRESERVED_AFTER_SETTINGS_OK`: opening profile Settings and changing its toolbar did not discard the active webpage.
+- Per-profile toolbar scope was verified on both Android versions: Profile 1 selected a bottom navigation dock and bottom More button; Profile 2 retained the app-wide top defaults. Reopening Profile 1 restored its own bottom placement.
+- `PROFILE_TOOLBAR_RESTORE_AFTER_RESTART_OK` passed on both emulators after force-stopping and relaunching the app. The profile's layout and placement preferences remained saved.
+- The UI smoke harness now treats the WebView home page by its document title plus a fresh `MilaHomeBridge` profile Quick Access data request. This avoids relying on HTML child labels that Android 16's WebView accessibility provider does not expose even though the page is visibly rendered.
+- The final crash gate now identifies failures in `com.milagrobrowser.app` rather than treating a separate Android `UiAutomation` accessibility-service Binder exception as an application crash.
+
+This acceptance is limited to the automated API 31 and API 36 emulator matrix. It does not certify Android 9/10 physical devices, OEM keyboards, Google identity-provider sign-in, download completion, memory-pressure renderer recovery or the reference screenshot's pixel-level layout comparison. The release output remains unsigned because no authorized production signing configuration is present; the CI debug APK is the artifact installed by the emulator tests.
