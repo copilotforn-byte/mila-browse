@@ -52,6 +52,14 @@ jobs:
           if-no-files-found: error
           retention-days: 7
 
+      - name: Preserve minified release APK for matching-key signing
+        uses: actions/upload-artifact@v4
+        with:
+          name: mila-browse-release-unsigned
+          path: app/build/outputs/apk/release/app-release-unsigned.apk
+          if-no-files-found: error
+          retention-days: 7
+
   emulator-smoke:
     name: Android ${{ matrix.api-level }} emulator launch smoke test
     needs: build-and-policy
