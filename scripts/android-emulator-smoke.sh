@@ -1005,6 +1005,19 @@ assert_toolbar_home_position bottom
 assert_toolbar_more_position bottom
 echo "PROFILE_TOOLBAR_CUSTOMIZATION_SMOKE_OK api=$SDK_LEVEL"
 
+# Profile interface overrides are durable app data, not only activity state.
+adb shell am force-stop "$PACKAGE_NAME"
+sleep 1
+adb shell am start -n "$PACKAGE_NAME/.MainActivity" -f 0x10008000 >/dev/null
+wait_for_resumed_activity "$PACKAGE_NAME/.*MainActivity" 45 >/dev/null || {
+  echo "Mila Browse dashboard did not return after the process restart." >&2
+  exit 32
+}
+open_profile_tile profile-one
+assert_toolbar_home_position bottom
+assert_toolbar_more_position bottom
+echo "PROFILE_TOOLBAR_RESTORE_AFTER_RESTART_OK api=$SDK_LEVEL"
+
 adb logcat -d -v threadtime > "$ARTIFACT_DIR/live-logcat.txt"
 if ! grep -E 'Browser entry: profile=.*route=(NamedWebViewProfile|IsolatedProcess)' "$ARTIFACT_DIR/live-logcat.txt" >/dev/null; then
   echo "No successful profile storage route was logged during browser entry." >&2
