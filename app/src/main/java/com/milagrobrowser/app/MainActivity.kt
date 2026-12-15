@@ -423,9 +423,9 @@ class MainActivity : MilaActivity() {
             outlineProvider = android.view.ViewOutlineProvider.BACKGROUND
             clipToOutline = true
             isDuplicateParentStateEnabled = true
-            isClickable = false
+            isClickable = true
             isFocusable = false
-            isLongClickable = false
+            isLongClickable = true
             importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
             descendantFocusability = ViewGroup.FOCUS_AFTER_DESCENDANTS
         }
@@ -541,15 +541,29 @@ class MainActivity : MilaActivity() {
         icon.isFocusable = false
         icon.isLongClickable = false
 
-        // Child artwork is passive; the GridView owns item tap and long-press routing.
+        // The tile handles physical input and forwards it into the existing GridView
+        // item contract. ExploreByTouchHelper separately exposes one virtual node for
+        // TalkBack/UIAutomator, avoiding duplicate native and virtual accessibility items.
         tile.setTag(R.id.profile_tile_id, profile.id)
-        tile.isClickable = false
+        tile.isClickable = true
         tile.isFocusable = false
-        tile.isLongClickable = false
+        tile.isLongClickable = true
         tile.importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
         tile.contentDescription = null
-        tile.setOnClickListener(null)
-        tile.setOnLongClickListener(null)
+        tile.setOnClickListener {
+            val position = grid.getPositionForView(tile)
+            if (position != GridView.INVALID_POSITION && profileAdapter?.itemAt(position)?.id == profile.id) {
+                grid.performItemClick(tile, position, profile.id.hashCode().toLong())
+            }
+        }
+        tile.setOnLongClickListener {
+            val position = grid.getPositionForView(tile)
+            if (position == GridView.INVALID_POSITION || profileAdapter?.itemAt(position)?.id != profile.id) {
+                false
+            } else {
+                handleProfileLongPress(profile, tile)
+            }
+        }
     }
 
     private fun showProfileControlsMenu(anchor: View) {
