@@ -3,7 +3,7 @@ set -Eeuo pipefail
 
 PACKAGE_NAME="com.milagrobrowser.app"
 APK_PATH="${1:-artifacts/apk/app-debug.apk}"
-ARTIFACT_ROOT="artifacts"
+ARTIFACT_ROOT="${MILA_ARTIFACT_ROOT:-artifacts}"
 
 if [[ ! -f "$APK_PATH" ]]; then
   echo "Debug APK not found: $APK_PATH" >&2
