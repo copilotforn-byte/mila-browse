@@ -3,6 +3,9 @@ package com.milagrobrowser.app
 import androidx.core.graphics.drawable.toDrawable
 import androidx.core.graphics.toColorInt
 import androidx.core.net.toUri
+import androidx.core.view.ViewCompat
+import androidx.core.view.accessibility.AccessibilityNodeInfoCompat
+import androidx.customview.widget.ExploreByTouchHelper
 import androidx.webkit.ProfileStore
 import androidx.webkit.WebViewCompat
 import android.app.Activity
@@ -34,11 +37,14 @@ import android.webkit.WebView
 import android.view.inputmethod.InputMethodManager
 import java.io.File
 
-private class ProfileTileFrame(context: Context) : FrameLayout(context)
+private class ProfileTileFrame(context: Context) : FrameLayout(context) {
+    override fun performClick(): Boolean = super.performClick()
+}
 
 class MainActivity : MilaActivity() {
     private lateinit var grid: GridView
     private lateinit var profileSearch: EditText
+    private lateinit var profileGridAccessibility: ProfileGridAccessibilityHelper
     private var profileAdapter: ProfileAdapter? = null
     private lateinit var palette: Palette
     private var profileQuery = ""
@@ -59,6 +65,7 @@ class MainActivity : MilaActivity() {
     ).joinToString(":")
 
     override fun onCreate(savedInstanceState: Bundle?) {
+        Palette.migrateLegacySystemAccentIndex(this)
         val firstDashboard = (application as MilaApplication).consumeInitialLauncherTheme()
         val dark = Palette.isDarkMode(this)
         setTheme(
@@ -92,12 +99,13 @@ class MainActivity : MilaActivity() {
         val home = Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_HOME)
             .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
         runCatching { startActivity(home) }
+            .onFailure { android.util.Log.w("MilaBrowse", "Could not return the dashboard to the launcher", it) }
     }
 
 
-    override fun onNewIntent(intent: Intent?) {
+    override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
-        if (intent != null) setIntent(intent)
+        setIntent(intent)
     }
 
     override fun onResume() {
@@ -128,12 +136,11 @@ class MainActivity : MilaActivity() {
     }
 
     private fun buildScreen() {
-        val root = LinearLayout(this).apply {
-            orientation = LinearLayout.VERTICAL
-            background = dashboardBackground()
-            val inset = UiKit.contentInset(this@MainActivity, 1120, 18)
-            setPadding(inset, dp(12), inset, dp(12))
-        }
+        val root = UiKit.screenColumn(
+            this, palette, maxContentWidthDp = 1120,
+            minInsetDp = 18, topInsetDp = 12, bottomInsetDp = 12,
+            surfaceBackground = dashboardBackground()
+        )
         val top = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL }
         val logo = UiKit.brandLogo(this).apply {
             contentDescription = "Mila Browse contacts"
@@ -143,7 +150,7 @@ class MainActivity : MilaActivity() {
             setOnClickListener { showContactDetails() }
         }
         top.addView(logo, LinearLayout.LayoutParams(dp(MilaDesignTokens.Size.BRAND_LOGO_SIZE), dp(MilaDesignTokens.Size.BRAND_LOGO_SIZE)).apply { rightMargin = dp(7) })
-        top.addView(UiKit.text(this, "Mila Browse", 19f, palette.text, true).apply {
+        top.addView(UiKit.text(this, "Mila Browse", 19f, palette.material3Colors.onSurface, true).apply {
             maxLines = 1
             minimumWidth = dp(104)
             ellipsize = android.text.TextUtils.TruncateAt.END
@@ -153,18 +160,18 @@ class MainActivity : MilaActivity() {
             setOnClickListener { showContactDetails() }
         }, LinearLayout.LayoutParams(0, -2, 1f))
         val headerButtonSize = UiKit.touchTargetDp(this, 32)
-        top.addView(UiKit.iconButton(this, R.drawable.ic_incognito, palette, "Private browsing", 28, palette.surface) {
+        top.addView(UiKit.iconButton(this, R.drawable.ic_incognito, palette, "Private browsing", 28, palette.material3Colors.surface) {
             openPrivateSession()
         }.apply { layoutParams = LinearLayout.LayoutParams(headerButtonSize, headerButtonSize).apply { rightMargin = dp(4) } })
         lateinit var profileControlsButton: ImageView
         profileControlsButton = UiKit.iconButton(
-            this, R.drawable.ic_tune, palette, "Profile layout and sorting", 28, palette.surface
+            this, R.drawable.ic_tune, palette, "Profile layout and sorting", 28, palette.material3Colors.surface
         ) { showProfileControlsMenu(profileControlsButton) }
         profileControlsButton.layoutParams = LinearLayout.LayoutParams(headerButtonSize, headerButtonSize).apply {
             rightMargin = dp(4)
         }
         top.addView(profileControlsButton)
-        top.addView(UiKit.iconButton(this, R.drawable.ic_settings, palette, "Settings", 28, palette.surface) {
+        top.addView(UiKit.iconButton(this, R.drawable.ic_settings, palette, "Settings", 28, palette.material3Colors.surface) {
             startActivity(Intent(this, SettingsActivity::class.java))
             @Suppress("DEPRECATION")
             UiKit.applyActivityTransition(this)
@@ -200,8 +207,8 @@ class MainActivity : MilaActivity() {
             gravity = Gravity.CENTER_VERTICAL
             visibility = if (reorderMode) View.VISIBLE else View.GONE
             setPadding(dp(11), dp(5), dp(5), dp(5))
-            background = UiKit.shape(palette.accentSoft, 13f, palette.outline, context = this@MainActivity)
-            addView(UiKit.text(this@MainActivity, "Reorder profiles", 11.5f, palette.text, true),
+            background = UiKit.shape(palette.material3Colors.primaryContainer, 13f, palette.material3Colors.outlineVariant, context = this@MainActivity)
+            addView(UiKit.text(this@MainActivity, "Reorder profiles", 11.5f, palette.material3Colors.onSurface, true),
                 LinearLayout.LayoutParams(0, -2, 1f))
             addView(MilaComponents.actionButton(this@MainActivity, palette, "Done", true) {
                 reorderMode = false
@@ -229,32 +236,35 @@ class MainActivity : MilaActivity() {
             isFocusable = true
             isLongClickable = true
             selector = Color.TRANSPARENT.toDrawable()
-            isAnimationCacheEnabled = false
             layoutAnimation = null
         }
         profileAdapter = ProfileAdapter()
         grid.adapter = profileAdapter
+        grid.descendantFocusability = ViewGroup.FOCUS_AFTER_DESCENDANTS
         grid.setOnItemClickListener { _, _, position, _ ->
-            if (!reorderMode) profileAdapter?.itemAt(position)?.let(::openProfile)
+            if (!reorderMode) profileAdapter?.itemAt(position)?.let { profile ->
+                logProfileRoute("GridView item callback received for ${profile.title} at $position")
+                openProfile(profile)
+            }
         }
         grid.setOnItemLongClickListener { _, itemView, position, _ ->
             val profile = profileAdapter?.itemAt(position) ?: return@setOnItemLongClickListener false
             val tile = itemView as? ProfileTileFrame ?: return@setOnItemLongClickListener false
-            if (reorderMode) {
-                val payload = android.content.ClipData.newPlainText("Mila Browse profile", profile.id)
-                draggingProfileId = profile.id
-                dragOrderChanged = false
-                val started = tile.startDragAndDrop(payload, View.DragShadowBuilder(tile), profile.id, 0)
-                if (!started) draggingProfileId = null
-                true
-            } else {
-                when (AppPrefs.string(this, "profile_long_press_action", "menu")) {
-                    "open" -> { openProfile(profile); true }
-                    "off" -> true
-                    else -> { showProfileActions(profile, tile); true }
-                }
-            }
+            handleProfileLongPress(profile, tile)
         }
+        profileGridAccessibility = ProfileGridAccessibilityHelper(grid)
+        ViewCompat.setAccessibilityDelegate(grid, profileGridAccessibility)
+        grid.setOnScrollListener(object : android.widget.AbsListView.OnScrollListener {
+            override fun onScrollStateChanged(view: android.widget.AbsListView?, scrollState: Int) = Unit
+            override fun onScroll(
+                view: android.widget.AbsListView?,
+                firstVisibleItem: Int,
+                visibleItemCount: Int,
+                totalItemCount: Int
+            ) {
+                if (::profileGridAccessibility.isInitialized) profileGridAccessibility.invalidateRoot()
+            }
+        })
         grid.setOnDragListener { _, event ->
             fun dropPosition(): Int {
                 val direct = grid.pointToPosition(event.x.toInt(), event.y.toInt())
@@ -304,7 +314,10 @@ class MainActivity : MilaActivity() {
                             dragHoverOriginalBackground = candidate.background
                             val id = candidate.getTag(R.id.profile_tile_id) as? String
                             val targetProfile = id?.let { targetId -> Profiles.all(this).firstOrNull { it.id == targetId } }
-                            val targetPalette = targetProfile?.let { Palette.from(this, it.colorIndex) } ?: palette
+                            val targetPalette = targetProfile?.let { target ->
+                                val targetOptions = BrowserSettingsEngine.readProfile(this, target.id)
+                                Palette.from(this, target.colorIndex, targetOptions.gradientPreset, targetOptions.tintStrengthIndex)
+                            } ?: palette
                             candidate.background = UiKit.rippleBackground(this, targetPalette,
                                 targetPalette.accentSoft, 17f, targetPalette.accent)
                         }
@@ -374,6 +387,9 @@ class MainActivity : MilaActivity() {
 
     private fun renderProfiles(forceRebind: Boolean = false) {
         if (!::grid.isInitialized) return
+        // Seed the dedicated ChatGPT profile once, without ever reusing the legacy
+        // compatibility profile's hidden storage or changing existing user profiles.
+        MilaProfileCatalogEngine.ensureStarterChatGPTProfile(this)
         profileAdapter?.refresh(forceRebind)
     }
 
@@ -385,9 +401,11 @@ class MainActivity : MilaActivity() {
             if (!forceRebind && nextItems == items) return
             items = nextItems
             notifyDataSetChanged()
+            if (::profileGridAccessibility.isInitialized) profileGridAccessibility.invalidateRoot()
         }
         override fun getCount(): Int = items.size
         fun itemAt(position: Int): BrowserProfile? = items.getOrNull(position)
+        fun positionOf(profileId: String): Int = items.indexOfFirst { it.id == profileId }
         override fun getItem(position: Int): Any? = itemAt(position)
         override fun getItemId(position: Int): Long = items[position].id.hashCode().toLong()
         override fun getView(position: Int, convertView: View?, parent: android.view.ViewGroup): View {
@@ -406,7 +424,7 @@ class MainActivity : MilaActivity() {
         val style = layout.style
         val listStyle = layout.listStyle
         val iconSize = layout.iconSizeDp
-        val itemPalette = Palette.from(this, profile.colorIndex)
+        val itemPalette = Palette.from(this, profile.colorIndex, BrowserSettingsEngine.readProfile(this, profile.id).gradientPreset, BrowserSettingsEngine.readProfile(this, profile.id).tintStrengthIndex)
         val frame = ProfileTileFrame(this).apply {
             tag = "profile_tile:$style"
             minimumHeight = dp(layout.itemHeightDp)
@@ -415,9 +433,10 @@ class MainActivity : MilaActivity() {
             outlineProvider = android.view.ViewOutlineProvider.BACKGROUND
             clipToOutline = true
             isDuplicateParentStateEnabled = true
-            isClickable = false
+            isClickable = true
             isFocusable = false
-            isLongClickable = false
+            isLongClickable = true
+            importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
             descendantFocusability = ViewGroup.FOCUS_AFTER_DESCENDANTS
         }
         val row = LinearLayout(this).apply {
@@ -440,7 +459,7 @@ class MainActivity : MilaActivity() {
             isLongClickable = false
         }
         row.addView(icon, LinearLayout.LayoutParams(dp(iconSize), dp(iconSize)).apply { if (listStyle) rightMargin = dp(13) else bottomMargin = dp(if (style == "apps") 4 else 6) })
-        row.addView(UiKit.text(this, profile.title, layout.titleSizeSp, itemPalette.text, true).apply {
+        row.addView(UiKit.text(this, profile.title, layout.titleSizeSp, itemPalette.material3Colors.onSurface, true).apply {
             tag = "profile_title"; gravity = if (listStyle) Gravity.CENTER_VERTICAL else Gravity.CENTER
             textAlignment = if (listStyle) View.TEXT_ALIGNMENT_VIEW_START else View.TEXT_ALIGNMENT_CENTER
             includeFontPadding = false; maxLines = 1; ellipsize = android.text.TextUtils.TruncateAt.END
@@ -449,10 +468,11 @@ class MainActivity : MilaActivity() {
             isLongClickable = false
         }, LinearLayout.LayoutParams(if (listStyle) 0 else -1, -2, if (listStyle) 1f else 0f))
         frame.addView(row, FrameLayout.LayoutParams(-1, -1))
-        val dragHandle = ImageView(this).apply {
+        val dragHandle = UiKit.systemGlyph(
+            this, R.drawable.ic_drag_handle, itemPalette, MilaIconRole.CONTROL,
+            itemPalette.material3Colors.primary, "Drag to reorder"
+        ).apply {
             tag = "profile_drag_handle"
-            setImageResource(R.drawable.ic_drag_handle)
-            imageTintList = android.content.res.ColorStateList.valueOf(itemPalette.accent)
             background = MilaSurfaceEngine.iconTile(this@MainActivity, itemPalette, 22)
             setPadding(dp(3), dp(3), dp(3), dp(3))
             visibility = if (reorderMode) View.VISIBLE else View.GONE
@@ -472,7 +492,7 @@ class MainActivity : MilaActivity() {
         val style = layout.style
         val listStyle = layout.listStyle
         val iconSize = layout.iconSizeDp
-        val itemPalette = Palette.from(this, profile.colorIndex)
+        val itemPalette = Palette.from(this, profile.colorIndex, BrowserSettingsEngine.readProfile(this, profile.id).gradientPreset, BrowserSettingsEngine.readProfile(this, profile.id).tintStrengthIndex)
         tile.background = MilaSurfaceEngine.profileTileBackground(this, itemPalette, appsStyle = style == "apps")
         tile.foreground = MilaSurfaceEngine.profileTileForeground(this, itemPalette, appsStyle = style == "apps")
         tile.outlineProvider = android.view.ViewOutlineProvider.BACKGROUND
@@ -480,7 +500,7 @@ class MainActivity : MilaActivity() {
         tile.isDuplicateParentStateEnabled = true
         tile.findViewWithTag<ImageView>("profile_drag_handle")?.apply {
             visibility = if (reorderMode) View.VISIBLE else View.GONE
-            imageTintList = android.content.res.ColorStateList.valueOf(itemPalette.accent)
+            imageTintList = android.content.res.ColorStateList.valueOf(itemPalette.material3Colors.primary)
             background = MilaSurfaceEngine.iconTile(this@MainActivity, itemPalette, 22)
         }
         val row = tile.findViewWithTag<LinearLayout>("profile_content")
@@ -494,26 +514,28 @@ class MainActivity : MilaActivity() {
         icon.contentDescription = profile.iconTitle?.takeIf(String::isNotBlank) ?: "${profile.title} website icon"
         val vector = ProfileIconCatalog.vectorDrawable(profile.icon)
         if (vector != null) {
-            icon.setImageResource(vector)
-            icon.imageTintList = android.content.res.ColorStateList.valueOf(itemPalette.accent)
-            icon.scaleType = ImageView.ScaleType.CENTER_INSIDE
-            icon.setPadding(dp(8), dp(8), dp(8), dp(8))
+            UiKit.bindSystemGlyph(
+                icon, vector, itemPalette, MilaIconRole.APP_ARTWORK,
+                itemPalette.material3Colors.primary,
+                profile.iconTitle?.takeIf(String::isNotBlank) ?: profile.title + " icon",
+                contentPaddingDp = 8
+            )
             icon.setTag(R.id.profile_image_uri, profile.icon)
         } else {
             val source = profile.iconUri?.takeIf(String::isNotBlank) ?: ProfileIconCatalog.faviconUrl(profile.icon)
-            ProfileImageLoader.load(this, source, icon, placeholderTint = itemPalette.accent) { loaded ->
+            ProfileImageLoader.load(this, source, icon, placeholderTint = itemPalette.material3Colors.primary) { loaded ->
                 if (!loaded && icon.getTag(R.id.profile_image_uri) == source) {
-                    icon.setImageResource(R.drawable.ic_public)
-                    icon.imageTintList = android.content.res.ColorStateList.valueOf(itemPalette.accent)
-                    icon.scaleType = ImageView.ScaleType.CENTER_INSIDE
-                    icon.setPadding(dp(11), dp(11), dp(11), dp(11))
+                    UiKit.bindSystemGlyph(
+                        icon, R.drawable.ic_public, itemPalette, MilaIconRole.APP_ARTWORK,
+                        itemPalette.material3Colors.primary, "Website icon unavailable", contentPaddingDp = 11
+                    )
                 }
             }
         }
         val title = tile.findViewWithTag<TextView>("profile_title")?.apply {
             text = profile.title
-            setTextColor(itemPalette.text)
-            textSize = MilaDesignSystem.scaledTextSize(this@MainActivity, layout.titleSizeSp)
+            setTextColor(itemPalette.material3Colors.onSurface)
+            MilaTypographySystem.apply(this, this@MainActivity, layout.titleSizeSp, bold = true)
             gravity = if (listStyle) Gravity.CENTER_VERTICAL else Gravity.CENTER
             textAlignment = if (listStyle) View.TEXT_ALIGNMENT_VIEW_START else View.TEXT_ALIGNMENT_CENTER
             isClickable = false
@@ -529,13 +551,21 @@ class MainActivity : MilaActivity() {
         icon.isFocusable = false
         icon.isLongClickable = false
 
-        // Child artwork is passive; the GridView owns item tap and long-press routing.
+        // The tile handles physical input and forwards it into the existing GridView
+        // item contract. ExploreByTouchHelper separately exposes one virtual node for
+        // TalkBack/UIAutomator, avoiding duplicate native and virtual accessibility items.
         tile.setTag(R.id.profile_tile_id, profile.id)
+        // GridView is the sole owner of physical tap/long-press dispatch. Making
+        // recycled adapter children clickable as well creates two independent click
+        // paths (child.performClick and AdapterView.performItemClick); on some Android
+        // builds one physical tap then opens the same profile twice. Keep the tile
+        // passive and let GridView's item listeners own touch, while the virtual
+        // accessibility node below dispatches explicit TalkBack clicks.
         tile.isClickable = false
         tile.isFocusable = false
         tile.isLongClickable = false
-        tile.contentDescription = if (reorderMode) "Drag ${profile.title} to reorder profiles" else
-            "Open ${profile.title} profile. Long press for profile actions"
+        tile.importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
+        tile.contentDescription = null
     }
 
     private fun showProfileControlsMenu(anchor: View) {
@@ -632,13 +662,13 @@ class MainActivity : MilaActivity() {
             orientation = LinearLayout.VERTICAL
             setPadding(dp(18), dp(16), dp(18), dp(8))
         }
-        panel.addView(UiKit.text(this, "Contacts", 19f, palette.text, true))
+        panel.addView(UiKit.text(this, "Contacts", 19f, palette.material3Colors.onSurface, true))
         fun contactRow(iconId: Int, label: String, value: String, action: () -> Unit) {
             val row = LinearLayout(this).apply {
                 orientation = LinearLayout.HORIZONTAL
                 gravity = Gravity.CENTER_VERTICAL
                 setPadding(dp(12), dp(10), dp(12), dp(10))
-                background = UiKit.rippleBackground(this@MainActivity, palette, palette.field, 15f, palette.outline)
+                background = UiKit.rippleBackground(this@MainActivity, palette, palette.material3Colors.surfaceVariant, 15f, palette.material3Colors.outlineVariant)
                 isClickable = true
                 isFocusable = true
                 setOnClickListener { action() }
@@ -649,13 +679,12 @@ class MainActivity : MilaActivity() {
                     true
                 }
             }
-            val icon = ImageView(this).apply {
-                setImageResource(iconId)
-                imageTintList = android.content.res.ColorStateList.valueOf(palette.accent)
-                scaleType = ImageView.ScaleType.CENTER
-            }
+            val icon = UiKit.systemGlyph(
+                this, iconId, palette, MilaIconRole.FEATURE,
+                palette.material3Colors.primary, label
+            )
             row.addView(icon, LinearLayout.LayoutParams(dp(28), dp(28)).apply { rightMargin = dp(12) })
-            row.addView(UiKit.text(this, label, 14f, palette.text, true),
+            row.addView(UiKit.text(this, label, 14f, palette.material3Colors.onSurface, true),
                 LinearLayout.LayoutParams(0, -2, 1f))
             panel.addView(row, LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = dp(9) })
         }
@@ -678,17 +707,17 @@ class MainActivity : MilaActivity() {
             setPadding(dp(18), dp(14), dp(18), dp(6))
         }
         val heading = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL }
-        val symbol = ImageView(this).apply {
-            setImageResource(R.drawable.ic_add)
-            imageTintList = android.content.res.ColorStateList.valueOf(UiKit.onAccent(palette))
-            background = UiKit.shape(palette.accent, 14f, null, context = this@MainActivity)
+        val symbol = UiKit.systemGlyph(
+            this, R.drawable.ic_add, palette, MilaIconRole.CONTROL, palette.material3Colors.onPrimary, "New profile"
+        ).apply {
+            background = MilaSurfaceEngine.roundedSquare(this@MainActivity, palette.material3Colors.primary, 38)
             setPadding(dp(9), dp(9), dp(9), dp(9))
         }
         heading.addView(symbol, LinearLayout.LayoutParams(dp(38), dp(38)).apply { rightMargin = dp(11) })
-        heading.addView(UiKit.text(this, "New profile", 17f, palette.text, true))
+        heading.addView(UiKit.text(this, "New profile", 17f, palette.material3Colors.onSurface, true))
         panel.addView(heading, LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = dp(14) })
         val input = MilaComponents.searchField(this, palette, "Profile name").apply {
-            textSize = MilaDesignSystem.scaledTextSize(this@MainActivity, 15f)
+            MilaTypographySystem.apply(this, this@MainActivity, 15f)
             setPadding(dp(14), dp(11), dp(14), dp(11))
         }
         panel.addView(input, LinearLayout.LayoutParams(-1, dp(48)))
@@ -707,6 +736,140 @@ class MainActivity : MilaActivity() {
                 }
             }
         ), maxWidthDp = 380)
+    }
+
+    /**
+     * GridView exposes its recycled AdapterView children inconsistently across Android
+     * and System WebView/OEM combinations. Model the visible profile tiles as virtual
+     * accessibility children instead: this is the supported ExploreByTouchHelper path
+     * for custom/recycled drawing surfaces and keeps one stable, actionable node/card.
+     */
+    private inner class ProfileGridAccessibilityHelper(host: GridView) : ExploreByTouchHelper(host) {
+        override fun getVirtualViewAt(x: Float, y: Float): Int {
+            val position = grid.pointToPosition(x.toInt(), y.toInt())
+            return if (position == GridView.INVALID_POSITION || profileAdapter?.itemAt(position) == null) {
+                INVALID_ID
+            } else {
+                position + 1
+            }
+        }
+
+        override fun getVisibleVirtualViews(virtualViewIds: MutableList<Int>) {
+            val first = grid.firstVisiblePosition
+            for (offset in 0 until grid.childCount) {
+                val position = first + offset
+                if (profileAdapter?.itemAt(position) != null) virtualViewIds += position + 1
+            }
+        }
+
+        @Suppress("DEPRECATION") // ExploreByTouchHelper requires parent-relative bounds for virtual nodes.
+        override fun onPopulateNodeForVirtualView(
+            virtualViewId: Int,
+            node: AccessibilityNodeInfoCompat
+        ) {
+            val position = virtualViewId - 1
+            val profile = profileAdapter?.itemAt(position)
+            val child = grid.getChildAt(position - grid.firstVisiblePosition)
+            if (profile == null || child == null) {
+                node.contentDescription = "Profile unavailable"
+                node.isEnabled = false
+                return
+            }
+            node.className = android.widget.Button::class.java.name
+            node.text = profile.title
+            node.contentDescription = if (reorderMode) {
+                "Drag ${profile.title} to reorder profiles"
+            } else {
+                "Open ${profile.title} profile. Long press for profile actions"
+            }
+            node.isEnabled = child.isEnabled
+            node.isClickable = true
+            node.isLongClickable = true
+            node.addAction(AccessibilityNodeInfoCompat.ACTION_CLICK)
+            node.addAction(AccessibilityNodeInfoCompat.ACTION_LONG_CLICK)
+            node.setBoundsInParent(android.graphics.Rect(child.left, child.top, child.right, child.bottom))
+        }
+
+        override fun onPerformActionForVirtualView(
+            virtualViewId: Int,
+            action: Int,
+            arguments: Bundle?
+        ): Boolean {
+            val position = virtualViewId - 1
+            val profile = profileAdapter?.itemAt(position) ?: return false
+            val tile = grid.getChildAt(position - grid.firstVisiblePosition) as? ProfileTileFrame
+                ?: return false
+            return when (action) {
+                AccessibilityNodeInfoCompat.ACTION_CLICK -> {
+                    if (reorderMode) return false
+                    val handled = performProfileTileClick(profile, tile)
+                    if (handled) sendEventForVirtualView(
+                        virtualViewId,
+                        android.view.accessibility.AccessibilityEvent.TYPE_VIEW_CLICKED
+                    )
+                    handled
+                }
+                AccessibilityNodeInfoCompat.ACTION_LONG_CLICK -> {
+                    val handled = handleProfileLongPress(profile, tile)
+                    if (handled) sendEventForVirtualView(
+                        virtualViewId,
+                        android.view.accessibility.AccessibilityEvent.TYPE_VIEW_LONG_CLICKED
+                    )
+                    handled
+                }
+                else -> false
+            }
+        }
+    }
+
+    private fun logProfileRoute(message: String) {
+        if (applicationInfo.flags and android.content.pm.ApplicationInfo.FLAG_DEBUGGABLE != 0) {
+            android.util.Log.i("MilaProfileRoute", message)
+        }
+    }
+
+    /** Resolve a visible adapter row and verify it still owns the recycled view. */
+    private fun visibleProfileTilePosition(profileId: String, tile: ProfileTileFrame): Int {
+        val position = profileAdapter?.positionOf(profileId) ?: GridView.INVALID_POSITION
+        val childIndex = position - grid.firstVisiblePosition
+        if (position == GridView.INVALID_POSITION || childIndex !in 0 until grid.childCount) {
+            logProfileRoute("Profile tile $profileId is not visible: position=$position first=${grid.firstVisiblePosition} childIndex=$childIndex childCount=${grid.childCount}")
+            return GridView.INVALID_POSITION
+        }
+        val ownsView = grid.getChildAt(childIndex) === tile && profileAdapter?.itemAt(position)?.id == profileId
+        if (!ownsView) logProfileRoute("Profile tile $profileId no longer owns child index $childIndex")
+        return if (ownsView) position else GridView.INVALID_POSITION
+    }
+
+    /** Route the virtual accessibility click through GridView's single AdapterView callback. */
+    private fun performProfileTileClick(profile: BrowserProfile, tile: ProfileTileFrame): Boolean {
+        if (reorderMode) return false
+        val position = visibleProfileTilePosition(profile.id, tile)
+        if (position == GridView.INVALID_POSITION) {
+            android.util.Log.w("MilaProfileRoute", "Ignored stale click on a recycled profile tile")
+            return false
+        }
+        logProfileRoute("Dispatching profile tile click at adapter position $position")
+        val handled = grid.performItemClick(tile, position, profile.id.hashCode().toLong())
+        logProfileRoute("Profile tile click dispatched: $handled")
+        if (!handled) openProfile(profile)
+        return true
+    }
+
+    private fun handleProfileLongPress(profile: BrowserProfile, tile: ProfileTileFrame): Boolean {
+        if (reorderMode) {
+            val payload = android.content.ClipData.newPlainText("Mila Browse profile", profile.id)
+            draggingProfileId = profile.id
+            dragOrderChanged = false
+            val started = tile.startDragAndDrop(payload, View.DragShadowBuilder(tile), profile.id, 0)
+            if (!started) draggingProfileId = null
+            return true
+        }
+        return when (AppPrefs.string(this, "profile_long_press_action", "menu")) {
+            "open" -> { openProfile(profile); true }
+            "off" -> true
+            else -> { showProfileActions(profile, tile); true }
+        }
     }
 
     private fun showProfileActions(profile: BrowserProfile, anchor: View) {
@@ -737,7 +900,7 @@ class MainActivity : MilaActivity() {
             }, section = "Manage"),
             UiKit.FloatingMenuItem("Delete profile", R.drawable.ic_delete, action = { confirmDelete(profile) }, destructive = true, section = "Manage")
         )
-        val profilePalette = Palette.from(this, profile.colorIndex)
+        val profilePalette = Palette.from(this, profile.colorIndex, BrowserSettingsEngine.readProfile(this, profile.id).gradientPreset, BrowserSettingsEngine.readProfile(this, profile.id).tintStrengthIndex)
         val originalBackground = anchor.background?.constantState?.newDrawable(resources)?.mutate()
             ?: anchor.background
         anchor.background = MilaSurfaceEngine.profileTileHighlight(this, profilePalette)
@@ -784,22 +947,21 @@ class MainActivity : MilaActivity() {
             gravity = Gravity.CENTER_VERTICAL
             setPadding(0, 0, 0, dp(14))
         }
-        val mark = ImageView(this).apply {
-            setImageResource(R.drawable.ic_edit)
-            imageTintList = android.content.res.ColorStateList.valueOf(palette.accent)
-            background = UiKit.shape(palette.accentSoft, 12f, null, context = this@MainActivity)
-            scaleType = ImageView.ScaleType.FIT_CENTER
+        val mark = UiKit.systemGlyph(
+            this, R.drawable.ic_edit, palette, MilaIconRole.CONTROL, palette.material3Colors.primary, "Rename profile"
+        ).apply {
+            background = MilaSurfaceEngine.roundedSquare(this@MainActivity, palette.material3Colors.primaryContainer, 38)
             setPadding(dp(9), dp(9), dp(9), dp(9))
         }
         heading.addView(mark, LinearLayout.LayoutParams(dp(38), dp(38)).apply { rightMargin = dp(11) })
-        heading.addView(UiKit.text(this, "Rename profile", 17f, palette.text, true))
+        heading.addView(UiKit.text(this, "Rename profile", 17f, palette.material3Colors.onSurface, true))
         panel.addView(heading)
-        panel.addView(UiKit.text(this, "Profile name", 11f, palette.muted, true).apply {
+        panel.addView(UiKit.text(this, "Profile name", 11f, palette.material3Colors.onSurfaceVariant, true).apply {
             setPadding(dp(2), 0, dp(2), dp(6))
         })
         val field = MilaComponents.searchField(this, palette, "Profile name").apply {
             setText(profile.title)
-            textSize = MilaDesignSystem.scaledTextSize(this@MainActivity, 15f)
+            MilaTypographySystem.apply(this, this@MainActivity, 15f)
             setPadding(dp(14), dp(11), dp(14), dp(11))
             selectAll()
         }
@@ -821,7 +983,7 @@ class MainActivity : MilaActivity() {
     }
 
     private fun chooseProfileColour(profile: BrowserProfile, anchor: View) {
-        MilaSurfaceEngine.showPalette(this, anchor, Palette.from(this, profile.colorIndex), profile.colorIndex, title = "Profile accent") { index ->
+        MilaSurfaceEngine.showPalette(this, anchor, Palette.from(this, profile.colorIndex, BrowserSettingsEngine.readProfile(this, profile.id).gradientPreset, BrowserSettingsEngine.readProfile(this, profile.id).tintStrengthIndex), profile.colorIndex, title = "Profile accent") { index ->
             Profiles.setColor(this, profile.id, index)
             renderProfiles()
         }
@@ -835,13 +997,16 @@ class MainActivity : MilaActivity() {
             confirmLabel = "Delete",
             destructive = true,
             onConfirm = {
-                (application as MilaApplication).deleteProfileData(profile.id) {
+                (application as MilaApplication).deleteProfileData(profile.id, onResult = { success ->
                     runOnUiThread {
-                        Profiles.removeMetadata(this, profile.id)
-                        File(File(filesDir, "ProfileWallpapers"), profile.id).deleteRecursively()
-                        renderProfiles()
+                        if (success) renderProfiles()
+                        else Toast.makeText(
+                            this,
+                            "Profile data could not be fully removed. Its storage assignment was kept.",
+                            Toast.LENGTH_LONG
+                        ).show()
                     }
-                }
+                })
             }
         )
     }
@@ -865,6 +1030,7 @@ class MainActivity : MilaActivity() {
 
     @android.annotation.SuppressLint("RequiresFeature")
     private fun openProfile(profile: BrowserProfile) {
+        logProfileRoute("openProfile entered for ${profile.title}")
         if (!openingProfileIds.add(profile.id)) return
         val current = Profiles.all(this).firstOrNull { it.id == profile.id }
         if (current == null) {
@@ -874,54 +1040,31 @@ class MainActivity : MilaActivity() {
             return
         }
         val app = application as MilaApplication
+        logProfileRoute("Requesting WebView startup gate for ${current.title}")
         app.afterWebViewStartup {
+            logProfileRoute("WebView startup gate released for ${current.title}")
             runOnUiThread {
                 try {
                     if (isFinishing || isDestroyed) return@runOnUiThread
-                    val existingSlot = runCatching { ProfileProcessSlots.existingSlot(this, current.id) }
-                        .getOrElse { error ->
-                            Toast.makeText(this, error.message ?: "Profile storage unavailable", Toast.LENGTH_LONG).show()
-                            return@runOnUiThread
-                        }
-                    val nativeWasAssigned = ProfileProcessSlots.isNativeProfile(this, current.id)
                     val nativeAvailable = app.supportsWebViewProfiles()
-                    when (val route = ProfileStorageRoutingPolicy.resolve(
-                        existingSlot = existingSlot,
-                        nativeWasAssigned = nativeWasAssigned,
-                        nativeAvailable = nativeAvailable
-                    )) {
-                        ProfileStorageRoutingPolicy.Route.NamedWebViewProfile -> {
-                            val stored = ProfileStore.getInstance().getOrCreateProfile(current.id)
-                            check(stored.name == current.id) { "Profile storage assignment mismatch" }
-                            val probe = WebView(this)
-                            try {
-                                WebViewCompat.setProfile(probe, current.id)
-                                check(WebViewCompat.getProfile(probe).name == current.id) {
-                                    "WebView rejected this profile's storage partition"
-                                }
-                            } finally {
-                                runCatching { probe.stopLoading(); probe.destroy() }
-                            }
-                            if (!nativeWasAssigned) ProfileProcessSlots.markNativeProfile(this, current.id)
+                    when (val route = MilaProfileStorageEngine.assignForLaunch(this, current.id, nativeAvailable)) {
+                        MilaProfileStorageEngine.Route.NamedWebViewProfile ->
                             launchProfileTask(current, nativeProfile = true, slot = null)
-                        }
-                        is ProfileStorageRoutingPolicy.Route.IsolatedProcess -> {
-                            val slot = route.existingSlot ?: ProfileProcessSlots.slotFor(this, current.id)
-                            launchProfileTask(current, nativeProfile = false, slot = slot)
-                        }
+                        is MilaProfileStorageEngine.Route.IsolatedProcess ->
+                            launchProfileTask(current, nativeProfile = false, slot = requireNotNull(route.existingSlot))
                     }
                 } catch (error: Exception) {
                     android.util.Log.e("MilaProfileRoute", "Could not launch profile ${current.id}", error)
                     val safeFallback = runCatching {
-                        !ProfileProcessSlots.isNativeProfile(this, current.id) &&
-                            ProfileStorageRoutingPolicy.mayFallbackFromUnassignedNamedProfile(
-                                nativeWasAssigned = false,
-                                existingSlot = ProfileProcessSlots.existingSlot(this, current.id)
-                            )
+                        MilaProfileStorageEngine.mayFallbackFromUnassignedNamedProfile(
+                            nativeWasAssigned = MilaProfileStorageEngine.isNamedBackend(this, current.id),
+                            existingSlot = MilaProfileStorageEngine.existingProcessSlot(this, current.id),
+                            namedProfileExists = MilaProfileStorageEngine.hasNamedProfile(this, current.id)
+                        )
                     }.getOrDefault(false)
                     if (safeFallback) {
                         runCatching {
-                            val slot = ProfileProcessSlots.slotFor(this, current.id)
+                            val slot = MilaProfileStorageEngine.reserveProcessSlot(this, current.id)
                             launchProfileTask(current, nativeProfile = false, slot = slot)
                         }.onFailure { fallback ->
                             Toast.makeText(this, fallback.message ?: "Could not open profile", Toast.LENGTH_LONG).show()
@@ -1002,15 +1145,6 @@ class MainActivity : MilaActivity() {
         return MilaWallpaperEngine.nativeBackground(this, palette, wallpaper)
     }
 
-    private fun blendProfileColor(base: Int, tint: Int, amount: Float): Int {
-        val ratio = amount.coerceIn(0f, 1f)
-        val inverse = 1f - ratio
-        return Color.rgb(
-            (Color.red(base) * inverse + Color.red(tint) * ratio).toInt(),
-            (Color.green(base) * inverse + Color.green(tint) * ratio).toInt(),
-            (Color.blue(base) * inverse + Color.blue(tint) * ratio).toInt()
-        )
-    }
 
     private fun dp(value: Int) = UiKit.dp(this, value)
 }

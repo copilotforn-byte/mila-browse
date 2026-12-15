@@ -19,13 +19,13 @@ class FlatIllustrationDrawable(
     private val seed: String,
     palette: Palette
 ) : Drawable() {
-    private val primary = palette.accent
-    private val secondary = palette.secondaryAccent
-    private val tertiary = palette.accentEnd
-    private val paper = if (palette.isDark) blend(palette.surface, Color.WHITE, 0.16f)
-        else blend(palette.surface, Color.WHITE, 0.72f)
-    private val shade = if (palette.isDark) blend(palette.surface, Color.BLACK, 0.12f)
-        else blend(palette.surface, Color.BLACK, 0.08f)
+    private val primary = palette.material3Colors.primary
+    private val secondary = palette.material3Colors.secondary
+    private val tertiary = palette.material3Colors.tertiary
+    private val paper = if (palette.isDark) MilaColorEngine.blend(palette.material3Colors.surfaceContainer, Color.WHITE, 0.16f)
+        else MilaColorEngine.blend(palette.material3Colors.surfaceContainer, Color.WHITE, 0.72f)
+    private val shade = if (palette.isDark) MilaColorEngine.blend(palette.material3Colors.surfaceContainer, Color.BLACK, 0.12f)
+        else MilaColorEngine.blend(palette.material3Colors.surfaceContainer, Color.BLACK, 0.08f)
     private val motif = Math.floorMod(seed.lowercase().hashCode(), 8)
     private val fill = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.FILL }
     private val stroke = Paint(Paint.ANTI_ALIAS_FLAG).apply {
@@ -225,13 +225,5 @@ class FlatIllustrationDrawable(
     override fun getIntrinsicHeight(): Int = 96
 
     companion object {
-        private fun blend(a: Int, b: Int, ratio: Float): Int {
-            val t = ratio.coerceIn(0f, 1f)
-            return Color.rgb(
-                (Color.red(a) * (1f - t) + Color.red(b) * t).toInt(),
-                (Color.green(a) * (1f - t) + Color.green(b) * t).toInt(),
-                (Color.blue(a) * (1f - t) + Color.blue(b) * t).toInt()
-            )
-        }
     }
 }

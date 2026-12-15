@@ -11,8 +11,8 @@ android {
         applicationId = "com.milagrobrowser.app"
         minSdk = 28
         targetSdk = 37
-        versionCode = 113
-        versionName = "0.20.83"
+        versionCode = 115
+        versionName = "0.20.85"
     }
 
 
@@ -49,9 +49,11 @@ android {
 }
 
 dependencies {
+    implementation("androidx.activity:activity:1.9.0")
     implementation("androidx.webkit:webkit:1.18.0")
     implementation("androidx.core:core:1.19.1")
     implementation("androidx.core:core-ktx:1.19.1")
+    implementation("androidx.customview:customview:1.2.0")
 }
 
 // Dependency-free regression checks for the renderer budget policy. They run on the

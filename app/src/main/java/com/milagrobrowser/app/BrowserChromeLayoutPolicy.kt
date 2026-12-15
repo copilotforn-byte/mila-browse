@@ -13,8 +13,9 @@ internal object BrowserChromeLayoutPolicy {
 
     fun dock(value: String): Dock = if (value.equals("top", ignoreCase = true)) Dock.TOP else Dock.BOTTOM
 
-    /** Browser chrome never consumes IME height as content padding. */
-    fun bottomInset(systemBarsBottom: Int, imeBottom: Int): Int = systemBarsBottom.coerceAtLeast(0)
+    /** Keep browser chrome and the WebView viewport above the IME while preserving system bars. */
+    fun bottomInset(systemBarsBottom: Int, imeBottom: Int): Int =
+        maxOf(systemBarsBottom, imeBottom).coerceAtLeast(0)
 
     /** Only Android's own IME is used; app chrome is not resized or translated by it. */
     fun softInputAdjustment(): Int = android.view.WindowManager.LayoutParams.SOFT_INPUT_ADJUST_NOTHING

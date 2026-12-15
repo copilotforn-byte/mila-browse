@@ -37,7 +37,7 @@ object ProfileIconPicker {
             bottomMargin = UiKit.dp(activity, 8)
         })
         val search = MilaComponents.searchField(activity, palette, "Search websites").apply {
-            textSize = MilaDesignSystem.scaledTextSize(activity, 13f)
+            MilaTypographySystem.apply(this, activity, 13f)
             setPadding(UiKit.dp(activity, 13), 0, UiKit.dp(activity, 13), 0)
         }
         panel.addView(search, LinearLayout.LayoutParams(-1, UiKit.dp(activity, 42)).apply {
@@ -74,7 +74,7 @@ object ProfileIconPicker {
                     }, LinearLayout.LayoutParams(UiKit.dp(activity, 48), UiKit.dp(activity, 48)))
                     addView(TextView(activity).apply {
                         tag = "profile_favicon_label"
-                        textSize = MilaDesignSystem.scaledTextSize(activity, 10f)
+                        MilaTypographySystem.apply(this, activity, 10f)
                         gravity = Gravity.CENTER
                         maxLines = 1
                         ellipsize = android.text.TextUtils.TruncateAt.END
@@ -85,8 +85,8 @@ object ProfileIconPicker {
                 val selected = site.key == profile.icon && profile.iconUri.isNullOrBlank()
                 cell.background = UiKit.rippleBackground(
                     activity, palette,
-                    if (selected) palette.accentSoft else palette.surface,
-                    13f, if (selected) palette.accent else palette.outline
+                    if (selected) palette.material3Colors.primaryContainer else palette.material3Colors.surfaceContainer,
+                    13f, if (selected) palette.material3Colors.primary else palette.material3Colors.outlineVariant
                 )
                 val image = cell.findViewWithTag<ImageView>("profile_favicon")
                 image.setImageDrawable(null)
@@ -96,18 +96,17 @@ object ProfileIconPicker {
                 image.contentDescription = site.label
                 cell.findViewWithTag<TextView>("profile_favicon_label")?.apply {
                     text = site.label
-                    setTextColor(if (selected) palette.accent else palette.text)
+                    setTextColor(if (selected) palette.material3Colors.primary else palette.material3Colors.onSurface)
                 }
                 cell.contentDescription = site.label
                 cell.layoutParams = android.widget.AbsListView.LayoutParams(-1, UiKit.dp(activity, 78))
                 val source = ProfileIconCatalog.faviconUrl(site.key)
-                ProfileImageLoader.load(activity, source, image, placeholderTint = palette.accent) { loaded ->
+                ProfileImageLoader.load(activity, source, image, placeholderTint = palette.material3Colors.primary) { loaded ->
                     if (!loaded && image.getTag(R.id.profile_image_uri) == source) {
-                        image.setImageResource(R.drawable.ic_public)
-                        image.imageTintList = android.content.res.ColorStateList.valueOf(palette.accent)
-                        image.scaleType = ImageView.ScaleType.CENTER_INSIDE
-                        image.setPadding(UiKit.dp(activity, 11), UiKit.dp(activity, 11),
-                            UiKit.dp(activity, 11), UiKit.dp(activity, 11))
+                        UiKit.bindSystemGlyph(
+                            image, R.drawable.ic_public, palette, MilaIconRole.APP_ARTWORK,
+                            palette.material3Colors.primary, "Website icon unavailable", contentPaddingDp = 11
+                        )
                     }
                 }
                 return cell
@@ -160,7 +159,7 @@ object ProfileIconPicker {
             bottomMargin = UiKit.dp(activity, 8)
         })
         val grid = GridView(activity).apply {
-            numColumns = if (activity.resources.configuration.screenWidthDp >= 440) 6 else 5
+            numColumns = MilaAdaptiveLayoutPolicy.profileIconPickerColumns(activity.resources.configuration.screenWidthDp)
             horizontalSpacing = UiKit.dp(activity, 3)
             verticalSpacing = UiKit.dp(activity, 3)
             stretchMode = GridView.STRETCH_COLUMN_WIDTH
@@ -178,14 +177,16 @@ object ProfileIconPicker {
                     orientation = LinearLayout.VERTICAL
                     gravity = Gravity.CENTER
                     setPadding(UiKit.dp(activity, 2), UiKit.dp(activity, 4), UiKit.dp(activity, 2), UiKit.dp(activity, 3))
-                    addView(ImageView(activity).apply {
+                    addView(UiKit.systemGlyph(
+                        activity, R.drawable.ic_public, palette, MilaIconRole.CONTROL,
+                        palette.material3Colors.primary, "Vector icon"
+                    ).apply {
                         tag = "vector_image"
-                        scaleType = ImageView.ScaleType.FIT_CENTER
                         setPadding(UiKit.dp(activity, 7), UiKit.dp(activity, 7), UiKit.dp(activity, 7), UiKit.dp(activity, 7))
                     }, LinearLayout.LayoutParams(UiKit.dp(activity, 34), UiKit.dp(activity, 34)))
                     addView(TextView(activity).apply {
                         tag = "vector_label"
-                        textSize = MilaDesignSystem.scaledTextSize(activity, 8.5f)
+                        MilaTypographySystem.apply(this, activity, 8.5f)
                         gravity = Gravity.CENTER
                         maxLines = 1
                         ellipsize = android.text.TextUtils.TruncateAt.END
@@ -193,17 +194,19 @@ object ProfileIconPicker {
                 }
                 cell.background = UiKit.rippleBackground(
                     activity, palette,
-                    if (selected) palette.accentSoft else palette.surface,
-                    11f, if (selected) palette.accent else palette.outline
+                    if (selected) palette.material3Colors.primaryContainer else palette.material3Colors.surfaceContainer,
+                    11f, if (selected) palette.material3Colors.primary else palette.material3Colors.outlineVariant
                 )
                 cell.findViewWithTag<ImageView>("vector_image")?.apply {
-                    setImageResource(AndroidVectorCatalog.resource(entry.name))
-                    imageTintList = android.content.res.ColorStateList.valueOf(palette.accent)
-                    contentDescription = entry.name
+                    UiKit.bindSystemGlyph(
+                        this, AndroidVectorCatalog.resource(entry.name), palette, MilaIconRole.APP_ARTWORK,
+                        palette.material3Colors.primary, entry.name.removePrefix("ic_").replace('_', ' '),
+                        contentPaddingDp = 7
+                    )
                 }
                 cell.findViewWithTag<TextView>("vector_label")?.apply {
                     text = entry.name.removePrefix("ic_").replace('_', ' ')
-                    setTextColor(if (selected) palette.accent else palette.text)
+                    setTextColor(if (selected) palette.material3Colors.primary else palette.material3Colors.onSurface)
                 }
                 cell.contentDescription = entry.name.removePrefix("ic_").replace('_', ' ')
                 cell.layoutParams = android.widget.AbsListView.LayoutParams(-1, UiKit.dp(activity, 58))

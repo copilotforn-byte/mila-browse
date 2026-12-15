@@ -78,8 +78,8 @@ open class ProfileStorageService : Service() {
                             stopSelf(startId)
                         }
                     } else {
-                        app.clearCurrentProcessProfileData(profileId, declaredSlot) {
-                            receiver?.send(MilaApplication.RESULT_STORAGE_CLEARED, Bundle())
+                        app.clearCurrentProcessProfileData(profileId, declaredSlot) { success ->
+                            receiver?.send(if (success) MilaApplication.RESULT_STORAGE_CLEARED else 0, Bundle())
                             stopSelf(startId)
                         }
                     }

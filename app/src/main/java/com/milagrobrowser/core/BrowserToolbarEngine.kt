@@ -10,7 +10,7 @@ object BrowserToolbarEngine {
         val dockAtTop: Boolean = false
     )
 
-    private val ordered = listOf("back", "forward", "tabs", "home", "new_tab")
+    private val ordered = listOf("home", "back", "forward", "tabs", "new_tab")
 
     fun resolve(
         requestedMode: String?,
@@ -37,8 +37,8 @@ object BrowserToolbarEngine {
             )
             "split" -> Plan(
                 mode = "split",
-                topButtons = enabled.filter { it == "back" || it == "tabs" },
-                bottomButtons = enabled.filterNot { it == "back" || it == "tabs" },
+                topButtons = enabled.filter { it == "home" || it == "back" || it == "tabs" },
+                bottomButtons = enabled.filterNot { it == "home" || it == "back" || it == "tabs" },
                 moreAtBottom = moreAtBottom,
                 dockAtTop = dockPosition.equals("top", ignoreCase = true)
             )

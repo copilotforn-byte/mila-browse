@@ -19,7 +19,7 @@ internal object BrowserWebViewConfigurator {
         palette: Palette,
         useSavedWebsiteCache: Boolean
     ) {
-        view.setBackgroundColor(palette.background)
+        view.setBackgroundColor(palette.material3Colors.background)
         val settings = view.settings
         applyPageOptions(
             context = context,

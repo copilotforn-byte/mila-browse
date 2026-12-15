@@ -26,6 +26,7 @@
         <intent><action android:name="android.media.action.VIDEO_CAPTURE" /></intent>
     </queries>
 
+    <!-- A general-purpose browser must be able to open arbitrary HTTP sites. -->
     <application
         android:name=".MilaApplication"
         android:allowBackup="false"
@@ -37,7 +38,7 @@
         android:label="Mila Browse"
         android:supportsRtl="true"
         android:theme="@style/AppTheme.Light"
-        android:usesCleartextTraffic="false">
+        android:usesCleartextTraffic="true">
         <receiver
             android:name=".DownloadCompletedReceiver"
             android:process=":download_manager"
@@ -378,6 +379,7 @@
             android:exported="false" />
         <activity
             android:name=".MainActivity"
+            android:launchMode="singleTask"
             android:taskAffinity="${applicationId}.dashboard"
             android:exported="true">
             <intent-filter>

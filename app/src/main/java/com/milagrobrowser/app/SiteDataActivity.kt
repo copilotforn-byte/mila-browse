@@ -52,28 +52,12 @@ open class SiteDataActivity : MilaActivity() {
 
     private fun connectStorage() {
         runCatching {
-            val storage = when {
-                ProfileProcessSlots.isNativeProfile(this, profileId) -> {
-                    if (WebViewFeature.isFeatureSupported(WebViewFeature.MULTI_PROFILE)) {
-                        ProfileStore.getInstance().getOrCreateProfile(profileId).webStorage
-                    } else {
-                        error("This WebView provider cannot access named profile storage.")
-                    }
-                }
-                else -> {
-                    val slot = ProfileProcessSlots.existingSlot(this, profileId)
-                        ?: error("This profile has not opened its isolated browser storage yet.")
-                    check(ProfileProcessSlots.currentProcessSlot() == slot) {
-                        "The site-data screen is not running in this profile's isolated process."
-                    }
-                    WebStorage.getInstance()
-                }
-            }
+            val storage = MilaProfileStorageEngine.webStorage(this, profileId)
             webStorage = storage
             loadOrigins()
         }.onFailure { error ->
             content.removeAllViews()
-            content.addView(UiKit.text(this, error.message ?: "This profile's site data is not available in this process.", 13f, palette.muted).apply {
+            content.addView(UiKit.text(this, error.message ?: "This profile's site data is not available in this process.", 13f, palette.material3Colors.onSurfaceVariant).apply {
                 gravity = Gravity.CENTER
                 setPadding(UiKit.dp(this@SiteDataActivity, 24), UiKit.dp(this@SiteDataActivity, 36),
                     UiKit.dp(this@SiteDataActivity, 24), UiKit.dp(this@SiteDataActivity, 12))
@@ -82,12 +66,10 @@ open class SiteDataActivity : MilaActivity() {
     }
 
     private fun buildScreen() {
-        val root = LinearLayout(this).apply {
-            orientation = LinearLayout.VERTICAL
-            val inset = UiKit.contentInset(this@SiteDataActivity, 820)
-            setPadding(inset, UiKit.dp(this@SiteDataActivity, 8), inset, UiKit.dp(this@SiteDataActivity, 8))
-            setBackgroundColor(palette.background)
-        }
+        val root = UiKit.screenColumn(
+            this, palette, maxContentWidthDp = 820,
+            minInsetDp = MilaDesignTokens.Space.LG, topInsetDp = 8, bottomInsetDp = 8
+        )
         root.addView(MilaComponents.screenHeader(
             this, palette, "Site data", onBack = { finish() },
             actions = listOf(
@@ -117,7 +99,7 @@ open class SiteDataActivity : MilaActivity() {
         if (loading || isFinishing || isDestroyed) return
         loading = true
         content.removeAllViews()
-        content.addView(UiKit.text(this, "Loading…", 13f, palette.muted).apply {
+        content.addView(UiKit.text(this, "Loading…", 13f, palette.material3Colors.onSurfaceVariant).apply {
             gravity = Gravity.CENTER
             setPadding(0, UiKit.dp(this@SiteDataActivity, 35), 0, UiKit.dp(this@SiteDataActivity, 35))
         })
@@ -150,7 +132,7 @@ open class SiteDataActivity : MilaActivity() {
         }.onFailure {
             loading = false
             content.removeAllViews()
-            content.addView(UiKit.text(this, "Could not read site data from Android System WebView.", 13f, palette.muted).apply {
+            content.addView(UiKit.text(this, "Could not read site data from Android System WebView.", 13f, palette.material3Colors.onSurfaceVariant).apply {
                 gravity = Gravity.CENTER
                 setPadding(UiKit.dp(this@SiteDataActivity, 20), UiKit.dp(this@SiteDataActivity, 30),
                     UiKit.dp(this@SiteDataActivity, 20), UiKit.dp(this@SiteDataActivity, 20))
@@ -168,7 +150,7 @@ open class SiteDataActivity : MilaActivity() {
             return
         }
 
-        content.addView(UiKit.text(this, "${origins.size} sites", 11.5f, palette.muted, true).apply {
+        content.addView(UiKit.text(this, "${origins.size} sites", 11.5f, palette.material3Colors.onSurfaceVariant, true).apply {
             setPadding(UiKit.dp(this@SiteDataActivity, 4), UiKit.dp(this@SiteDataActivity, 6),
                 UiKit.dp(this@SiteDataActivity, 4), UiKit.dp(this@SiteDataActivity, 8))
         })
@@ -180,13 +162,13 @@ open class SiteDataActivity : MilaActivity() {
                 gravity = Gravity.CENTER_VERTICAL
                 setPadding(UiKit.dp(this@SiteDataActivity, 13), UiKit.dp(this@SiteDataActivity, 11),
                     UiKit.dp(this@SiteDataActivity, 8), UiKit.dp(this@SiteDataActivity, 11))
-                background = UiKit.rippleBackground(this@SiteDataActivity, palette, palette.surface, 16f, palette.outline)
+                background = UiKit.rippleBackground(this@SiteDataActivity, palette, palette.material3Colors.surface, 16f, palette.material3Colors.outlineVariant)
             }
             val labels = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
-            labels.addView(UiKit.text(this, host.ifBlank { entry.origin }, 13.5f, palette.text, true).apply {
+            labels.addView(UiKit.text(this, host.ifBlank { entry.origin }, 13.5f, palette.material3Colors.onSurface, true).apply {
                 maxLines = 1; ellipsize = android.text.TextUtils.TruncateAt.END
             })
-            labels.addView(UiKit.text(this, "${formatBytes(entry.usage)} stored", 10.5f, palette.muted).apply {
+            labels.addView(UiKit.text(this, "${formatBytes(entry.usage)} stored", 10.5f, palette.material3Colors.onSurfaceVariant).apply {
                 setPadding(0, UiKit.dp(this@SiteDataActivity, 4), 0, 0)
             })
             card.addView(labels, LinearLayout.LayoutParams(0, -2, 1f))
@@ -204,8 +186,8 @@ open class SiteDataActivity : MilaActivity() {
             hint = "https://example.com"
             setSingleLine(true)
             inputType = android.text.InputType.TYPE_CLASS_TEXT or android.text.InputType.TYPE_TEXT_VARIATION_URI
-            setTextColor(palette.text)
-            setHintTextColor(palette.muted)
+            setTextColor(palette.material3Colors.onSurface)
+            setHintTextColor(palette.material3Colors.onSurfaceVariant)
             setPadding(UiKit.dp(this@SiteDataActivity, 14), UiKit.dp(this@SiteDataActivity, 11),
                 UiKit.dp(this@SiteDataActivity, 14), UiKit.dp(this@SiteDataActivity, 11))
             background = UiKit.inputBackground(this@SiteDataActivity, palette, 13f)

@@ -273,3 +273,54 @@ The browser toolbar layout plan now exposes all Top-mode buttons and supports th
 - APK SHA-256: `a56e735eca228a31ca9abff8617ab6ec568fb11b114a873ad76bbb358ca5fcd1`; MD5: `074c97b4ba52447a4b2cb2ac7ef4c6bc`.
 - Public GoFile page: `https://gofile.io/d/RQPLgljc`. The page's Download action was exercised and the downloaded 920,386-byte APK was compared byte-for-byte against the build output; the SHA-256 matched exactly.
 - Build reliability: Gradle is configured for a single sequential build with in-process Kotlin compilation and a 3 GiB heap. This avoids concurrent oversized Gradle/Kotlin daemons that previously caused the limited build host to kill the release build.
+
+
+## Major rebuild candidate — 0.20.84 (2026-12-15)
+
+### Architecture changes in the current branch
+
+- Consolidated browser Back dispatch on `ComponentActivity` / `OnBackPressedDispatcher`; BrowserActivity uses one ordered `MilaBackPolicy` decision path for keyboard dismissal, address focus, loading, WebView history, tab closing, private-window completion and dashboard exit. Toolbar history actions query the selected tab's live WebView `canGoBack` / `canGoForward` state before traversing.
+- Made `MilaBrowserEngine` the source for the ordered tab collection and selected-tab state. All new/restored tab records pass through `registerTab`; duplicate session IDs and tab-limit overflow are rejected before the UI can observe them. The New Tab gesture has a narrow duplicate-delivery gate, and new tabs use the bundled home asset.
+- Kept each tab's `WebView`/history and navigation metadata associated with its tab identity. Navigation start, commit/finish and asynchronous title/favicon callbacks refresh the tab switcher without recreating a WebView. Session state remains persisted through the existing per-profile session manager.
+- Removed the Bookmarks block from the default profile home; Quick Access and the search surface remain. Bookmarks stay available from the browser's profile tools/library rather than the default start page.
+- Kept the single `MilaBrowserChromeLayoutEngine` as the native toolbar composer and extended its pill-style geometry with style, height, radius, icon-size, button visibility and dock-position inputs. Global and per-profile customizations are persisted separately.
+- Added per-profile/global tab preview height and grid-card width. Height/width no longer participate in the toolbar rebuild signature. Grid density is resolved from the selected profile's requested card width.
+- Added six more gradient hue families (Ocean, Forest, Sunrise, Candy, Twilight, Ember) beside Aurora, Vivid, Sunset and Complementary. The options are stored with profile preferences and validated during profile backup import. The profile home bridge now uses the effective profile tint-strength selection rather than always reading the global tint.
+- Added `BrowserSettingsEngine.requiresWebViewUpdate` to distinguish page-engine settings from purely visual settings. BrowserActivity no longer reapplies every WebView option after toolbar/tab sizing or similar presentation-only changes. Settings content changes are applied inside the current Settings Activity and preserve scroll position within the selected category.
+- Address-bar IME requests use `WindowCompat.getInsetsController(...).show(Type.ime())`; the browser window retains the `ADJUST_NOTHING` policy and shared edge-to-edge/IME-inset handling. This avoids destroying or navigating the WebView as a keyboard workaround.
+- Extended the host-served WebView fixture and smoke script to exercise webpage text input/IME visibility, HTTP + JavaScript, history Back/Forward, title-based tab preview, new-tab preview and profile cookie/localStorage isolation.
+
+### Verification evidence for this candidate
+
+- Local command passed: `:browser-core:verifyCorePolicies :app:verifyBrowserCorePolicies :app:lintDebug :app:lintRelease :app:assembleDebug :app:assembleRelease`.
+- `bash -n scripts/android-emulator-smoke.sh` and `git diff --check` passed.
+- New deterministic policy assertions cover all ten gradient presets producing distinct secondary/tertiary pairs, tab-grid sizing at three card widths, and visual-only options not requesting a WebView settings pass.
+- The local release APK is emitted as `app-release-unsigned.apk`; no production signing credentials/configuration were found, so it is not a distributable release. Debug APK is approximately 12 MB.
+- Android SDK repository metadata produced network-unreachable warnings on the Box host; builds used already-installed/cached SDK components and completed. Kotlin deprecation and unused-result warnings remain in legacy areas; Android lint tasks passed.
+
+### Acceptance status and remaining limits
+
+- The exact API 31 / API 36 acceptance evidence is recorded in the following section, for commit `567bae2`; both required emulator suites passed on that revision.
+- The original reference toolbar screenshot was not present in the mounted project tree, so a pixel-by-pixel comparison has not been performed.
+- The keyboard suite verifies that the system keyboard becomes visible for webpage input, but it does not measure or claim a 1–100 ms response target. OEM IMEs and physical-device viewport behavior still need broader validation.
+- Android 9/10 physical-device compatibility, end-to-end downloads, renderer recovery under memory pressure, OEM keyboard variance and broader website compatibility remain outside the two-emulator acceptance suite.
+- Google restricts OAuth authorization in embedded WebViews. Mila Browse uses the supported system-browser flow for Google authorization; that flow does not share the isolated profile WebView cookie jar. No per-profile Google WebView OAuth session guarantee is claimed.
+- `assembleRelease` passed, but the release output remains unsigned because no authorized production signing configuration is present. The CI debug APK is the artifact installed by the emulator matrix; this is not yet a distributable production release.
+
+
+## 0.20.84 emulator acceptance — commit `567bae2` (2026-12-15)
+
+The rebuilt candidate has now passed the required API 31 / API 36 GitHub Actions matrix on the same source revision.
+
+- Source commit: `567bae2da598c632ce2d7fe779907547a5329c8b` on `rebuild/complete-ui-common-engine`.
+- CI run: [Android build and emulator checks #2](https://github.com/copilotforn-byte/mila-browse/actions/runs/49589287626); clean build, browser policy checks, Android debug/release lint, release assembly and debug APK upload all passed.
+- Android 12 / API 31 job `152705253442`: passed. Android 16 / API 36 job `152705253630`: passed. Both emitted `EMULATOR_SMOKE_OK`.
+- Both emulators passed the starter ChatGPT profile launch, browser chrome identity/address/tab controls, HTTP and JavaScript, webpage input and system keyboard visibility, Back/Forward, title-based tab preview, starter Quick Access and new-tab creation/home-data checks.
+- Both completed two-profile cookie and localStorage isolation checks. Profile 1 and Profile 2 values were verified independently, including an empty third-party/default profile store and the reverse profile-switching round trip.
+- Both completed `PROFILE_PAGE_PRESERVED_AFTER_SETTINGS_OK`: opening profile Settings and changing its toolbar did not discard the active webpage.
+- Per-profile toolbar scope was verified on both Android versions: Profile 1 selected a bottom navigation dock and bottom More button; Profile 2 retained the app-wide top defaults. Reopening Profile 1 restored its own bottom placement.
+- `PROFILE_TOOLBAR_RESTORE_AFTER_RESTART_OK` passed on both emulators after force-stopping and relaunching the app. The profile's layout and placement preferences remained saved.
+- The UI smoke harness now treats the WebView home page by its document title plus a fresh `MilaHomeBridge` profile Quick Access data request. This avoids relying on HTML child labels that Android 16's WebView accessibility provider does not expose even though the page is visibly rendered.
+- The final crash gate now identifies failures in `com.milagrobrowser.app` rather than treating a separate Android `UiAutomation` accessibility-service Binder exception as an application crash.
+
+This acceptance is limited to the automated API 31 and API 36 emulator matrix. It does not certify Android 9/10 physical devices, OEM keyboards, Google identity-provider sign-in, download completion, memory-pressure renderer recovery or the reference screenshot's pixel-level layout comparison. The release output remains unsigned because no authorized production signing configuration is present; the CI debug APK is the artifact installed by the emulator tests.

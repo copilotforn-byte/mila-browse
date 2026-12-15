@@ -56,10 +56,19 @@ object ProfileImageLoader {
         val previousUri = target.getTag(R.id.profile_image_uri) as? String
         target.setTag(R.id.profile_image_uri, uriValue)
         if (previousUri != uriValue || target.drawable == null) {
-            // Keep recycled rows from showing the wrong site's favicon while the new
-            // request is in flight. A palette-tinted local placeholder is immediate.
-            target.setImageResource(R.drawable.ic_globe)
-            target.imageTintList = ColorStateList.valueOf(placeholderTint ?: Palette.from(context).accent)
+            // A site image must retain the full transparent rounded-square viewport.
+            // The temporary glyph therefore uses no inset; a later PNG/WebP decode
+            // can replace it without inheriting icon-button padding.
+            val palette = Palette.from(context)
+            UiKit.configureFavicon(target, 48)
+            UiKit.bindSystemGlyph(
+                target,
+                R.drawable.ic_globe,
+                palette,
+                MilaIconRole.APP_ARTWORK,
+                placeholderTint ?: palette.material3Colors.primary,
+                "Website icon loading"
+            )
         }
         target.clearColorFilter()
         target.imageAlpha = 255
@@ -123,7 +132,10 @@ object ProfileImageLoader {
         cache.evictAll()
         failedUntil.clear()
         val cacheDirectory = File(context.cacheDir, CACHE_DIR)
-        executor.execute { runCatching { cacheDirectory.deleteRecursively() } }
+        executor.execute {
+            runCatching { cacheDirectory.deleteRecursively() }
+                .onFailure { android.util.Log.w("MilaBrowse", "Could not clear the profile-image cache", it) }
+        }
     }
 
     /** Invalidate only the selected website, leaving every other profile favicon cached. */
@@ -143,7 +155,10 @@ object ProfileImageLoader {
         }.forEach { failedUntil.remove(it) }
         // Disk entries are partitioned by origin host and then by exact icon URL,
         // so clearing one site invalidates every discovered/custom favicon for it.
-        executor.execute { runCatching { File(File(context.cacheDir, CACHE_DIR), sha256(host)).deleteRecursively() } }
+        executor.execute {
+            runCatching { File(File(context.cacheDir, CACHE_DIR), sha256(host)).deleteRecursively() }
+                .onFailure { android.util.Log.w("MilaBrowse", "Could not clear cached site icons for $host", it) }
+        }
     }
 
     private fun decodeContentUri(context: Context, uriValue: String): Bitmap? {
@@ -260,7 +275,9 @@ object ProfileImageLoader {
             }
         }
         if (bestBitmap != null && bestBytes != null) {
-            runCatching { cacheFile.writeBytes(bestBytes!!) }
+            val encoded = bestBytes
+            runCatching { cacheFile.writeBytes(encoded) }
+                .onFailure { android.util.Log.w("MilaBrowse", "Could not cache profile image", it) }
             return bestBitmap
         }
         bestBitmap?.takeUnless { it.isRecycled }?.recycle()

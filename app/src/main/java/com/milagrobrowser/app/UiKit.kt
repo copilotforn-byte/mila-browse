@@ -27,20 +27,24 @@ import android.widget.GridLayout
 import android.content.res.ColorStateList
 
 object UiKit {
-    private val ACCENT_THEME_OVERLAYS = intArrayOf(
+    private val ACCENT_THEME_OVERLAYS_LIGHT = intArrayOf(
         R.style.MilaAccentMint, R.style.MilaAccentOcean, R.style.MilaAccentTeal, R.style.MilaAccentCyan,
         R.style.MilaAccentSky, R.style.MilaAccentBlue, R.style.MilaAccentRoyal, R.style.MilaAccentIndigo,
         R.style.MilaAccentViolet, R.style.MilaAccentPurple, R.style.MilaAccentOrchid, R.style.MilaAccentMagenta,
         R.style.MilaAccentRose, R.style.MilaAccentRed, R.style.MilaAccentCoral, R.style.MilaAccentOrange,
         R.style.MilaAccentAmber, R.style.MilaAccentOlive, R.style.MilaAccentGreen, R.style.MilaAccentSlate
     )
+    private val ACCENT_THEME_OVERLAYS_DARK = intArrayOf(
+        R.style.MilaAccentMintDark, R.style.MilaAccentOceanDark, R.style.MilaAccentTealDark, R.style.MilaAccentCyanDark, R.style.MilaAccentSkyDark, R.style.MilaAccentBlueDark, R.style.MilaAccentRoyalDark, R.style.MilaAccentIndigoDark, R.style.MilaAccentVioletDark, R.style.MilaAccentPurpleDark, R.style.MilaAccentOrchidDark, R.style.MilaAccentMagentaDark, R.style.MilaAccentRoseDark, R.style.MilaAccentRedDark, R.style.MilaAccentCoralDark, R.style.MilaAccentOrangeDark, R.style.MilaAccentAmberDark, R.style.MilaAccentOliveDark, R.style.MilaAccentGreenDark, R.style.MilaAccentSlateDark
+    )
 
     /** Apply the selected palette to platform widgets as well as Mila's custom controls. */
     fun applyAccentTheme(activity: Activity, accentOverride: Int? = null) {
         val requested = (accentOverride ?: MilaPreferences.get(activity, "mila_browse_settings", Context.MODE_PRIVATE)
             .getInt("accent", 0)).coerceIn(0, Palette.DYNAMIC_ACCENT_INDEX)
-        val selected = if (requested == Palette.DYNAMIC_ACCENT_INDEX) 5 else requested.coerceIn(ACCENT_THEME_OVERLAYS.indices)
-        activity.theme.applyStyle(ACCENT_THEME_OVERLAYS[selected], true)
+        val overlays = if (Palette.isDarkMode(activity)) ACCENT_THEME_OVERLAYS_DARK else ACCENT_THEME_OVERLAYS_LIGHT
+        val selected = if (requested == Palette.DYNAMIC_ACCENT_INDEX) 5 else requested.coerceIn(overlays.indices)
+        activity.theme.applyStyle(overlays[selected], true)
     }
 
     fun dp(context: Context, value: Int): Int = MilaDesignSystem.dp(context, value)
@@ -49,8 +53,7 @@ object UiKit {
 
     /** Accessibility enlarges interactive hit targets only; it must not scale gutters or cards. */
     fun touchTargetDp(context: Context, value: Int, minimumDp: Int = 48): Int {
-        val enlarged = MilaPreferences.get(context, "mila_browse_settings", Context.MODE_PRIVATE)
-            .getBoolean("accessibility_large_targets", false)
+        val enlarged = MilaDesignSystem.accessibility(context).largeTargets
         return dp(context, MilaUiPolicy.touchTargetSize(value, enlarged, minimumDp))
     }
 
@@ -58,7 +61,7 @@ object UiKit {
         MilaSurfaceEngine.shape(context, color, radiusDp, strokeColor, strokeDp)
 
     fun gradientShape(start: Int, end: Int, radiusDp: Float, context: Context, strokeColor: Int? = null): GradientDrawable {
-        val middle = blend(start, end, 0.5f)
+        val middle = MilaColorEngine.blend(start, end, 0.5f)
         return gradientShape(intArrayOf(start, middle, end), radiusDp, context, strokeColor)
     }
 
@@ -89,40 +92,57 @@ object UiKit {
     fun accentGradient(context: Context, palette: Palette, radiusDp: Float, soft: Boolean = false): GradientDrawable {
         val colors = if (soft) {
             intArrayOf(
-                blend(palette.surface, palette.accent, 0.12f),
-                blend(palette.surface, palette.secondaryAccent, 0.16f),
-                blend(palette.surface, palette.accentEnd, 0.13f)
+                MilaColorEngine.blend(palette.material3Colors.surface, palette.material3Colors.primary, 0.12f),
+                MilaColorEngine.blend(palette.material3Colors.surface, palette.material3Colors.secondary, 0.16f),
+                MilaColorEngine.blend(palette.material3Colors.surface, palette.material3Colors.tertiary, 0.13f)
             )
-        } else intArrayOf(palette.accent, palette.secondaryAccent, palette.accentEnd)
+        } else intArrayOf(palette.material3Colors.primary, palette.material3Colors.secondary, palette.material3Colors.tertiary)
         return gradientShape(colors, radiusDp, context)
     }
 
-    private fun blend(first: Int, second: Int, ratio: Float): Int {
-        val inverse = 1f - ratio
-        return Color.rgb(
-            (Color.red(first) * inverse + Color.red(second) * ratio).toInt(),
-            (Color.green(first) * inverse + Color.green(second) * ratio).toInt(),
-            (Color.blue(first) * inverse + Color.blue(second) * ratio).toInt()
-        )
-    }
+
+    internal fun text(
+        context: Context,
+        value: CharSequence,
+        role: MilaTypographyRole,
+        color: Int,
+        bold: Boolean = false
+    ): TextView = text(context, value, MilaTypographySystem.sizeSp(role), color, bold)
 
     fun text(context: Context, value: CharSequence, size: Float, color: Int, bold: Boolean = false): TextView =
         TextView(context).apply {
             text = value
-            textSize = MilaDesignSystem.scaledTextSize(context, size)
+            MilaTypographySystem.apply(this, context, size, bold)
             setTextColor(color)
-            val boldInterface = MilaPreferences.get(context, "mila_browse_settings", Context.MODE_PRIVATE)
-                .getBoolean("accessibility_bold_text", false)
-            if (bold || boldInterface) setTypeface(typeface, Typeface.BOLD)
-            includeFontPadding = false
         }
 
     /** Standardized responsive content gutter; wide settings/tools stay readable and centered. */
     fun contentInset(context: Context, maxContentWidthDp: Int = 920, minInsetDp: Int = 16): Int {
         val widthDp = context.resources.configuration.screenWidthDp.coerceAtLeast(320)
-        val inset = if (widthDp > maxContentWidthDp) (widthDp - maxContentWidthDp) / 2 else minInsetDp
-        return dp(context, inset.coerceAtLeast(minInsetDp))
+        val responsiveMax = minOf(maxContentWidthDp, MilaAdaptiveLayoutPolicy.contentMaxWidthDp(widthDp))
+        val responsiveInset = MilaAdaptiveLayoutPolicy.horizontalInsetDp(widthDp)
+        val minimumInset = maxOf(minInsetDp, responsiveInset)
+        val inset = if (widthDp > responsiveMax) (widthDp - responsiveMax) / 2 else minimumInset
+        return dp(context, inset.coerceAtLeast(minimumInset))
     }
+
+    fun screenRoot(
+        context: Context,
+        palette: Palette,
+        surfaceBackground: android.graphics.drawable.Drawable? = null
+    ): LinearLayout = MilaSurfaceEngine.screenRoot(context, palette, surfaceBackground)
+
+    fun screenColumn(
+        context: Context,
+        palette: Palette,
+        maxContentWidthDp: Int = 920,
+        minInsetDp: Int = MilaDesignTokens.Space.LG,
+        topInsetDp: Int = MilaDesignTokens.Space.SM,
+        bottomInsetDp: Int = MilaDesignTokens.Space.SM,
+        surfaceBackground: android.graphics.drawable.Drawable? = null
+    ): LinearLayout = MilaSurfaceEngine.screenColumn(
+        context, palette, maxContentWidthDp, minInsetDp, topInsetDp, bottomInsetDp, surfaceBackground
+    )
 
     fun surfaceBackground(context: Context, palette: Palette, radiusDp: Float = MilaDesignTokens.Radius.CARD): GradientDrawable =
         MilaSurfaceEngine.surfaceBackground(context, palette, radiusDp)
@@ -130,10 +150,10 @@ object UiKit {
     fun selectedBackground(context: Context, palette: Palette, radiusDp: Float = MilaDesignTokens.Radius.CONTROL): GradientDrawable =
         MilaSurfaceEngine.selectedBackground(context, palette, radiusDp)
 
-    fun dividerColor(palette: Palette): Int = palette.outline
+    fun dividerColor(palette: Palette): Int = palette.material3Colors.outlineVariant
 
     /** Select readable foreground for a saturated accent surface, independent of theme mode. */
-    fun onAccent(palette: Palette): Int = contrastingForeground(palette.accent)
+    fun onAccent(palette: Palette): Int = palette.material3Colors.onPrimary
 
     fun contrastingForeground(color: Int): Int = MilaUiPolicy.accentForeground(color)
 
@@ -163,34 +183,38 @@ object UiKit {
         )
     }
 
+    internal fun bindSystemGlyph(
+        image: ImageView,
+        drawableId: Int,
+        palette: Palette,
+        role: MilaIconRole = MilaIconRole.INLINE,
+        tintColor: Int? = null,
+        description: String? = null,
+        contentPaddingDp: Int = 0
+    ) = MilaSurfaceEngine.bindSystemGlyph(
+        image, drawableId, palette, role, tintColor, description, contentPaddingDp
+    )
+
+    internal fun systemGlyph(
+        context: Context,
+        drawableId: Int,
+        palette: Palette,
+        role: MilaIconRole = MilaIconRole.INLINE,
+        tintColor: Int? = null,
+        description: String? = null
+    ): ImageView = MilaSurfaceEngine.systemGlyph(context, drawableId, palette, role, tintColor, description)
+
     fun iconButton(
         context: Context,
         drawableId: Int,
         palette: Palette,
         description: String,
         sizeDp: Int = 42,
-        backgroundColor: Int = palette.field,
+        backgroundColor: Int = palette.material3Colors.surfaceVariant,
         action: () -> Unit
-    ): ImageView = ImageView(context).apply {
-        setImageResource(drawableId)
-        imageTintList = ColorStateList.valueOf(palette.text)
-        contentDescription = description
-        scaleType = ImageView.ScaleType.FIT_CENTER
-        // Android vector assets have a 24dp intrinsic size. Keep that size intact
-        // inside the larger touch target instead of scaling to the button bounds.
-        val largeTargets = MilaPreferences.get(context, "mila_browse_settings", Context.MODE_PRIVATE)
-            .getBoolean("accessibility_large_targets", false)
-        val targetLogicalSize = MilaUiPolicy.touchTargetSize(sizeDp, largeTargets)
-        val inset = ((targetLogicalSize - 22).coerceAtLeast(0) / 2).coerceAtLeast(4)
-        setPadding(dp(context, inset), dp(context, inset), dp(context, inset), dp(context, inset))
-        background = rippleBackground(context, palette, backgroundColor, targetLogicalSize * 0.22f)
-        clipToOutline = true
-        layoutParams = android.widget.LinearLayout.LayoutParams(dp(context, targetLogicalSize), dp(context, targetLogicalSize))
-        isClickable = true
-        isFocusable = true
-        quiet(this)
-        setOnClickListener { action() }
-    }
+    ): ImageView = MilaSurfaceEngine.iconButton(
+        context, drawableId, palette, description, sizeDp, backgroundColor, action
+    )
 
     data class FloatingMenuItem(
         val title: String,

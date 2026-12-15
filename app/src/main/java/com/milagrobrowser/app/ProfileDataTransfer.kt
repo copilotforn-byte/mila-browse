@@ -1,5 +1,7 @@
 package com.milagrobrowser.app
 
+import com.milagrobrowser.core.BrowserTabSwitcherPolicy
+
 import android.content.Context
 import org.json.JSONArray
 import org.json.JSONObject
@@ -61,6 +63,29 @@ object ProfileDataTransfer {
             put("removeVisualEffects", options.removeVisualEffects)
             put("lightweightPages", options.lightweightPages)
             put("disableWebsiteCss", options.disableWebsiteCss)
+            put("toolbarStyle", options.toolbarStyle)
+            put("toolbarHeightDp", options.toolbarHeightDp)
+            put("toolbarIconSizeDp", options.toolbarIconSizeDp)
+            put("toolbarRadiusDp", options.toolbarRadiusDp)
+            put("tabPreviewHeightDp", options.tabPreviewHeightDp)
+            put("tabPreviewWidthDp", options.tabPreviewWidthDp)
+            put("gradientPreset", options.gradientPreset)
+            put("tintStrengthIndex", options.tintStrengthIndex)
+            put("tabSwitcherLayout", options.tabSwitcherLayout)
+            put("tabSortOrder", options.tabSortOrder)
+            put("showTabDomain", options.showTabDomain)
+            put("toolbarUi", JSONObject().apply {
+                listOf("toolbar_layout", "more_position", "toolbar_dock_position").forEach { key ->
+                    BrowserSettingsEngine.profileUiStringOverride(context, profileId, key)?.let { value ->
+                        put(key, value)
+                    }
+                }
+                listOf("back", "forward", "tabs", "home", "new_tab").forEach { button ->
+                    BrowserSettingsEngine.profileUiBooleanOverride(context, profileId, "toolbar_button_$button")?.let { value ->
+                        put("toolbar_button_$button", value)
+                    }
+                }
+            })
         }
 
         val root = JSONObject()
@@ -125,7 +150,12 @@ object ProfileDataTransfer {
         require(root.optInt("version", -1) == VERSION) { "This backup version is not supported." }
 
         val settings = root.optJSONObject("settings")
-        if (settings != null) importSettings(context, profileId, settings)
+        if (settings != null) {
+            importSettings(context, profileId, settings)
+            importToolbarUi(context, profileId, settings.optJSONObject("toolbarUi"), replaceExisting)
+        } else if (replaceExisting) {
+            BrowserSettingsEngine.clearProfileUiOverrides(context, profileId)
+        }
 
         val bookmarkPayload = root.optJSONObject("bookmarks")
         var bookmarkCount = 0
@@ -208,6 +238,29 @@ object ProfileDataTransfer {
         return ProfileImportResult(bookmarkCount, historyCount, mergedLinks.size, scriptsCount, blockedCount)
     }
 
+    private fun importToolbarUi(
+        context: Context,
+        profileId: String,
+        json: JSONObject?,
+        replaceExisting: Boolean
+    ) {
+        if (replaceExisting) BrowserSettingsEngine.clearProfileUiOverrides(context, profileId)
+        if (json == null) return
+        listOf("toolbar_layout", "more_position", "toolbar_dock_position").forEach { key ->
+            if (!json.has(key) || json.isNull(key)) return@forEach
+            val value = json.optString(key, "")
+            if (BrowserSettingsEngine.isSupportedProfileUiStringValue(key, value)) {
+                BrowserSettingsEngine.putProfileUiString(context, profileId, key, value)
+            }
+        }
+        listOf("back", "forward", "tabs", "home", "new_tab").forEach { button ->
+            val key = "toolbar_button_$button"
+            if (!json.has(key)) return@forEach
+            val value = json.opt(key)
+            if (value is Boolean) BrowserSettingsEngine.putProfileUiBoolean(context, profileId, key, value)
+        }
+    }
+
     private fun importSettings(context: Context, profileId: String, json: JSONObject) {
         val current = BrowserSettingsEngine.readProfile(context, profileId)
         fun bool(key: String, fallback: Boolean) = json.opt(key).takeIf { it is Boolean } as? Boolean ?: fallback
@@ -258,7 +311,22 @@ object ProfileDataTransfer {
             removeTransitions = bool("removeTransitions", current.removeTransitions),
             removeVisualEffects = bool("removeVisualEffects", current.removeVisualEffects),
             lightweightPages = bool("lightweightPages", current.lightweightPages),
-            disableWebsiteCss = bool("disableWebsiteCss", current.disableWebsiteCss)
+            disableWebsiteCss = bool("disableWebsiteCss", current.disableWebsiteCss),
+            toolbarStyle = boundedString("toolbarStyle", current.toolbarStyle, 16)
+                .takeIf { it in setOf("pill", "raised", "flat") } ?: current.toolbarStyle,
+            toolbarHeightDp = boundedInt("toolbarHeightDp", current.toolbarHeightDp, 42, 64),
+            toolbarIconSizeDp = boundedInt("toolbarIconSizeDp", current.toolbarIconSizeDp, 24, 42),
+            toolbarRadiusDp = boundedInt("toolbarRadiusDp", current.toolbarRadiusDp, 12, 40),
+            tabPreviewHeightDp = boundedInt("tabPreviewHeightDp", current.tabPreviewHeightDp, 76, 180),
+            tabPreviewWidthDp = boundedInt("tabPreviewWidthDp", current.tabPreviewWidthDp, 112, 240),
+            gradientPreset = boundedString("gradientPreset", current.gradientPreset, 24)
+                .takeIf { it in setOf("aurora", "vivid", "sunset", "complement", "ocean", "forest", "sunrise", "candy", "twilight", "ember") } ?: current.gradientPreset,
+            tintStrengthIndex = boundedInt("tintStrengthIndex", current.tintStrengthIndex, -1, 3),
+            tabSwitcherLayout = boundedString("tabSwitcherLayout", current.tabSwitcherLayout, 16)
+                .takeIf { it in BrowserTabSwitcherPolicy.layouts } ?: current.tabSwitcherLayout,
+            tabSortOrder = boundedString("tabSortOrder", current.tabSortOrder, 16)
+                .takeIf { it in BrowserTabSwitcherPolicy.sorts } ?: current.tabSortOrder,
+            showTabDomain = bool("showTabDomain", current.showTabDomain)
         ))
     }
 

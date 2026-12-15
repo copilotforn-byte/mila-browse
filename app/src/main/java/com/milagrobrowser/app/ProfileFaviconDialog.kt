@@ -50,9 +50,11 @@ object ProfileFaviconDialog {
             if (iconUrl == null) url.error = "Enter a valid website address"
             else {
                 preview.imageTintList = null
-                preview.setImageResource(R.drawable.ic_public)
-                preview.imageTintList = android.content.res.ColorStateList.valueOf(palette.muted)
-                ProfileImageLoader.load(activity, iconUrl, preview, placeholderTint = palette.accent) { loaded ->
+                UiKit.bindSystemGlyph(
+                    preview, R.drawable.ic_public, palette, MilaIconRole.APP_ARTWORK,
+                    palette.material3Colors.onSurfaceVariant, "Website icon preview"
+                )
+                ProfileImageLoader.load(activity, iconUrl, preview, placeholderTint = palette.material3Colors.primary) { loaded ->
                     if (loaded) preview.imageTintList = null
                 }
             }
@@ -66,8 +68,11 @@ object ProfileFaviconDialog {
                 val iconUrl = faviconUrl()
                 if (cleanTitle.isBlank()) { title.error = "Enter a page title"; return@MilaDialogAction }
                 if (iconUrl == null) { url.error = "Enter a valid website address"; return@MilaDialogAction }
-                ProfileImageLoader.load(activity, iconUrl, preview, placeholderTint = palette.accent) { loaded ->
-                    if (!loaded) preview.setImageResource(R.drawable.ic_public)
+                ProfileImageLoader.load(activity, iconUrl, preview, placeholderTint = palette.material3Colors.primary) { loaded ->
+                    if (!loaded) UiKit.bindSystemGlyph(
+                        preview, R.drawable.ic_public, palette, MilaIconRole.APP_ARTWORK,
+                        palette.material3Colors.onSurfaceVariant, "Website icon unavailable"
+                    )
                 }
                 Profiles.setIconUri(activity, profile.id, iconUrl, cleanTitle)
                 dialog.dismiss()

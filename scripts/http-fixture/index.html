@@ -1,0 +1,30 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Mila HTTP compatibility check</title>
+</head>
+<body>
+  <main>
+    <h1>HTTP_BROWSER_FIXTURE_OK</h1>
+    <p>This local page verifies HTTP navigation, JavaScript, webpage input, and history.</p>
+    <label for="web-input">Web form input</label>
+    <input id="web-input" type="text" autocomplete="off" aria-label="Web form input" placeholder="Type into webpage">
+    <p id="web-input-result">WEB_INPUT_EMPTY</p>
+    <a id="second-page-link" href="/second">Open second test page</a>
+    <p id="javascript-status">HTTP_JS_PENDING</p>
+  </main>
+  <script>
+    document.getElementById('javascript-status').textContent = 'HTTP_JS_OK';
+    document.getElementById('web-input').addEventListener('input', function (event) {
+      const value = event.target.value;
+      document.getElementById('web-input-result').textContent = 'WEB_INPUT_OK:' + value;
+      // Report the actual DOM input event to the host fixture. WebView accessibility
+      // snapshots do not expose live input/result text consistently on API 31 and 36.
+      fetch('/input-report?value=' + encodeURIComponent(value), {cache: 'no-store'})
+        .catch(function () {});
+    });
+  </script>
+</body>
+</html>

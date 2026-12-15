@@ -103,6 +103,7 @@ open class BrowserActivity : MilaActivity(), ProfileSessionOwner {
     private var moreButtonView: ImageView? = null
     private var tabCountDrawable: ChromeTabCountDrawable? = null
     private lateinit var backButton: ImageView
+    private lateinit var forwardButton: ImageView
     private lateinit var address: EditText
     private var profileIllustrationView: ImageView? = null
     private lateinit var progress: ProgressBar
@@ -124,7 +125,7 @@ open class BrowserActivity : MilaActivity(), ProfileSessionOwner {
     private var options = BrowserOptions()
     private var pendingFileCallback: ValueCallback<Array<Uri>>? = null
     private val pendingCaptureFiles = linkedMapOf<Uri, File>()
-    private var pendingDownloadAction: (() -> Unit)? = null
+    private val pendingBrowserDownloads = ArrayDeque<MilaBrowserDownloadRequest>()
     private var pendingWebPermission: PermissionRequest? = null
     private var pendingGeoCallback: GeolocationPermissions.Callback? = null
     private var pendingGeoOrigin: String? = null
@@ -137,6 +138,8 @@ open class BrowserActivity : MilaActivity(), ProfileSessionOwner {
     private var firstProfileDocumentVisible = false
     private var activeFloatingMenu: PopupWindow? = null
     private var addressSuggestionPopup: PopupWindow? = null
+    private var pendingAddressSuggestion: Runnable? = null
+    private var addressNavigationQueued = false
     private var bookmarkFolderFilter: String? = null
     private var tabGroupFilter: String? = null
     private val rendererRecoveryHandler = Handler(Looper.getMainLooper())
@@ -154,9 +157,10 @@ open class BrowserActivity : MilaActivity(), ProfileSessionOwner {
     private var morePositionApplied = "top"
     private var toolbarDockPositionApplied = "bottom"
     private var toolbarButtonsApplied = ""
+    private var toolbarAppearanceApplied = ""
     private var accessibilityUiApplied = ""
     private fun accessibilityUiSignature(): String = listOf(
-        "accessibility_bold_text", "accessibility_high_contrast", "accessibility_large_targets"
+        "app_animations_enabled", "accessibility_bold_text", "accessibility_high_contrast", "accessibility_large_targets"
     ).joinToString("|") { key -> AppPrefs.bool(this, key, false).toString() }
     private var activityResumed = false
     private val rendererPool = BrowserRendererPool(MAX_BACKGROUND_WARM_TABS)
@@ -165,6 +169,7 @@ open class BrowserActivity : MilaActivity(), ProfileSessionOwner {
         AppPrefs.int(this, "warm_background_tabs", browserEngine.maximumWarmBackgroundTabs)
             .coerceIn(0, browserEngine.maximumWarmBackgroundTabs)
     private var lastUsedClock = System.currentTimeMillis()
+    private val newTabCreationGate = MilaTabCreationGate()
     private var fullscreenView: View? = null
     private var fullscreenContainer: FrameLayout? = null
     private var fullscreenCallback: WebChromeClient.CustomViewCallback? = null
@@ -180,6 +185,7 @@ open class BrowserActivity : MilaActivity(), ProfileSessionOwner {
 
     @android.annotation.SuppressLint("RequiresFeature")
     override fun onCreate(savedInstanceState: Bundle?) {
+        Palette.migrateLegacySystemAccentIndex(this)
         val launchProfileId = intent.getStringExtra(EXTRA_PROFILE_ID).orEmpty()
         val launchingPrivate = intent.getBooleanExtra(EXTRA_PRIVATE, false)
         val launchAccent = if (launchingPrivate) null
@@ -195,8 +201,15 @@ open class BrowserActivity : MilaActivity(), ProfileSessionOwner {
         // A stale/corrupt slot index must not crash Activity creation before the
         // normal browser-startup error path can report it. Never repair or move the
         // stored assignment here: the dashboard owns the guarded routing decision.
-        val existingSlot = if (expectedPrivate) null else runCatching {
-            ProfileProcessSlots.existingSlot(this, launchProfileId)
+        val nativeAvailable = app.supportsWebViewProfiles()
+        val storageRoute = runCatching {
+            MilaProfileStorageEngine.resolveBrowserEntry(
+                context = this,
+                profileId = launchProfileId,
+                privateSession = expectedPrivate,
+                requestedSlot = requestedSlot,
+                nativeAvailable = nativeAvailable
+            )
         }.getOrElse { error ->
             android.util.Log.e("MilaProfileRoute", "Profile storage assignment is inconsistent for $launchProfileId", error)
             Toast.makeText(
@@ -207,20 +220,23 @@ open class BrowserActivity : MilaActivity(), ProfileSessionOwner {
             finish()
             return
         }
-        val nativeProfilesAvailable = ProfileStorageRoutingPolicy.browserShouldUseNamedProfile(
-            nativeAvailable = app.supportsWebViewProfiles(),
-            privateSession = expectedPrivate,
-            requestedSlot = requestedSlot,
-            existingSlot = existingSlot
-        )
+        val nativeProfilesAvailable = storageRoute === MilaProfileStorageEngine.Route.NamedWebViewProfile
         android.util.Log.i(
             "MilaProfileRoute",
-            "Browser entry: profile=$launchProfileId class=${javaClass.simpleName} process=${android.app.Application.getProcessName()} requestedSlot=$requestedSlot existingSlot=$existingSlot native=$nativeProfilesAvailable"
+            "Browser entry: profile=$launchProfileId class=${javaClass.simpleName} process=${android.app.Application.getProcessName()} requestedSlot=$requestedSlot route=${storageRoute::class.simpleName}"
         )
-        val expectedSlot = if (nativeProfilesAvailable || expectedPrivate) null else
-            requestedSlot.takeIf { it in 0 until ProfileProcessSlots.COUNT }
-                ?: existingSlot
-                ?: runCatching { ProfileProcessSlots.slotFor(this, launchProfileId) }.getOrNull()
+        val expectedSlot = when (storageRoute) {
+            MilaProfileStorageEngine.Route.NamedWebViewProfile -> null
+            is MilaProfileStorageEngine.Route.IsolatedProcess -> if (expectedPrivate) null else {
+                storageRoute.existingSlot ?: runCatching {
+                    MilaProfileStorageEngine.reserveProcessSlot(this, launchProfileId)
+                }.getOrElse { error ->
+                    Toast.makeText(this, error.message ?: "Profile storage unavailable", Toast.LENGTH_LONG).show()
+                    finish()
+                    return
+                }
+            }
+        }
         val expectedComponent = expectedSlot?.let(ProfileProcessSlots::activityClassName)
         val processIsCorrect = when {
             nativeProfilesAvailable -> javaClass == BrowserActivity::class.java
@@ -276,16 +292,14 @@ open class BrowserActivity : MilaActivity(), ProfileSessionOwner {
             if (!isFinishing && !isDestroyed) {
                 try {
                     if (useNativeWebViewProfile) {
-                        val storedProfile = ProfileStore.getInstance().getOrCreateProfile(profileId)
-                        check(storedProfile.name == profileId) { "WebView returned the wrong named profile" }
-                        ProfileProcessSlots.markNativeProfile(this, profileId)
+                        MilaProfileStorageEngine.pinNamedStorage(this, profileId)
                     } else {
                         val ownsStorage = if (isPrivateSession) {
                             ProfileProcessSlots.isPrivateProcess()
                         } else {
                             val expected = intent.getIntExtra(ProfileProcessSlots.EXTRA_PROFILE_SLOT, -1)
-                            val assigned = ProfileProcessSlots.existingSlot(this@BrowserActivity, profileId)
-                            ProfileStorageRoutingPolicy.ownsProcessSlot(
+                            val assigned = MilaProfileStorageEngine.existingProcessSlot(this@BrowserActivity, profileId)
+                            MilaProfileStorageEngine.ownsProcessSlot(
                                 requestedSlot = expected,
                                 currentProcessSlot = ProfileProcessSlots.currentProcessSlot(),
                                 assignedProfileSlot = assigned
@@ -304,8 +318,8 @@ open class BrowserActivity : MilaActivity(), ProfileSessionOwner {
                         .addPathHandler("/profile-wallpapers/", WebViewAssetLoader.InternalStoragePathHandler(this, profileWallpaperRoot))
                         .addPathHandler("/app-wallpapers/", WebViewAssetLoader.InternalStoragePathHandler(this, appWallpaperRoot))
                         .build()
-                    palette = Palette.from(this, profileAccentIndex())
                     options = effectiveProfileOptions()
+                    palette = Palette.from(this, profileAccentIndex(), options.gradientPreset, options.tintStrengthIndex)
                     UiKit.applyWindow(window, palette)
                     android.util.Log.i(
                         "MilaProfileRoute",
@@ -324,8 +338,17 @@ open class BrowserActivity : MilaActivity(), ProfileSessionOwner {
         app.afterWebViewStartup {
             runOnUiThread {
                 if (isFinishing || isDestroyed) return@runOnUiThread
-                if (isPrivateSession) app.beginPrivateSession(this, prepare)
-                else prepare()
+                if (isPrivateSession) {
+                    app.beginPrivateSession(this) { success ->
+                        runOnUiThread {
+                            if (isFinishing || isDestroyed) return@runOnUiThread
+                            if (success) prepare() else {
+                                Toast.makeText(this, "Private browsing storage could not be cleared. It was not opened.", Toast.LENGTH_LONG).show()
+                                finish()
+                            }
+                        }
+                    }
+                } else prepare()
             }
         }
     }
@@ -358,7 +381,7 @@ open class BrowserActivity : MilaActivity(), ProfileSessionOwner {
     private fun hideProfileLoadingOverlay() {
         firstProfileDocumentVisible = true
         profileLoadingContent?.alpha = 1f
-        profileLoadingShell?.setBackgroundColor(palette.background)
+        profileLoadingShell?.setBackgroundColor(palette.material3Colors.background)
         profileLoadingOverlay?.let { overlay ->
             (overlay.parent as? android.view.ViewGroup)?.removeView(overlay)
         }
@@ -388,6 +411,7 @@ open class BrowserActivity : MilaActivity(), ProfileSessionOwner {
         if (!options.javaScript) return
         val script = WebsiteOptimizationEngine.script(options)
         runCatching { view.evaluateJavascript(script, null) }
+            .onFailure { android.util.Log.w("MilaBrowse", "Could not apply website optimization to the active document", it) }
     }
 
     private fun currentAdaptiveLayoutSpec(): BrowserLayoutSpec {
@@ -403,33 +427,52 @@ open class BrowserActivity : MilaActivity(), ProfileSessionOwner {
         )
     }
 
+    private fun resolvedToolbarLayout(): String = (if (::profileId.isInitialized && !isPrivateSession) {
+        BrowserSettingsEngine.profileUiString(this, profileId, "toolbar_layout", AppPrefs.string(this, "toolbar_layout", "top"))
+    } else AppPrefs.string(this, "toolbar_layout", "top")).ifBlank { "top" }
+
+    private fun resolvedMorePosition(): String = if (::profileId.isInitialized && !isPrivateSession) {
+        BrowserSettingsEngine.profileUiString(this, profileId, "more_position", AppPrefs.string(this, "more_position", "top"))
+    } else AppPrefs.string(this, "more_position", "top")
+
+    private fun resolvedToolbarDockPosition(): String = if (::profileId.isInitialized && !isPrivateSession) {
+        BrowserSettingsEngine.profileUiString(this, profileId, "toolbar_dock_position", AppPrefs.string(this, "toolbar_dock_position", "bottom"))
+    } else AppPrefs.string(this, "toolbar_dock_position", "bottom")
+
+    private fun isToolbarButtonEnabled(key: String): Boolean {
+        val appDefault = AppPrefs.bool(this, "toolbar_button_$key", true)
+        return if (::profileId.isInitialized && !isPrivateSession) {
+            BrowserSettingsEngine.profileUiBoolean(this, profileId, "toolbar_button_$key", appDefault)
+        } else appDefault
+    }
+
     private fun buildBrowser() {
         adaptiveLayoutSpec = currentAdaptiveLayoutSpec()
         desktopTabsSignature = ""
-        val root = LinearLayout(this).apply {
-            orientation = LinearLayout.VERTICAL
-            setBackgroundColor(palette.background)
-        }
         val enabledToolbarButtons = listOf("back", "forward", "tabs", "home", "new_tab")
-            .filter { AppPrefs.bool(this, "toolbar_button_$it", true) }.toSet()
+            .filter(::isToolbarButtonEnabled).toSet()
         val toolbarPlan = BrowserToolbarEngine.resolve(
-            requestedMode = AppPrefs.string(this, "toolbar_layout", "top"),
+            requestedMode = resolvedToolbarLayout(),
             enabledButtons = enabledToolbarButtons,
-            morePosition = AppPrefs.string(this, "more_position", "top"),
+            morePosition = resolvedMorePosition(),
             desktopInputMode = adaptiveLayoutSpec.desktopInputMode,
-            dockPosition = AppPrefs.string(this, "toolbar_dock_position", "bottom")
+            dockPosition = resolvedToolbarDockPosition()
         )
-        toolbarLayoutApplied = AppPrefs.string(this, "toolbar_layout", "top").ifBlank { "top" }
-        morePositionApplied = AppPrefs.string(this, "more_position", "top")
-        toolbarDockPositionApplied = AppPrefs.string(this, "toolbar_dock_position", "bottom")
+        toolbarLayoutApplied = resolvedToolbarLayout()
+        morePositionApplied = resolvedMorePosition()
+        toolbarDockPositionApplied = resolvedToolbarDockPosition()
         toolbarButtonsApplied = toolbarButtonsPreferenceSignature()
+        toolbarAppearanceApplied = toolbarAppearanceSignature()
         accessibilityUiApplied = accessibilityUiSignature()
         val profile = Profiles.all(this).firstOrNull { it.id == profileId }
         val profileMark = ImageView(this).apply {
             UiKit.configureFavicon(this, 36)
             imageTintList = null
             if (isPrivateSession) {
-                setImageResource(R.drawable.ic_incognito)
+                UiKit.bindSystemGlyph(
+                    this, R.drawable.ic_incognito, palette, MilaIconRole.APP_ARTWORK,
+                    palette.material3Colors.primary, "Private browsing"
+                )
                 background = Color.TRANSPARENT.toDrawable()
             } else {
                 setImageDrawable(null)
@@ -437,13 +480,15 @@ open class BrowserActivity : MilaActivity(), ProfileSessionOwner {
                 profile?.let { selected ->
                     val vector = ProfileIconCatalog.vectorDrawable(selected.icon)
                     if (vector != null) {
-                        setImageResource(vector)
-                        imageTintList = android.content.res.ColorStateList.valueOf(palette.accent)
-                        scaleType = ImageView.ScaleType.CENTER_INSIDE
-                        setPadding(dp(8), dp(8), dp(8), dp(8))
+                        UiKit.bindSystemGlyph(
+                            this, vector, palette, MilaIconRole.APP_ARTWORK,
+                            palette.material3Colors.primary,
+                            profile.iconTitle?.takeIf(String::isNotBlank) ?: profile.title + " icon",
+                            contentPaddingDp = 8
+                        )
                     } else {
                         val source = selected.iconUri?.takeIf(String::isNotBlank) ?: ProfileIconCatalog.faviconUrl(selected.icon)
-                        ProfileImageLoader.load(this@BrowserActivity, source, this, placeholderTint = palette.accent)
+                        ProfileImageLoader.load(this@BrowserActivity, source, this, placeholderTint = palette.material3Colors.primary)
                     }
                 }
             }
@@ -452,14 +497,20 @@ open class BrowserActivity : MilaActivity(), ProfileSessionOwner {
         }
         profileIllustrationView = profileMark
         address = MilaComponents.searchField(this, palette, "Search or enter URL").apply {
+            id = R.id.browser_address
+            background = UiKit.inputBackground(this@BrowserActivity, palette, 24f)
             setSingleLine(true)
             ellipsize = android.text.TextUtils.TruncateAt.END
-            textSize = MilaDesignSystem.scaledTextSize(this@BrowserActivity, if (resources.configuration.screenWidthDp < 380) 12.5f else 14f)
+            MilaTypographySystem.apply(this, this@BrowserActivity, if (MilaAdaptiveLayoutPolicy.isNarrowBrowser(resources.configuration.screenWidthDp)) 12.5f else 14f)
             setPadding(dp(9), 0, dp(7), 0)
             imeOptions = EditorInfo.IME_ACTION_GO
             inputType = android.text.InputType.TYPE_CLASS_TEXT or android.text.InputType.TYPE_TEXT_VARIATION_URI
             setSelectAllOnFocus(true)
             setOnFocusChangeListener { _, focused ->
+                if ((applicationInfo.flags and android.content.pm.ApplicationInfo.FLAG_DEBUGGABLE) != 0) android.util.Log.d(
+                    "MilaAddress",
+                    "focus profile=$profileId focused=$focused hasWindowFocus=${hasWindowFocus()} tab=${activeTab?.sessionId.orEmpty()}"
+                )
                 val current = activeTab ?: return@setOnFocusChangeListener
                 val shown = when {
                     current.url == HOME_ALIAS -> ""
@@ -467,19 +518,43 @@ open class BrowserActivity : MilaActivity(), ProfileSessionOwner {
                     else -> displayTitle(current)
                 }
                 if (text.toString() != shown) setText(shown)
+                // Preserve the 0.20.83 keyboard interaction: focus places the caret
+                // at the end of the current address/title. The user's next typing,
+                // cursor movement and IME action remain under normal EditText control.
                 if (focused) setSelection(text.length)
             }
-            setOnClickListener { showAddressActions() }
+            // A normal tap should focus/select the address for typing. Copy, clear and
+            // select-all actions belong to the explicit long-press affordance.
             setOnLongClickListener { showAddressActions(); true }
             setOnEditorActionListener { _, actionId, event ->
-                val enter = event?.keyCode == KeyEvent.KEYCODE_ENTER && event.action == KeyEvent.ACTION_DOWN
-                if (actionId == EditorInfo.IME_ACTION_GO || enter) { navigateFromAddress(); true } else false
+                // Gboard may submit GO with an editor action or an Enter key event.
+                // Queue navigation after the IME callback returns: clearing focus or
+                // dismissing suggestions inside sendKeyEvent can invalidate the active
+                // InputConnection before Android finishes dispatching the key.
+                val enter = event?.keyCode == KeyEvent.KEYCODE_ENTER
+                val submit = actionId == EditorInfo.IME_ACTION_GO ||
+                    actionId == EditorInfo.IME_ACTION_DONE ||
+                    actionId == EditorInfo.IME_ACTION_SEARCH || enter
+                if ((applicationInfo.flags and android.content.pm.ApplicationInfo.FLAG_DEBUGGABLE) != 0) android.util.Log.d(
+                    "MilaAddress",
+                    "editor profile=$profileId actionId=$actionId key=${event?.keyCode} action=${event?.action} focused=${address.hasFocus()} chars=${text?.length ?: 0}"
+                )
+                if (submit) {
+                    if (!addressNavigationQueued) {
+                        addressNavigationQueued = true
+                        address.post {
+                            addressNavigationQueued = false
+                            if (!isFinishing && !isDestroyed) navigateFromAddress()
+                        }
+                    }
+                    true
+                } else false
             }
             addTextChangedListener(object : TextWatcher {
                 override fun beforeTextChanged(s: CharSequence?, start: Int, count: Int, after: Int) = Unit
                 override fun onTextChanged(s: CharSequence?, start: Int, before: Int, count: Int) {
                     if (!isPrivateSession && options.searchSuggestions) {
-                        showAddressSuggestions(s?.toString().orEmpty())
+                        scheduleAddressSuggestions(s?.toString().orEmpty())
                     } else hideAddressSuggestions()
                 }
                 override fun afterTextChanged(s: Editable?) = Unit
@@ -490,7 +565,7 @@ open class BrowserActivity : MilaActivity(), ProfileSessionOwner {
         }
         tabsButton.background = UiKit.rippleBackground(this, palette, Color.TRANSPARENT, 12f)
         tabsButton.setPadding(dp(4), dp(4), dp(4), dp(4))
-        tabCountDrawable = ChromeTabCountDrawable(this, palette.text).also { drawable ->
+        tabCountDrawable = ChromeTabCountDrawable(this, palette.material3Colors.onSurface).also { drawable ->
             tabsButton.setImageDrawable(drawable)
             tabsButton.imageTintList = null
             tabsButton.scaleType = ImageView.ScaleType.FIT_CENTER
@@ -499,7 +574,7 @@ open class BrowserActivity : MilaActivity(), ProfileSessionOwner {
         backButton = UiKit.iconButton(this, R.drawable.ic_back, palette, "Back", 38) {
             handleBackGesture()
         }
-        val forward = UiKit.iconButton(this, R.drawable.ic_forward, palette, "Forward", 38) {
+        forwardButton = UiKit.iconButton(this, R.drawable.ic_forward, palette, "Forward", 38) {
             activeTab?.let { traverseHistory(it, forward = true) }
         }
         val home = UiKit.iconButton(this, R.drawable.ic_home, palette, "Home", 38) { loadHome() }
@@ -513,122 +588,40 @@ open class BrowserActivity : MilaActivity(), ProfileSessionOwner {
         moreButton.setOnLongClickListener {
             if (moreTrigger() == "long_press" || moreTrigger() == "both") { showBrowserMenu(moreButton); true } else false
         }
-        // Top mode hosts the navigation controls beside the address field; use
-        // compact 34dp controls so the address bar still has useful width on phones.
-        val toolbarButtonSize = dp(when {
-            toolbarPlan.mode != "top" -> 40
-            resources.configuration.screenWidthDp < 380 -> 32
-            else -> 34
-        })
-        val moreAtBottom = toolbarPlan.moreAtBottom
-
-        fun barButton(button: ImageView): View {
-            button.background = if (button === tabsButton) Color.TRANSPARENT.toDrawable()
-                else MilaSurfaceEngine.roundedSquare(this, palette.surface, 34)
-            val inset = dp(if (toolbarPlan.mode == "top") 4 else 8)
-            button.setPadding(inset, inset, inset, inset)
-            button.scaleType = ImageView.ScaleType.FIT_CENTER
-            return button
-        }
         val buttonByKey = mapOf(
             "back" to backButton,
-            "forward" to forward,
+            "forward" to forwardButton,
             "tabs" to tabsButton,
             "home" to home,
             "new_tab" to newTab
         )
-        val topRow = LinearLayout(this).apply {
-            orientation = LinearLayout.HORIZONTAL
-            gravity = Gravity.CENTER_VERTICAL
-            setPadding(dp(if (toolbarPlan.mode == "top" && resources.configuration.screenWidthDp < 380) 5 else 8), dp(4),
-                dp(if (toolbarPlan.mode == "top" && resources.configuration.screenWidthDp < 380) 5 else 8), dp(4))
-            addView(profileMark, LinearLayout.LayoutParams(toolbarButtonSize, toolbarButtonSize).apply { rightMargin = dp(4) })
-            toolbarPlan.topButtons.filter { it == "back" || it == "forward" || it == "home" }.forEach { key ->
-                addView(barButton(buttonByKey.getValue(key)), LinearLayout.LayoutParams(toolbarButtonSize, toolbarButtonSize).apply { rightMargin = dp(2) })
-            }
-            addView(address, LinearLayout.LayoutParams(0, dp(40), 1f).apply {
-                leftMargin = dp(1)
-                rightMargin = dp(3)
-                width = 0
-            })
-            toolbarPlan.topButtons.filter { it == "tabs" || it == "new_tab" }.forEach { key ->
-                addView(barButton(buttonByKey.getValue(key)), LinearLayout.LayoutParams(toolbarButtonSize, toolbarButtonSize).apply { leftMargin = dp(2) })
-            }
-            if (!moreAtBottom) addView(barButton(moreButton), LinearLayout.LayoutParams(toolbarButtonSize, toolbarButtonSize).apply { leftMargin = dp(2) })
+        val loadingOverlay = if (!firstProfileDocumentVisible) createProfileLoadingOverlay() else null
+        val chrome = MilaBrowserChromeLayoutEngine.build(
+            activity = this,
+            palette = palette,
+            adaptiveLayoutSpec = adaptiveLayoutSpec,
+            toolbarPlan = toolbarPlan,
+            profileMark = profileMark,
+            address = address,
+            tabsButton = tabsButton,
+            navigationButtons = buttonByKey,
+            moreButton = moreButton,
+            loadingOverlay = loadingOverlay,
+            toolbarStyle = options.toolbarStyle,
+            toolbarHeightDp = options.toolbarHeightDp,
+            toolbarButtonSizeDp = options.toolbarIconSizeDp,
+            toolbarRadiusDp = options.toolbarRadiusDp
+        )
+        desktopTabsHost = chrome.desktopTabsHost
+        progress = chrome.progress
+        webContainer = chrome.webContainer
+        if (loadingOverlay != null) {
+            profileLoadingContent = chrome.root
+            profileLoadingShell = chrome.shell
+            profileLoadingOverlay = loadingOverlay
         }
-
-        fun buildToolbarDock(items: List<View>): LinearLayout = LinearLayout(this).apply {
-            orientation = LinearLayout.HORIZONTAL
-            gravity = Gravity.CENTER
-            setPadding(dp(5), dp(3), dp(5), dp(3))
-            background = UiKit.shape(palette.surface, 16f, palette.outline, context = this@BrowserActivity)
-            items.forEach { item ->
-                if (item is ImageView) barButton(item)
-                addView(item, LinearLayout.LayoutParams(0, UiKit.touchTargetDp(this@BrowserActivity, 42, 44), 1f).apply {
-                    leftMargin = dp(2)
-                    rightMargin = dp(2)
-                })
-            }
-        }
-
-        // Navigation dock placement and More-button placement are independent.
-        // Moving the navigation dock to the top must not silently move a More
-        // button explicitly configured for the bottom (or make it disappear).
-        val navigationDockItems: List<View> = toolbarPlan.bottomButtons.mapNotNull(buttonByKey::get)
-        val topButtonBar = if (toolbarPlan.dockAtTop && navigationDockItems.isNotEmpty())
-            buildToolbarDock(navigationDockItems) else null
-        val bottomToolbarItems: List<View> =
-            (if (toolbarPlan.dockAtTop) emptyList() else navigationDockItems) +
-                if (moreAtBottom) listOf(moreButton) else emptyList()
-        val bottomButtonBar = if (bottomToolbarItems.isNotEmpty()) buildToolbarDock(bottomToolbarItems) else null
-
-        root.addView(topRow, LinearLayout.LayoutParams(-1, UiKit.touchTargetDp(this, if (toolbarPlan.mode == "top") 46 else 48)))
-        topButtonBar?.let { dock -> root.addView(dock, LinearLayout.LayoutParams(-1, UiKit.touchTargetDp(this, 50)).apply {
-            leftMargin = dp(8); rightMargin = dp(8); topMargin = dp(2); bottomMargin = dp(3)
-        }) }
-        desktopTabsHost = if (adaptiveLayoutSpec.showHorizontalTabStrip) {
-            val host = LinearLayout(this).apply {
-                orientation = LinearLayout.HORIZONTAL
-                gravity = Gravity.CENTER_VERTICAL
-                setPadding(dp(7), dp(3), dp(7), dp(3))
-            }
-            val scroller = android.widget.HorizontalScrollView(this).apply {
-                isHorizontalScrollBarEnabled = false
-                overScrollMode = View.OVER_SCROLL_NEVER
-                clipToPadding = false
-                addView(host, android.view.ViewGroup.LayoutParams(-2, -1))
-            }
-            root.addView(scroller, LinearLayout.LayoutParams(-1, dp(46)))
-            host
-        } else null
-
-        progress = ProgressBar(this, null, android.R.attr.progressBarStyleHorizontal).apply {
-            max = 100; progress = 0; isIndeterminate = false; visibility = View.GONE
-            progressTintList = android.content.res.ColorStateList.valueOf(palette.accent)
-        }
-        root.addView(progress, LinearLayout.LayoutParams(-1, dp(2)))
-        webContainer = FrameLayout(this).apply { setBackgroundColor(palette.background) }
-        root.addView(webContainer, LinearLayout.LayoutParams(-1, 0, 1f))
-        bottomButtonBar?.let { dock -> root.addView(dock, LinearLayout.LayoutParams(-1, UiKit.touchTargetDp(this, 50)).apply {
-            leftMargin = dp(8); rightMargin = dp(8); topMargin = dp(4); bottomMargin = dp(5)
-        }) }
-        val loading = !firstProfileDocumentVisible
-        val shell = FrameLayout(this).apply {
-            setBackgroundColor(if (loading) Color.TRANSPARENT else palette.background)
-        }
-        if (loading) {
-            root.alpha = 0f
-            profileLoadingContent = root
-            profileLoadingShell = shell
-        }
-        shell.addView(root, FrameLayout.LayoutParams(-1, -1))
-        if (loading) {
-            profileLoadingOverlay = createProfileLoadingOverlay().also { overlay ->
-                shell.addView(overlay, FrameLayout.LayoutParams(-1, -1))
-            }
-        }
-        setContentView(shell)
-        MilaWindowInsets.install(root)
+        setContentView(chrome.shell)
+        MilaWindowInsets.install(chrome.root, includeIme = true)
         UiKit.quietTree(window.decorView)
         // Detach inactive WebViews from the previous toolbar/container hierarchy.
         // Their tab objects and renderer state remain in the profile list; only the
@@ -641,10 +634,15 @@ open class BrowserActivity : MilaActivity(), ProfileSessionOwner {
                 }
             }
         }
-        webContainer.removeAllViews()
+        // Keep the first-document placeholder as the topmost child of the WebView
+        // viewport while replacing only tab renderers. It must not cover the toolbar.
+        for (index in webContainer.childCount - 1 downTo 0) {
+            val child = webContainer.getChildAt(index)
+            if (child !== profileLoadingOverlay) webContainer.removeViewAt(index)
+        }
         activeTab?.let { tab ->
             (tab.view.parent as? android.view.ViewGroup)?.removeView(tab.view)
-            webContainer.addView(tab.view, FrameLayout.LayoutParams(-1, -1))
+            webContainer.addView(tab.view, 0, FrameLayout.LayoutParams(-1, -1))
             tab.view.visibility = View.VISIBLE
         }
         offlineOverlay = null
@@ -656,22 +654,29 @@ open class BrowserActivity : MilaActivity(), ProfileSessionOwner {
         if (!::webContainer.isInitialized || tabs.isNotEmpty()) return
         val restoreLastSession = !isPrivateSession && options.restoreLastSession
         backgroundWarmLimit = configuredBackgroundWarmLimit()
-        val saved = if (restoreLastSession) Profiles.session(this, profileId)
-            else Profiles.SessionRestore(emptyList(), 0)
-        if (!restoreLastSession && !isPrivateSession) BrowserSessionStateStore.clearProfile(this, profileId)
+        val saved = if (restoreLastSession) MilaBrowserSessionEngine.restore(this, profileId)
+            else MilaBrowserSessionEngine.RestoreData(emptyList(), 0)
+        if (!restoreLastSession && !isPrivateSession) MilaBrowserSessionEngine.clearTabSnapshots(this, profileId)
         // Startup behavior is explicit: restore the saved tab set or start with one clean tab.
         val restored = if (saved.urls.isNotEmpty()) saved.urls else {
-            listOf(if (restoreLastSession) Profiles.lastUrl(this, profileId) ?: startPage() else startPage())
+            listOf(if (restoreLastSession) MilaBrowserSessionEngine.lastUrl(this, profileId) ?: startPage() else startPage())
         }
         // Restore every tab as metadata first. Only the selected tab is materialized;
         // five recently used neighbours are materialized after foreground startup.
         restored.forEachIndexed { index, url ->
-            val tab = createTab(sessionId = saved.tabIds.getOrNull(index))
+            val requestedId = saved.tabIds.getOrNull(index)?.takeIf { id ->
+                id.isNotBlank() && tabs.none { it.sessionId == id }
+            }
+            val tab = createTab(sessionId = requestedId)
             tab.pendingUrl = url
             tab.title = saved.titles.getOrNull(index).orEmpty()
             tab.lastUsedAt = saved.lastUsed.getOrNull(index)?.takeIf { it > 0L } ?: nextLastUsed()
             lastUsedClock = maxOf(lastUsedClock, tab.lastUsedAt)
-            browserEngine.add(tab)
+            registerTab(tab, showLimitMessage = false)
+        }
+        if (tabs.isEmpty()) {
+            val initial = createTab().apply { pendingUrl = startPage() }
+            check(registerTab(initial, showLimitMessage = false)) { "Could not create the initial browser tab" }
         }
         selectTab(tabs[saved.activeIndex.coerceIn(0, tabs.lastIndex)])
         // Recreate only the five most-recent background pages. All remaining saved
@@ -741,11 +746,11 @@ open class BrowserActivity : MilaActivity(), ProfileSessionOwner {
             tab.view.settings.loadsImagesAutomatically = true
             tab.view.settings.blockNetworkImage = false
             applyWebsiteCache(tab.view.settings)
-            tab.view.addJavascriptInterface(HomeBridge(tab), "Mila")
+            installHomeBridge(tab, tab.view)
             tab.view.loadUrl(HOME_ASSET_URL)
             return
         }
-        tab.view.removeJavascriptInterface("Mila")
+        removeHomeBridge(tab, tab.view)
         tab.view.settings.apply {
             setBrowserJavaScriptEnabled(this, options.javaScript)
             applyWebsiteCache(this)
@@ -768,7 +773,12 @@ open class BrowserActivity : MilaActivity(), ProfileSessionOwner {
     }
 
     private fun toolbarButtonsPreferenceSignature(): String = listOf("back", "forward", "tabs", "home", "new_tab")
-        .joinToString("|") { key -> "$key:${AppPrefs.bool(this, "toolbar_button_$key", true)}" }
+        .joinToString("|") { key -> "$key:${isToolbarButtonEnabled(key)}" }
+
+    private fun toolbarAppearanceSignature(): String = listOf(
+        options.toolbarStyle, options.toolbarHeightDp, options.toolbarIconSizeDp,
+        options.toolbarRadiusDp
+    ).joinToString(":")
 
     private fun traverseHistory(tab: BrowserTab, forward: Boolean) {
         if (!browserEngine.contains(tab) || isFinishing || isDestroyed) return
@@ -1012,7 +1022,7 @@ open class BrowserActivity : MilaActivity(), ProfileSessionOwner {
         // A compact, persistent toast-style card keeps the failed URL and Chromium
         // diagnostic visible without replacing the entire page with an error screen.
         val overlay = FrameLayout(this).apply {
-            setBackgroundColor(palette.background)
+            setBackgroundColor(palette.material3Colors.background)
             isClickable = false
             isFocusable = false
         }
@@ -1036,22 +1046,22 @@ open class BrowserActivity : MilaActivity(), ProfileSessionOwner {
             orientation = LinearLayout.VERTICAL
             gravity = Gravity.CENTER_VERTICAL
         }
-        copy.addView(UiKit.text(this, getString(R.string.offline_page_not_available), 13f, palette.text, true).apply {
+        copy.addView(UiKit.text(this, getString(R.string.offline_page_not_available), 13f, palette.material3Colors.onSurface, true).apply {
             tag = "offline_title"
             maxLines = 1
             ellipsize = android.text.TextUtils.TruncateAt.END
         })
-        copy.addView(UiKit.text(this, getString(R.string.offline_the_webpage_at), 10.5f, palette.muted).apply {
+        copy.addView(UiKit.text(this, getString(R.string.offline_the_webpage_at), 10.5f, palette.material3Colors.onSurfaceVariant).apply {
             tag = "offline_detail"
             setPadding(0, dp(3), 0, 0)
         })
-        copy.addView(UiKit.text(this, failedUrl, 10.5f, palette.accent, true).apply {
+        copy.addView(UiKit.text(this, failedUrl, 10.5f, palette.material3Colors.primary, true).apply {
             tag = "offline_url"
             maxLines = 3
             ellipsize = android.text.TextUtils.TruncateAt.END
             setPadding(0, dp(2), 0, 0)
         })
-        copy.addView(UiKit.text(this, getString(R.string.offline_could_not_load_reason, failureReason), 10.5f, palette.muted).apply {
+        copy.addView(UiKit.text(this, getString(R.string.offline_could_not_load_reason, failureReason), 10.5f, palette.material3Colors.onSurfaceVariant).apply {
             tag = "offline_reason"
             maxLines = 2
             ellipsize = android.text.TextUtils.TruncateAt.END
@@ -1062,10 +1072,9 @@ open class BrowserActivity : MilaActivity(), ProfileSessionOwner {
         val retry = TextView(this).apply {
             text = getString(R.string.try_again)
             gravity = Gravity.CENTER
-            textSize = MilaDesignSystem.scaledTextSize(this@BrowserActivity, 11.5f)
-            typeface = android.graphics.Typeface.create("sans-serif-medium", android.graphics.Typeface.BOLD)
+            MilaTypographySystem.apply(this, this@BrowserActivity, 11.5f, bold = true)
             setTextColor(UiKit.onAccent(palette))
-            background = UiKit.shape(palette.accent, 12f, null, context = this@BrowserActivity)
+            background = UiKit.shape(palette.material3Colors.primary, 12f, null, context = this@BrowserActivity)
             setPadding(dp(11), dp(10), dp(11), dp(10))
             isClickable = true
             isFocusable = true
@@ -1107,6 +1116,24 @@ open class BrowserActivity : MilaActivity(), ProfileSessionOwner {
         return lastUsedClock
     }
 
+    /**
+     * The only insertion boundary for this profile's ordered tab collection. It rejects
+     * identity collisions and enforces the per-profile limit before the WebView or tab UI
+     * can observe the new record. Restored records use the same boundary.
+     */
+    private fun registerTab(tab: BrowserTab, showLimitMessage: Boolean = true): Boolean {
+        if (tabs.any { it.sessionId == tab.sessionId }) {
+            android.util.Log.e("MilaTabs", "Rejected duplicate tab session id ${tab.sessionId}")
+            return false
+        }
+        if (!browserEngine.canCreateTab()) {
+            if (showLimitMessage) Toast.makeText(this, "$MAX_OPEN_TABS tabs are already open. Close one to open another.", Toast.LENGTH_SHORT).show()
+            return false
+        }
+        browserEngine.add(tab)
+        return true
+    }
+
     /** Existing tabs are never evicted in the background; new tabs stop at the per-profile limit. */
     private fun ensureTabSlot(): Boolean {
         if (browserEngine.canCreateTab()) return true
@@ -1120,14 +1147,6 @@ open class BrowserActivity : MilaActivity(), ProfileSessionOwner {
         persistSession()
     }
 
-    private fun blendTabColor(base: Int, tint: Int, amount: Float): Int {
-        val inverse = 1f - amount
-        return Color.rgb(
-            (Color.red(base) * inverse + Color.red(tint) * amount).toInt(),
-            (Color.green(base) * inverse + Color.green(tint) * amount).toInt(),
-            (Color.blue(base) * inverse + Color.blue(tint) * amount).toInt()
-        )
-    }
 
     private fun activeTabRowBackground(): android.graphics.drawable.Drawable {
         return UiKit.selectedBackground(this, palette, 14f)
@@ -1138,9 +1157,17 @@ open class BrowserActivity : MilaActivity(), ProfileSessionOwner {
     }
 
     private fun updateNavigationState(tab: BrowserTab) {
+        // Navigation affordances mirror the selected tab's committed WebView history.
+        // Read the already-materialized renderer only: refreshing a cold tab just to
+        // update a disabled arrow would recreate its WebView and lose the cold state.
+        val view = tab.existingView
         if (::backButton.isInitialized) {
-            backButton.isEnabled = tab.view.canGoBack() && !tab.clearBackStackAfterLoad
+            backButton.isEnabled = (view?.canGoBack() == true || tab.canGoBack) && !tab.clearBackStackAfterLoad
             backButton.alpha = if (backButton.isEnabled) 1f else 0.38f
+        }
+        if (::forwardButton.isInitialized) {
+            forwardButton.isEnabled = view?.canGoForward() == true || tab.canGoForward
+            forwardButton.alpha = if (forwardButton.isEnabled) 1f else 0.38f
         }
     }
 
@@ -1168,8 +1195,8 @@ open class BrowserActivity : MilaActivity(), ProfileSessionOwner {
                 setPadding(dp(9), dp(4), dp(5), dp(4))
                 background = UiKit.rippleBackground(
                     this@BrowserActivity, palette,
-                    if (selected) palette.accentSoft else palette.surface, 11f,
-                    if (selected) palette.accent else palette.outline
+                    if (selected) palette.material3Colors.primaryContainer else palette.material3Colors.surface, 11f,
+                    if (selected) palette.material3Colors.primary else palette.material3Colors.outlineVariant
                 )
                 isClickable = true
                 isFocusable = true
@@ -1183,11 +1210,13 @@ open class BrowserActivity : MilaActivity(), ProfileSessionOwner {
                 if (currentIcon != null) {
                     setImageBitmap(currentIcon)
                 } else {
-                    setImageResource(R.drawable.ic_web)
-                    imageTintList = android.content.res.ColorStateList.valueOf(palette.muted)
+                    UiKit.bindSystemGlyph(
+                        this, R.drawable.ic_web, palette, MilaIconRole.APP_ARTWORK,
+                        palette.material3Colors.onSurfaceVariant, "Website icon loading"
+                    )
                     val displayedUrl = tab.pendingUrl?.takeIf(String::isNotBlank) ?: tab.url
                     ProfileIconCatalog.faviconUrlForPage(displayedUrl)?.let { source ->
-                        ProfileImageLoader.load(this@BrowserActivity, source, this, placeholderTint = palette.accent) { loaded ->
+                        ProfileImageLoader.load(this@BrowserActivity, source, this, placeholderTint = palette.material3Colors.primary) { loaded ->
                             val bitmap = (drawable as? android.graphics.drawable.BitmapDrawable)?.bitmap
                             val stillSamePage = (tab.pendingUrl?.takeIf(String::isNotBlank) ?: tab.url) == displayedUrl
                             if (loaded && bitmap != null && !bitmap.isRecycled && tabs.any { it === tab } && stillSamePage) {
@@ -1195,24 +1224,26 @@ open class BrowserActivity : MilaActivity(), ProfileSessionOwner {
                                 imageTintList = null
                                 desktopTabsSignature = ""
                             } else if (!loaded && getTag(R.id.profile_image_uri) == source) {
-                                setImageResource(R.drawable.ic_web)
-                                imageTintList = android.content.res.ColorStateList.valueOf(palette.muted)
+                                UiKit.bindSystemGlyph(
+                                    this, R.drawable.ic_web, palette, MilaIconRole.APP_ARTWORK,
+                                    palette.material3Colors.onSurfaceVariant, "Website icon unavailable"
+                                )
                             }
                         }
                     }
                 }
             }
             item.addView(icon, LinearLayout.LayoutParams(dp(18), dp(18)).apply { rightMargin = dp(7) })
-            item.addView(UiKit.text(this, displayTitle(tab), 12f, if (selected) palette.accent else palette.text, selected).apply {
+            item.addView(UiKit.text(this, displayTitle(tab), 12f, if (selected) palette.material3Colors.primary else palette.material3Colors.onSurface, selected).apply {
                 maxLines = 1
                 ellipsize = android.text.TextUtils.TruncateAt.END
             }, LinearLayout.LayoutParams(0, -2, 1f))
-            val close = ImageView(this).apply {
-                setImageResource(R.drawable.ic_close)
-                imageTintList = android.content.res.ColorStateList.valueOf(palette.muted)
-                scaleType = ImageView.ScaleType.FIT_CENTER
+            val close = UiKit.systemGlyph(
+                this, R.drawable.ic_close, palette, MilaIconRole.CONTROL,
+                palette.material3Colors.onSurfaceVariant, "Close tab"
+            ).apply {
                 setPadding(dp(4), dp(4), dp(4), dp(4))
-                background = UiKit.rippleBackground(this@BrowserActivity, palette, Color.TRANSPARENT, 10f)
+                background = MilaSurfaceEngine.iconControlBackground(this@BrowserActivity, palette, Color.TRANSPARENT, 32)
                 contentDescription = "Close tab"
                 isClickable = true
                 isFocusable = true
@@ -1222,7 +1253,7 @@ open class BrowserActivity : MilaActivity(), ProfileSessionOwner {
             item.addView(close, LinearLayout.LayoutParams(dp(32), dp(32)).apply { leftMargin = dp(3) })
             host.addView(item, LinearLayout.LayoutParams(dp(180), dp(40)).apply { rightMargin = dp(5) })
         }
-        val add = UiKit.iconButton(this, R.drawable.ic_add, palette, "New tab", 32, palette.field) { newTab() }
+        val add = UiKit.iconButton(this, R.drawable.ic_add, palette, "New tab", 32, palette.material3Colors.surfaceVariant) { newTab() }
         host.addView(add, LinearLayout.LayoutParams(dp(40), dp(40)).apply { leftMargin = dp(2) })
     }
 
@@ -1230,8 +1261,8 @@ open class BrowserActivity : MilaActivity(), ProfileSessionOwner {
         if (!::address.isInitialized) return
         address.requestFocus()
         address.setSelection(address.text?.length ?: 0)
-        val manager = getSystemService(Context.INPUT_METHOD_SERVICE) as? InputMethodManager
-        manager?.showSoftInput(address, InputMethodManager.SHOW_IMPLICIT)
+        androidx.core.view.WindowCompat.getInsetsController(window, address)
+            .show(androidx.core.view.WindowInsetsCompat.Type.ime())
     }
 
     private fun cycleTab(forward: Boolean) {
@@ -1241,64 +1272,68 @@ open class BrowserActivity : MilaActivity(), ProfileSessionOwner {
         selectTab(tabs[next])
     }
 
-    override fun dispatchKeyEvent(event: KeyEvent): Boolean {
-        if (event.action == KeyEvent.ACTION_DOWN) {
-            if (event.isCtrlPressed) {
-                when (event.keyCode) {
-                    KeyEvent.KEYCODE_L -> { focusAddressBar(); return true }
-                    KeyEvent.KEYCODE_T -> {
-                        if (event.isShiftPressed && !isPrivateSession) {
-                            BrowserTabLibrary.recentlyClosed(this, profileId).firstOrNull()?.let(::restoreClosedTab)
-                                ?: showRecentlyClosedTabs()
-                        } else newTab()
-                        return true
-                    }
-                    KeyEvent.KEYCODE_W -> { activeTab?.let(::closeTab); return true }
-                    KeyEvent.KEYCODE_TAB -> { cycleTab(!event.isShiftPressed); return true }
-                    in KeyEvent.KEYCODE_1..KeyEvent.KEYCODE_9 -> {
-                        val index = event.keyCode - KeyEvent.KEYCODE_1
-                        tabs.getOrNull(index)?.let(::selectTab)
-                        return true
-                    }
-                    KeyEvent.KEYCODE_R -> { activeTab?.let(::reloadOrStop); return true }
-                    KeyEvent.KEYCODE_F -> { findInPage(); return true }
-                    KeyEvent.KEYCODE_J -> {
-                        startActivity(Intent(this, DownloadsActivity::class.java).apply {
-                            if (!isPrivateSession) putExtra(DownloadsActivity.EXTRA_PROFILE_ID, profileId)
-                        })
-                        @Suppress("DEPRECATION")
-                        UiKit.applyActivityTransition(this)
-                        return true
-                    }
-                    KeyEvent.KEYCODE_H -> { if (!isPrivateSession) showSavedPages(true); return true }
-                    KeyEvent.KEYCODE_D -> {
-                        if (!isPrivateSession) activeTab?.takeIf { it.url.startsWith("http://") || it.url.startsWith("https://") }?.let { tab ->
-                            Profiles.addBookmark(this, profileId, tab.url, tab.title)
-                            Toast.makeText(this, "Bookmarked", Toast.LENGTH_SHORT).show()
-                        }
-                        return true
-                    }
-                    KeyEvent.KEYCODE_B -> { if (!isPrivateSession) showSavedPages(false); return true }
-                    KeyEvent.KEYCODE_0 -> { setTextZoom(100); return true }
+    override fun onKeyShortcut(keyCode: Int, event: KeyEvent): Boolean {
+        if (event.action == KeyEvent.ACTION_DOWN && event.isCtrlPressed) {
+            when (keyCode) {
+                KeyEvent.KEYCODE_L -> { focusAddressBar(); return true }
+                KeyEvent.KEYCODE_T -> {
+                    if (event.isShiftPressed && !isPrivateSession) {
+                        BrowserTabLibrary.recentlyClosed(this, profileId).firstOrNull()?.let(::restoreClosedTab)
+                            ?: showRecentlyClosedTabs()
+                    } else newTab()
+                    return true
                 }
-            }
-            if (event.isAltPressed) {
-                when (event.keyCode) {
-                    KeyEvent.KEYCODE_DPAD_LEFT -> { handleBackGesture(); return true }
-                    KeyEvent.KEYCODE_DPAD_RIGHT -> {
-                        activeTab?.let { tab -> traverseHistory(tab, forward = true) }
-                        return true
+                KeyEvent.KEYCODE_W -> { activeTab?.let(::closeTab); return true }
+                KeyEvent.KEYCODE_TAB -> { cycleTab(!event.isShiftPressed); return true }
+                in KeyEvent.KEYCODE_1..KeyEvent.KEYCODE_9 -> {
+                    val index = keyCode - KeyEvent.KEYCODE_1
+                    tabs.getOrNull(index)?.let(::selectTab)
+                    return true
+                }
+                KeyEvent.KEYCODE_R -> { activeTab?.let(::reloadOrStop); return true }
+                KeyEvent.KEYCODE_F -> { findInPage(); return true }
+                KeyEvent.KEYCODE_J -> {
+                    startActivity(Intent(this, DownloadsActivity::class.java).apply {
+                        if (!isPrivateSession) putExtra(DownloadsActivity.EXTRA_PROFILE_ID, profileId)
+                    })
+                    @Suppress("DEPRECATION")
+                    UiKit.applyActivityTransition(this)
+                    return true
+                }
+                KeyEvent.KEYCODE_H -> { if (!isPrivateSession) showSavedPages(true); return true }
+                KeyEvent.KEYCODE_D -> {
+                    if (!isPrivateSession) activeTab?.takeIf {
+                        it.url.startsWith("http://") || it.url.startsWith("https://")
+                    }?.let { tab ->
+                        Profiles.addBookmark(this, profileId, tab.url, tab.title)
+                        Toast.makeText(this, "Bookmarked", Toast.LENGTH_SHORT).show()
                     }
+                    return true
+                }
+                KeyEvent.KEYCODE_B -> { if (!isPrivateSession) showSavedPages(false); return true }
+                KeyEvent.KEYCODE_0 -> { setTextZoom(100); return true }
+            }
+        }
+        return super.onKeyShortcut(keyCode, event)
+    }
+
+    override fun onKeyDown(keyCode: Int, event: KeyEvent): Boolean {
+        if (event.isAltPressed) {
+            when (keyCode) {
+                KeyEvent.KEYCODE_DPAD_LEFT -> { handleBackGesture(); return true }
+                KeyEvent.KEYCODE_DPAD_RIGHT -> {
+                    activeTab?.let { tab -> traverseHistory(tab, forward = true) }
+                    return true
                 }
             }
         }
-        return super.dispatchKeyEvent(event)
+        return super.onKeyDown(keyCode, event)
     }
 
     private fun persistSession() {
         updateTabCounter()
         if (profileId.isBlank() || isPrivateSession) return
-        Profiles.saveSession(
+        MilaBrowserSessionEngine.save(
             this,
             profileId,
             tabs.map { tab -> (tab.pendingUrl ?: tab.url).ifBlank { HOME_ALIAS } },
@@ -1319,22 +1354,45 @@ open class BrowserActivity : MilaActivity(), ProfileSessionOwner {
 
     private fun homeWallpaperId(): String = resolvedHomeWallpaper().id
 
+    /** Install the profile-scoped JS bridge once on this exact WebView instance. */
+    private fun installHomeBridge(tab: BrowserTab, view: WebView) {
+        if (tab.homeBridgeView === view) return
+        runCatching {
+            view.addJavascriptInterface(HomeBridge(tab), "Mila")
+            tab.homeBridgeView = view
+            android.util.Log.i("MilaHomeBridge", "Installed home bridge for profile=$profileId tab=${tab.sessionId}")
+        }.onFailure { error ->
+            tab.homeBridgeView = null
+            android.util.Log.e("MilaHomeBridge", "Could not install home bridge for profile=$profileId", error)
+        }
+    }
+
+    /** Remove the bridge only from the WebView instance on which it was installed. */
+    private fun removeHomeBridge(tab: BrowserTab, view: WebView) {
+        if (tab.homeBridgeView !== view) return
+        runCatching { view.removeJavascriptInterface("Mila") }
+            .onFailure { android.util.Log.w("MilaHomeBridge", "Could not remove home bridge for profile=$profileId", it) }
+        tab.homeBridgeView = null
+    }
+
     private inner class HomeBridge(private val tab: BrowserTab) {
         @JavascriptInterface fun getHomeData(): String {
             val json = org.json.JSONObject()
-            val accent = String.format("#%06X", 0xFFFFFF and palette.accent)
+            val accent = String.format("#%06X", 0xFFFFFF and palette.material3Colors.primary)
             json.put("private", isPrivateSession)
             json.put("profileName", if (isPrivateSession) "Private browsing" else profileName)
             json.put("theme", if (palette.isDark) "dark" else "light")
             json.put("amoled", AppPrefs.string(this@BrowserActivity, "theme", "system") == "amoled")
             json.put("accent", accent)
             json.put("accentForeground", String.format("#%06X", 0xFFFFFF and UiKit.onAccent(palette)))
-            json.put("accentSecondary", String.format("#%06X", 0xFFFFFF and palette.secondaryAccent))
-            json.put("accentTertiary", String.format("#%06X", 0xFFFFFF and palette.accentEnd))
+            json.put("accentSecondary", String.format("#%06X", 0xFFFFFF and palette.material3Colors.secondary))
+            json.put("accentTertiary", String.format("#%06X", 0xFFFFFF and palette.material3Colors.tertiary))
             // The HTML profile home must use the same live tint strength as native
             // profile tiles and settings popups; otherwise the extra strength levels
             // appear to do nothing on the actual home screen.
-            json.put("accentStrength", Palette.tintStrength(this@BrowserActivity).toDouble())
+            val effectiveTintIndex = options.tintStrengthIndex.takeIf { it in 0..3 }
+                ?: Palette.tintIndex(this@BrowserActivity)
+            json.put("accentStrength", MilaColorEngine.tintStrength(effectiveTintIndex).toDouble())
             json.put("iconCornerRadiusPercent", MilaSurfaceEngine.profileIconRadiusPercent().toDouble())
             json.put("quickAccessIconSizeDp", MilaSurfaceEngine.QUICK_ACCESS_ICON_SIZE_DP)
             val wallpaper = resolvedHomeWallpaper()
@@ -1347,8 +1405,19 @@ open class BrowserActivity : MilaActivity(), ProfileSessionOwner {
                     .put("end", gradient.end)
             ) }
             val shortcuts = org.json.JSONArray()
-            if (!isPrivateSession) Profiles.quickLinks(this@BrowserActivity, profileId).forEach {
-                shortcuts.put(org.json.JSONObject().put("title", it.title).put("url", it.url))
+            if (!isPrivateSession) {
+                val links = try {
+                    Profiles.quickLinks(this@BrowserActivity, profileId)
+                } catch (error: Throwable) {
+                    android.util.Log.e("MilaHomeBridge", "Could not read Quick Access for profile=$profileId", error)
+                    throw error
+                }
+                android.util.Log.i("MilaHomeBridge", "Home data requested for profile=$profileId quickLinks=${links.size} tab=${tab.sessionId}")
+                links.forEach { link ->
+                    shortcuts.put(org.json.JSONObject().put("title", link.title).put("url", link.url))
+                }
+            } else {
+                android.util.Log.i("MilaHomeBridge", "Private home data requested; Quick Access omitted")
             }
             json.put("quickLinks", shortcuts)
             return json.toString()
@@ -1393,15 +1462,15 @@ open class BrowserActivity : MilaActivity(), ProfileSessionOwner {
             setPadding(dp(17), dp(8), dp(17), dp(5))
         }
         val titleInput = EditText(this).apply {
-            hint = "Website name"; setSingleLine(true); textSize = MilaDesignSystem.scaledTextSize(this@BrowserActivity, 15f)
-            setTextColor(palette.text); setHintTextColor(palette.muted)
+            hint = "Website name"; setSingleLine(true); MilaTypographySystem.apply(this, this@BrowserActivity, 15f)
+            setTextColor(palette.material3Colors.onSurface); setHintTextColor(palette.material3Colors.onSurfaceVariant)
             setPadding(dp(15), dp(12), dp(15), dp(12))
             background = UiKit.inputBackground(this@BrowserActivity, palette, 15f)
             backgroundTintList = android.content.res.ColorStateList.valueOf(android.graphics.Color.TRANSPARENT)
         }
         val urlInput = EditText(this).apply {
-            hint = "https://example.com"; setSingleLine(true); textSize = MilaDesignSystem.scaledTextSize(this@BrowserActivity, 15f)
-            setTextColor(palette.text); setHintTextColor(palette.muted)
+            hint = "https://example.com"; setSingleLine(true); MilaTypographySystem.apply(this, this@BrowserActivity, 15f)
+            setTextColor(palette.material3Colors.onSurface); setHintTextColor(palette.material3Colors.onSurfaceVariant)
             setPadding(dp(15), dp(12), dp(15), dp(12))
             background = UiKit.inputBackground(this@BrowserActivity, palette, 15f)
             backgroundTintList = android.content.res.ColorStateList.valueOf(android.graphics.Color.TRANSPARENT)
@@ -1438,7 +1507,7 @@ open class BrowserActivity : MilaActivity(), ProfileSessionOwner {
             "Rename" to {
                 val field = EditText(this).apply {
                     setSingleLine(true); setText(current.title); setSelection(text.length)
-                    setTextColor(palette.text); setHintTextColor(palette.muted)
+                    setTextColor(palette.material3Colors.onSurface); setHintTextColor(palette.material3Colors.onSurfaceVariant)
                     setPadding(dp(14), dp(11), dp(14), dp(11))
                     background = UiKit.inputBackground(this@BrowserActivity, palette, 14f)
             backgroundTintList = android.content.res.ColorStateList.valueOf(android.graphics.Color.TRANSPARENT)
@@ -1520,15 +1589,18 @@ open class BrowserActivity : MilaActivity(), ProfileSessionOwner {
     }
 
     private fun requestSiteGeolocation(origin: String, callback: GeolocationPermissions.Callback) {
-        val decision = if (isPrivateSession) null else SitePermissionStore.get(this, profileId, origin, "location")
-        when (decision) {
+        val remembered = if (isPrivateSession) null
+            else SitePermissionStore.get(this, profileId, origin, "location")
+        when (MilaSitePermissionEngine.locationDecision(isPrivateSession, remembered)) {
             false -> callback.invoke(origin, false, false)
             true -> requestAndroidGeolocation(origin, callback)
             null -> {
                 val host = SitePermissionStore.normalizeOrigin(origin).ifBlank { origin }
                 MilaSurfaceEngine.showMilaDialog(this, palette, "Allow location?", actions = listOf(
                     MilaDialogAction("Block", destructive = true, onClick = {
-                        if (!isPrivateSession) SitePermissionStore.set(this, profileId, origin, "location", false)
+                        if (MilaSitePermissionEngine.shouldRemember(isPrivateSession)) {
+                            SitePermissionStore.set(this, profileId, origin, "location", false)
+                        }
                         callback.invoke(origin, false, false)
                     }),
                     MilaDialogAction("Allow", primary = true) { requestAndroidGeolocation(origin, callback) }
@@ -1538,17 +1610,26 @@ open class BrowserActivity : MilaActivity(), ProfileSessionOwner {
     }
 
     private fun requestAndroidGeolocation(origin: String, callback: GeolocationPermissions.Callback) {
-        val granted = checkSelfPermission(Manifest.permission.ACCESS_FINE_LOCATION) == PackageManager.PERMISSION_GRANTED ||
-            checkSelfPermission(Manifest.permission.ACCESS_COARSE_LOCATION) == PackageManager.PERMISSION_GRANTED
-        if (granted) {
-            if (!isPrivateSession) SitePermissionStore.set(this, profileId, origin, "location", true)
+        val grantedPermissions = buildSet {
+            if (checkSelfPermission(Manifest.permission.ACCESS_FINE_LOCATION) == PackageManager.PERMISSION_GRANTED) {
+                add(Manifest.permission.ACCESS_FINE_LOCATION)
+            }
+            if (checkSelfPermission(Manifest.permission.ACCESS_COARSE_LOCATION) == PackageManager.PERMISSION_GRANTED) {
+                add(Manifest.permission.ACCESS_COARSE_LOCATION)
+            }
+        }
+        if (Manifest.permission.ACCESS_FINE_LOCATION in grantedPermissions ||
+            Manifest.permission.ACCESS_COARSE_LOCATION in grantedPermissions) {
+            if (MilaSitePermissionEngine.shouldRemember(isPrivateSession)) {
+                SitePermissionStore.set(this, profileId, origin, "location", true)
+            }
             callback.invoke(origin, true, false)
             return
         }
         pendingGeoCallback?.let { previous -> pendingGeoOrigin?.let { previous.invoke(it, false, false) } }
         pendingGeoOrigin = origin
         pendingGeoCallback = callback
-        pendingGeoRememberDecision = !isPrivateSession
+        pendingGeoRememberDecision = MilaSitePermissionEngine.shouldRemember(isPrivateSession)
         requestPermissions(
             arrayOf(Manifest.permission.ACCESS_COARSE_LOCATION, Manifest.permission.ACCESS_FINE_LOCATION),
             GEO_PERMISSION_REQUEST
@@ -1556,31 +1637,37 @@ open class BrowserActivity : MilaActivity(), ProfileSessionOwner {
     }
 
     private fun requestSiteMediaPermission(request: PermissionRequest) {
-        val capabilities = buildSet {
-            if (PermissionRequest.RESOURCE_VIDEO_CAPTURE in request.resources) add("camera")
-            if (PermissionRequest.RESOURCE_AUDIO_CAPTURE in request.resources) add("microphone")
-        }
-        val resourcesAreSupported = request.resources.all {
-            it == PermissionRequest.RESOURCE_VIDEO_CAPTURE || it == PermissionRequest.RESOURCE_AUDIO_CAPTURE
-        }
-        if (capabilities.isEmpty() || !resourcesAreSupported) {
+        val policy = MilaSitePermissionEngine.mediaRequest(request.resources.toList())
+        val capabilities = policy.capabilities
+        if (!policy.isSupported) {
             request.deny()
             return
         }
         val origin = request.origin?.toString().orEmpty()
-        if (origin.isBlank() || (!isPrivateSession && capabilities.any { SitePermissionStore.get(this, profileId, origin, it) == false })) {
+        if (origin.isBlank()) {
             request.deny()
             return
         }
-        val remembered = !isPrivateSession && capabilities.all { SitePermissionStore.get(this, profileId, origin, it) == true }
-        if (remembered) {
-            grantWebMediaPermission(request, origin, capabilities)
-            return
+        val decisions = capabilities.map { capability ->
+            if (isPrivateSession) null else SitePermissionStore.get(this, profileId, origin, capability)
+        }
+        when (MilaSitePermissionEngine.rememberedDecision(isPrivateSession, decisions)) {
+            MilaSitePermissionEngine.RememberedDecision.BLOCK -> {
+                request.deny()
+                return
+            }
+            MilaSitePermissionEngine.RememberedDecision.ALLOW -> {
+                grantWebMediaPermission(request, origin, capabilities)
+                return
+            }
+            MilaSitePermissionEngine.RememberedDecision.ASK -> Unit
         }
         val capabilityText = capabilities.joinToString(" and ") { it }
         MilaSurfaceEngine.showMilaDialog(this, palette, "Allow $capabilityText?", actions = listOf(
             MilaDialogAction("Block", destructive = true, onClick = {
-                if (!isPrivateSession) capabilities.forEach { SitePermissionStore.set(this, profileId, origin, it, false) }
+                if (MilaSitePermissionEngine.shouldRemember(isPrivateSession)) {
+                    capabilities.forEach { SitePermissionStore.set(this, profileId, origin, it, false) }
+                }
                 request.deny()
             }),
             MilaDialogAction("Allow", primary = true) { grantWebMediaPermission(request, origin, capabilities) }
@@ -1588,12 +1675,13 @@ open class BrowserActivity : MilaActivity(), ProfileSessionOwner {
     }
 
     private fun grantWebMediaPermission(request: PermissionRequest, origin: String, capabilities: Set<String>) {
-        val required = mutableListOf<String>()
-        if ("camera" in capabilities) required.add(Manifest.permission.CAMERA)
-        if ("microphone" in capabilities) required.add(Manifest.permission.RECORD_AUDIO)
-        val missing = required.filter { checkSelfPermission(it) != PackageManager.PERMISSION_GRANTED }
+        val required = MilaSitePermissionEngine.requiredAndroidPermissions(capabilities)
+        val granted = required.filter { checkSelfPermission(it) == PackageManager.PERMISSION_GRANTED }.toSet()
+        val missing = MilaSitePermissionEngine.missingAndroidPermissions(capabilities, granted)
         if (missing.isEmpty()) {
-            if (!isPrivateSession) capabilities.forEach { SitePermissionStore.set(this, profileId, origin, it, true) }
+            if (MilaSitePermissionEngine.shouldRemember(isPrivateSession)) {
+                capabilities.forEach { SitePermissionStore.set(this, profileId, origin, it, true) }
+            }
             request.grant(request.resources)
             return
         }
@@ -1629,10 +1717,7 @@ open class BrowserActivity : MilaActivity(), ProfileSessionOwner {
         // preserves cookies and WebStorage across upgrades. Older providers use this
         // activity's isolated process/data-directory instead.
         if (useNativeWebViewProfile) {
-            WebViewCompat.setProfile(view, profileId)
-            check(WebViewCompat.getProfile(view).name == profileId) {
-                "WebView profile assignment failed for $profileId"
-            }
+            MilaProfileStorageEngine.bindNamedProfile(view, profileId)
         }
         // New tabs start cold while hidden; selection promotes them to foreground.
         view.setRendererPriorityPolicy(WebView.RENDERER_PRIORITY_WAIVED, true)
@@ -1715,18 +1800,19 @@ open class BrowserActivity : MilaActivity(), ProfileSessionOwner {
                 if (documentChanged) {
                     tab.favicon = null
                     tab.readerModeEnabled = false
+                    tab.title = if (isHomeAsset(url)) "New tab" else
+                        runCatching { url.toUri().host?.removePrefix("www.").orEmpty() }
+                            .getOrDefault("").ifBlank { "Loading" }
                 }
                 tab.executedScripts.clear()
                 if (activeTab === tab) { hideOfflineOverlay(); updateReloadButton(tab) }
                 val isHome = isHomeAsset(url)
                 val isTransientBlank = url.equals("about:blank", ignoreCase = true)
-                if (isHome) view.addJavascriptInterface(HomeBridge(tab), "Mila")
-                if (!isHome && !isTransientBlank) view.removeJavascriptInterface("Mila")
-                if (!isHome && tab.url != url && tab.title.isBlank()) {
-                    tab.title = runCatching { url.toUri().host?.removePrefix("www.").orEmpty() }.getOrDefault("")
-                }
+                if (isHome) installHomeBridge(tab, view)
+                if (!isHome && !isTransientBlank) removeHomeBridge(tab, view)
                 tab.url = if (isHome) HOME_ALIAS else url
-                tab.title = if (isHome) "New tab" else tab.title
+                if (isHome) tab.title = "New tab"
+                renderDesktopTabs()
                 tab.canGoBack = view.canGoBack()
                 tab.canGoForward = view.canGoForward()
                 if (activeTab === tab) updateNavigationState(tab)
@@ -1736,7 +1822,7 @@ open class BrowserActivity : MilaActivity(), ProfileSessionOwner {
                     progress.isIndeterminate = false
                     progress.visibility = View.VISIBLE
                 }
-                if (!isPrivateSession) Profiles.saveLastUrl(this@BrowserActivity, profileId, tab.url)
+                if (!isPrivateSession) MilaBrowserSessionEngine.saveLastUrl(this@BrowserActivity, profileId, tab.url)
                 persistSession()
             }
 
@@ -1774,7 +1860,10 @@ open class BrowserActivity : MilaActivity(), ProfileSessionOwner {
                 val isHome = isHomeAsset(url)
                 val authFlow = isAuthenticationOrVerificationPage(url)
                 if (isHome) {
-                    view.addJavascriptInterface(HomeBridge(tab), "Mila")
+                    // The bridge was attached before the document load (or once at
+                    // page-start for a restored history entry). Avoid replacing the
+                    // JavaScript object while the home document is already executing.
+                    installHomeBridge(tab, view)
                     view.evaluateJavascript("window.refreshMilaHome&&window.refreshMilaHome()", null)
                 }
                 if (!isHome && !authFlow && tab.readerModeEnabled) {
@@ -1796,7 +1885,10 @@ open class BrowserActivity : MilaActivity(), ProfileSessionOwner {
                     view.evaluateJavascript("(function(){var s=document.getElementById('mila-profile-css');if(!s){s=document.createElement('style');s.id='mila-profile-css';document.head.appendChild(s);}s.textContent=$css;})()", null)
                 }
                 tab.url = if (isHome) HOME_ALIAS else url
-                tab.title = if (isHome) "New tab" else view.title.orEmpty()
+                val committedTitle = if (isHome) "New tab" else view.title.orEmpty().trim()
+                val titleChanged = committedTitle != tab.title
+                tab.title = committedTitle
+                if (titleChanged) renderDesktopTabs()
                 if (tab.clearBackStackAfterLoad || (isHome && tab.clearHistoryOnLoad)) {
                     runCatching { view.clearHistory() }
                     tab.clearBackStackAfterLoad = false
@@ -1819,14 +1911,23 @@ open class BrowserActivity : MilaActivity(), ProfileSessionOwner {
 
             override fun shouldOverrideUrlLoading(view: WebView, request: WebResourceRequest): Boolean {
                 val uri = request.url
+                val target = uri.toString()
+                if (request.isForMainFrame && MilaAuthNavigationPolicy.requiresSystemBrowser(target)) {
+                    openGoogleAuthorizationInSystemBrowser(target)
+                    return true
+                }
                 val scheme = uri.scheme.orEmpty().lowercase()
                 if (scheme == "http" || scheme == "https" || scheme == "about" ||
                     scheme == "blob" || scheme == "data" || scheme == "javascript") return false
-                return openExternalUrl(uri.toString())
+                return openExternalUrl(target)
             }
 
             @Suppress("DEPRECATION")
             override fun shouldOverrideUrlLoading(view: WebView, url: String): Boolean {
+                if (MilaAuthNavigationPolicy.requiresSystemBrowser(url)) {
+                    openGoogleAuthorizationInSystemBrowser(url)
+                    return true
+                }
                 val uri = runCatching { url.toUri() }.getOrNull() ?: return false
                 val scheme = uri.scheme.orEmpty().lowercase()
                 if (scheme == "http" || scheme == "https" || scheme == "about" ||
@@ -1898,7 +1999,7 @@ open class BrowserActivity : MilaActivity(), ProfileSessionOwner {
                     val restoreUrl = tab.pendingUrl ?: tab.url.ifBlank { startPage() }
                     if (wasActive) activeTab = null
                     destroyTab(tab)
-                    BrowserSessionStateStore.delete(this@BrowserActivity, profileId, tab.sessionId)
+                    MilaBrowserSessionEngine.deleteTabSnapshot(this@BrowserActivity, profileId, tab.sessionId)
                     val replacement = createTab(isPopup = tab.popup, parent = tab.parent, sessionId = tab.sessionId).apply {
                         pendingUrl = restoreUrl
                         title = tab.title
@@ -1936,14 +2037,24 @@ open class BrowserActivity : MilaActivity(), ProfileSessionOwner {
             }
 
             override fun onReceivedTitle(view: WebView, title: String?) {
-                tab.title = title.orEmpty()
-                if (activeTab === tab && !address.hasFocus()) address.setText(if (tab.url == HOME_ALIAS) "" else displayTitle(tab))
+                val nextTitle = if (tab.url == HOME_ALIAS || isHomeAsset(view.url.orEmpty())) {
+                    "New tab"
+                } else title.orEmpty().trim()
+                if (nextTitle.isBlank() || nextTitle == tab.title) return
+                tab.title = nextTitle
+                if (activeTab === tab && !address.hasFocus()) {
+                    address.setText(if (tab.url == HOME_ALIAS) "" else displayTitle(tab))
+                }
+                // A late/dynamic document title is part of the visible tab identity.
+                // Re-render the desktop strip without touching the WebView or its history.
+                renderDesktopTabs()
+                persistSession()
             }
 
             override fun onReceivedIcon(view: WebView, icon: android.graphics.Bitmap?) {
                 if (icon != null && !icon.isRecycled && MilaFaviconPolicy.isUsable(icon.width, icon.height)) {
                     tab.favicon = icon
-                    if (activeTab === tab) updateTabCounter()
+                    if (activeTab === tab) updateTabCounter() else renderDesktopTabs()
                 }
             }
 
@@ -1964,7 +2075,7 @@ open class BrowserActivity : MilaActivity(), ProfileSessionOwner {
                 // Pop-up windows share the same per-profile tab allowance as normal tabs.
                 if (!ensureTabSlot()) return false
                 val newTab = createTab(isPopup = true, parent = tab)
-                browserEngine.add(newTab)
+                if (!registerTab(newTab)) return false
                 if (AppPrefs.bool(this@BrowserActivity, "open_links_background", false)) {
                     newTab.view.visibility = View.GONE
                     updateTabCounter()
@@ -2066,7 +2177,7 @@ open class BrowserActivity : MilaActivity(), ProfileSessionOwner {
 
         val expectedStateUrl = tab.pendingUrl?.takeIf(String::isNotBlank) ?: tab.url
         if (!isPrivateSession && expectedStateUrl.isNotBlank()) {
-            val savedState = BrowserSessionStateStore.load(this, profileId, tab.sessionId, expectedStateUrl)
+            val savedState = MilaBrowserSessionEngine.restoreTabSnapshot(this, profileId, tab.sessionId, expectedStateUrl)
             if (savedState != null) {
                 val restored = runCatching { view.restoreState(savedState) }.getOrNull()
                 if (restored != null) {
@@ -2074,9 +2185,9 @@ open class BrowserActivity : MilaActivity(), ProfileSessionOwner {
                     tab.url = if (isHomeAsset(restoredUrl)) HOME_ALIAS else restoredUrl
                     tab.pendingUrl = null
                     // A snapshot is consumed once. A later background save writes fresh history.
-                    BrowserSessionStateStore.delete(this, profileId, tab.sessionId)
+                    MilaBrowserSessionEngine.deleteTabSnapshot(this, profileId, tab.sessionId)
                 } else {
-                    BrowserSessionStateStore.delete(this, profileId, tab.sessionId)
+                    MilaBrowserSessionEngine.deleteTabSnapshot(this, profileId, tab.sessionId)
                     if (tab.pendingUrl.isNullOrBlank()) tab.pendingUrl = expectedStateUrl
                 }
             } else if (tab.pendingUrl.isNullOrBlank()) {
@@ -2086,7 +2197,8 @@ open class BrowserActivity : MilaActivity(), ProfileSessionOwner {
         }
         if (::webContainer.isInitialized && view.parent == null) {
             view.visibility = View.GONE
-            webContainer.addView(view, FrameLayout.LayoutParams(-1, -1))
+            // Renderer views sit below the profile's first-document placeholder.
+            webContainer.addView(view, 0, FrameLayout.LayoutParams(-1, -1))
         }
         return view
     }
@@ -2158,7 +2270,7 @@ open class BrowserActivity : MilaActivity(), ProfileSessionOwner {
     private fun openLinkInNewTab(source: BrowserTab, url: String, background: Boolean) {
         if (!ensureTabSlot()) return
         val next = createTab(isPopup = false, parent = source)
-        browserEngine.add(next)
+        if (!registerTab(next)) return
         if (!background) selectTab(next)
         navigateTo(next, url)
         updateRendererPriorities()
@@ -2169,7 +2281,8 @@ open class BrowserActivity : MilaActivity(), ProfileSessionOwner {
         if (!browserEngine.contains(tab) || isFinishing || isDestroyed) return
         if (tab.view.parent !== webContainer) {
             (tab.view.parent as? android.view.ViewGroup)?.removeView(tab.view)
-            webContainer.addView(tab.view, FrameLayout.LayoutParams(-1, -1))
+            // Keep any viewport loading/recovery overlay above the selected renderer.
+            webContainer.addView(tab.view, 0, FrameLayout.LayoutParams(-1, -1))
         }
         tabs.forEach { other ->
             // Cold tabs are lightweight records with no WebView instance. Touch only
@@ -2224,7 +2337,7 @@ open class BrowserActivity : MilaActivity(), ProfileSessionOwner {
             tab.pendingUrl = null
         } else {
             // Loading or unstable pages fall back to their last known URL, never a stale snapshot.
-            BrowserSessionStateStore.delete(this, profileId, tab.sessionId)
+            MilaBrowserSessionEngine.deleteTabSnapshot(this, profileId, tab.sessionId)
             tab.pendingUrl = currentUrl
         }
         tab.isLoading = false
@@ -2244,11 +2357,12 @@ open class BrowserActivity : MilaActivity(), ProfileSessionOwner {
     }
 
     private fun newTab() {
+        if (!newTabCreationGate.shouldAccept(android.os.SystemClock.elapsedRealtime())) return
         if (!ensureTabSlot()) return
         val tab = createTab()
-        browserEngine.add(tab)
+        if (!registerTab(tab)) return
         selectTab(tab)
-        navigateTo(tab, startPage())
+        navigateTo(tab, HOME_ALIAS)
         persistSession()
     }
 
@@ -2259,7 +2373,7 @@ open class BrowserActivity : MilaActivity(), ProfileSessionOwner {
                 BrowserTabLibrary.recordClosed(this, profileId, tab.sessionId,
                     tab.pendingUrl ?: tab.url, tab.title)
                 BrowserTabLibrary.clearTab(this, profileId, tab.sessionId)
-                BrowserSessionStateStore.delete(this, profileId, tab.sessionId)
+                MilaBrowserSessionEngine.deleteTabSnapshot(this, profileId, tab.sessionId)
             }
             tab.view.stopLoading()
             tab.clearHistoryOnLoad = true
@@ -2278,7 +2392,7 @@ open class BrowserActivity : MilaActivity(), ProfileSessionOwner {
             BrowserTabLibrary.recordClosed(this, profileId, tab.sessionId,
                 tab.pendingUrl ?: tab.url, tab.title)
             BrowserTabLibrary.clearTab(this, profileId, tab.sessionId)
-            BrowserSessionStateStore.delete(this, profileId, tab.sessionId)
+            MilaBrowserSessionEngine.deleteTabSnapshot(this, profileId, tab.sessionId)
         }
         browserEngine.remove(tab)
         if (wasActive) activeTab = null
@@ -2323,18 +2437,18 @@ open class BrowserActivity : MilaActivity(), ProfileSessionOwner {
             setPadding(dp(18), dp(17), dp(18), dp(15))
             background = UiKit.surfaceBackground(this@BrowserActivity, palette, 16f)
         }
-        card.addView(UiKit.text(this, "This page is not responding", 15f, palette.text, true))
-        card.addView(UiKit.text(this, "Wait for the page, reload it, or close this tab.", 12f, palette.muted).apply {
+        card.addView(UiKit.text(this, "This page is not responding", 15f, palette.material3Colors.onSurface, true))
+        card.addView(UiKit.text(this, "Wait for the page, reload it, or close this tab.", 12f, palette.material3Colors.onSurfaceVariant).apply {
             setPadding(0, dp(6), 0, dp(12))
         })
         val buttons = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.END }
         fun action(label: String, emphasized: Boolean = false, perform: () -> Unit): TextView =
-            UiKit.text(this, label, 12f, if (emphasized) UiKit.onAccent(palette) else palette.text, true).apply {
+            UiKit.text(this, label, 12f, if (emphasized) UiKit.onAccent(palette) else palette.material3Colors.onSurface, true).apply {
                 gravity = Gravity.CENTER
                 setPadding(dp(12), dp(10), dp(12), dp(10))
                 background = UiKit.rippleBackground(
                     this@BrowserActivity, palette,
-                    if (emphasized) palette.accent else palette.field, 13f
+                    if (emphasized) palette.material3Colors.primary else palette.material3Colors.surfaceVariant, 13f
                 )
                 isClickable = true
                 isFocusable = true
@@ -2387,7 +2501,7 @@ open class BrowserActivity : MilaActivity(), ProfileSessionOwner {
             view.visibility = View.GONE
             view.webChromeClient = null
             view.setDownloadListener(null)
-            view.removeJavascriptInterface("Mila")
+            removeHomeBridge(tab, view)
             view.destroy()
         }
         tab.releaseView(view)
@@ -2395,8 +2509,8 @@ open class BrowserActivity : MilaActivity(), ProfileSessionOwner {
 
     private fun readerModeScript(enabled: Boolean): String {
         if (!enabled) return "(function(){var s=document.getElementById('mila-reader-style');if(s)s.remove();document.documentElement.style.background='';})()"
-        val readerBackground = String.format(java.util.Locale.ROOT, "#%06X", 0xFFFFFF and palette.background)
-        val readerText = String.format(java.util.Locale.ROOT, "#%06X", 0xFFFFFF and palette.text)
+        val readerBackground = String.format(java.util.Locale.ROOT, "#%06X", 0xFFFFFF and palette.material3Colors.background)
+        val readerText = String.format(java.util.Locale.ROOT, "#%06X", 0xFFFFFF and palette.material3Colors.onSurface)
         val readerCss = "body{max-width:760px!important;margin:0 auto!important;padding:24px!important;font-size:1.08em!important;line-height:1.78!important;background:$readerBackground!important;color:$readerText!important}body *{max-width:100%!important}img,video,iframe{max-height:45vh!important}header,nav,aside,footer,[role=navigation],[aria-label*=advert],[class*=advert],[id*=advert]{display:none!important}"
         val quotedCss = org.json.JSONObject.quote(readerCss)
         val quotedBackground = org.json.JSONObject.quote(readerBackground)
@@ -2446,7 +2560,7 @@ open class BrowserActivity : MilaActivity(), ProfileSessionOwner {
             ?.sortedByDescending { it.lastModified() }.orEmpty()
         val panel = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(dp(12), dp(8), dp(12), dp(10)) }
         if (files.isEmpty()) {
-            panel.addView(UiKit.text(this, "No offline pages yet", 15f, palette.text, true).apply { gravity = Gravity.CENTER; setPadding(0, dp(28), 0, dp(8)) })
+            panel.addView(UiKit.text(this, "No offline pages yet", 15f, palette.material3Colors.onSurface, true).apply { gravity = Gravity.CENTER; setPadding(0, dp(28), 0, dp(8)) })
         }
         val scroll = android.widget.ScrollView(this).apply { overScrollMode = View.OVER_SCROLL_NEVER; isVerticalScrollBarEnabled = false }
         lateinit var dialog: Dialog
@@ -2456,18 +2570,18 @@ open class BrowserActivity : MilaActivity(), ProfileSessionOwner {
                 gravity = Gravity.CENTER_VERTICAL
                 minimumHeight = dp(76)
                 setPadding(dp(12), dp(10), dp(8), dp(10))
-                background = UiKit.rippleBackground(this@BrowserActivity, palette, palette.surface, 15f, palette.outline)
-                val mark = ImageView(this@BrowserActivity).apply {
-                    setImageResource(R.drawable.ic_cloud_download)
-                    imageTintList = android.content.res.ColorStateList.valueOf(palette.accent)
-                    background = UiKit.shape(palette.accentSoft, 14f, null, context = this@BrowserActivity)
-                    scaleType = ImageView.ScaleType.CENTER_INSIDE
+                background = UiKit.rippleBackground(this@BrowserActivity, palette, palette.material3Colors.surface, 15f, palette.material3Colors.outlineVariant)
+                val mark = UiKit.systemGlyph(
+                    this@BrowserActivity, R.drawable.ic_cloud_download, palette, MilaIconRole.FEATURE,
+                    palette.material3Colors.primary, "Offline page"
+                ).apply {
+                    background = MilaSurfaceEngine.roundedSquare(this@BrowserActivity, palette.material3Colors.primaryContainer, 48)
                     setPadding(dp(11), dp(11), dp(11), dp(11))
                 }
                 addView(mark, LinearLayout.LayoutParams(dp(48), dp(48)).apply { rightMargin = dp(12) })
                 val labels = LinearLayout(this@BrowserActivity).apply { orientation = LinearLayout.VERTICAL }
-                labels.addView(UiKit.text(this@BrowserActivity, file.nameWithoutExtension.substringBeforeLast('_').replace('_', ' ').ifBlank { "Saved page" }, 13.5f, palette.text, true).apply { maxLines = 1; ellipsize = android.text.TextUtils.TruncateAt.END })
-                labels.addView(UiKit.text(this@BrowserActivity, android.text.format.DateFormat.format("MMM d · h:mm a", file.lastModified()).toString() + " · Offline copy", 11f, palette.muted).apply { setPadding(0, dp(4), 0, 0) })
+                labels.addView(UiKit.text(this@BrowserActivity, file.nameWithoutExtension.substringBeforeLast('_').replace('_', ' ').ifBlank { "Saved page" }, 13.5f, palette.material3Colors.onSurface, true).apply { maxLines = 1; ellipsize = android.text.TextUtils.TruncateAt.END })
+                labels.addView(UiKit.text(this@BrowserActivity, android.text.format.DateFormat.format("MMM d · h:mm a", file.lastModified()).toString() + " · Offline copy", 11f, palette.material3Colors.onSurfaceVariant).apply { setPadding(0, dp(4), 0, 0) })
                 addView(labels, LinearLayout.LayoutParams(0, -2, 1f))
                 addView(UiKit.iconButton(this@BrowserActivity, R.drawable.ic_close, palette, "Delete offline page", 34) {
                     file.delete(); dialog.dismiss()
@@ -2480,7 +2594,7 @@ open class BrowserActivity : MilaActivity(), ProfileSessionOwner {
                             if (!ensureTabSlot()) return@post
                             else {
                                 val tab = createTab()
-                                browserEngine.add(tab)
+                                if (!registerTab(tab)) return@post
                                 selectTab(tab)
                                 navigateTo(tab, "https://appassets.androidplatform.net/offline/${Uri.encode(file.name)}")
                                 persistSession()
@@ -2500,11 +2614,11 @@ open class BrowserActivity : MilaActivity(), ProfileSessionOwner {
         val tabGroups = if (isPrivateSession) emptyList() else BrowserTabLibrary.groups(this, profileId)
         val visibleTabs = if (isPrivateSession || tabGroupFilter.isNullOrBlank()) tabs.toList() else
             tabs.filter { BrowserTabLibrary.features(this, profileId, it.sessionId).group == tabGroupFilter }
-        val tabLayout = BrowserTabSwitcherPolicy.layout(
-            AppPrefs.string(this, "tab_layout", ""),
-            AppPrefs.string(this, "tab_style", "comfortable")
-        )
-        val tabSort = BrowserTabSwitcherPolicy.sort(AppPrefs.string(this, "tab_sort", "recent"))
+        val tabLayout = if (isPrivateSession) BrowserTabSwitcherPolicy.layout(
+            AppPrefs.string(this, "tab_layout", ""), AppPrefs.string(this, "tab_style", "comfortable")
+        ) else BrowserTabSwitcherPolicy.layout(options.tabSwitcherLayout)
+        val tabSort = if (isPrivateSession) BrowserTabSwitcherPolicy.sort(AppPrefs.string(this, "tab_sort", "recent"))
+            else BrowserTabSwitcherPolicy.sort(options.tabSortOrder)
         val orderEntries = visibleTabs.mapIndexed { index, tab ->
             val features = if (isPrivateSession) BrowserTabFeatures()
                 else BrowserTabLibrary.features(this, profileId, tab.sessionId)
@@ -2524,7 +2638,7 @@ open class BrowserActivity : MilaActivity(), ProfileSessionOwner {
         val order = BrowserTabSwitcherPolicy.ordered(orderEntries, tabSort).map { it.id }
         val tabById = visibleTabs.associateBy { it.sessionId }
         val orderedTabs = order.mapNotNull(tabById::get)
-        val showAddress = AppPrefs.bool(this, "tab_show_domain", true)
+        val showAddress = if (isPrivateSession) AppPrefs.bool(this, "tab_show_domain", true) else options.showTabDomain
         val items = orderedTabs.map { tab ->
             val url = tab.pendingUrl ?: tab.url
             val host = runCatching { url.toUri().host?.removePrefix("www.").orEmpty() }.getOrDefault("")
@@ -2567,6 +2681,8 @@ open class BrowserActivity : MilaActivity(), ProfileSessionOwner {
             sort = tabSort,
             recentlyClosedCount = recentlyClosedCount,
             showRecentlyClosed = !isPrivateSession,
+            tabPreviewHeightDp = options.tabPreviewHeightDp,
+            tabPreviewWidthDp = if (isPrivateSession) AppPrefs.int(this, "tab_preview_width_dp", 168) else options.tabPreviewWidthDp,
             onSelectGroup = { group ->
                 tabGroupFilter = group
                 window.decorView.post { if (!isFinishing && !isDestroyed) showTabs() }
@@ -2598,12 +2714,21 @@ open class BrowserActivity : MilaActivity(), ProfileSessionOwner {
             },
             onRecentlyClosed = { showRecentlyClosedTabs() },
             onChangeLayout = { selected ->
-                BrowserSettingsEngine.putGlobalString(this, "tab_layout", selected)
-                BrowserSettingsEngine.putGlobalString(this, "tab_style", if (selected == "compact") "compact" else "comfortable")
+                if (isPrivateSession) {
+                    BrowserSettingsEngine.putGlobalString(this, "tab_layout", selected)
+                    BrowserSettingsEngine.putGlobalString(this, "tab_style", if (selected == "compact") "compact" else "comfortable")
+                } else {
+                    options = BrowserSettingsEngine.updateProfile(this, profileId, options) {
+                        copy(tabSwitcherLayout = selected)
+                    }
+                }
                 window.decorView.post { if (!isFinishing && !isDestroyed) showTabs() }
             },
             onChangeSort = { selected ->
-                BrowserSettingsEngine.putGlobalString(this, "tab_sort", selected)
+                if (isPrivateSession) BrowserSettingsEngine.putGlobalString(this, "tab_sort", selected)
+                else options = BrowserSettingsEngine.updateProfile(this, profileId, options) {
+                    copy(tabSortOrder = selected)
+                }
                 window.decorView.post { if (!isFinishing && !isDestroyed) showTabs() }
             },
             onNewTab = { window.decorView.post { if (!isFinishing && !isDestroyed) newTab() } }
@@ -2613,7 +2738,7 @@ open class BrowserActivity : MilaActivity(), ProfileSessionOwner {
     private fun duplicateTab(tab: BrowserTab) {
         if (!ensureTabSlot()) return
         val duplicate = createTab()
-        browserEngine.add(duplicate)
+        if (!registerTab(duplicate)) return
         selectTab(duplicate)
         navigateTo(duplicate, tab.pendingUrl ?: tab.url.ifBlank { HOME_ALIAS })
         persistSession()
@@ -2655,8 +2780,8 @@ open class BrowserActivity : MilaActivity(), ProfileSessionOwner {
         val input = EditText(this).apply {
             hint = "Group name"
             setSingleLine(true)
-            setTextColor(palette.text)
-            setHintTextColor(palette.muted)
+            setTextColor(palette.material3Colors.onSurface)
+            setHintTextColor(palette.material3Colors.onSurfaceVariant)
             setPadding(dp(14), dp(11), dp(14), dp(11))
             background = UiKit.inputBackground(this@BrowserActivity, palette, 13f)
         }
@@ -2702,9 +2827,9 @@ open class BrowserActivity : MilaActivity(), ProfileSessionOwner {
                 gravity = Gravity.CENTER_VERTICAL
                 minimumHeight = dp(60)
                 setPadding(dp(11), dp(8), dp(7), dp(8))
-                background = UiKit.shape(palette.surface, 14f, palette.outline, context = this@BrowserActivity)
+                background = UiKit.shape(palette.material3Colors.surface, 14f, palette.material3Colors.outlineVariant, context = this@BrowserActivity)
                 val labels = LinearLayout(this@BrowserActivity).apply { orientation = LinearLayout.VERTICAL }
-                labels.addView(UiKit.text(this@BrowserActivity, title.take(54), 13f, palette.text, true).apply {
+                labels.addView(UiKit.text(this@BrowserActivity, title.take(54), 13f, palette.material3Colors.onSurface, true).apply {
                     maxLines = 1; ellipsize = android.text.TextUtils.TruncateAt.END
                 })
                 addView(labels, LinearLayout.LayoutParams(0, -2, 1f))
@@ -2736,7 +2861,7 @@ open class BrowserActivity : MilaActivity(), ProfileSessionOwner {
             title = entry.title
             lastUsedAt = nextLastUsed()
         }
-        browserEngine.add(tab)
+        if (!registerTab(tab)) return
         BrowserTabLibrary.removeClosed(this, profileId, entry.id)
         BrowserTabLibrary.setPinned(this, profileId, entry.id, entry.pinned)
         BrowserTabLibrary.setGroup(this, profileId, entry.id, entry.group)
@@ -2782,7 +2907,7 @@ open class BrowserActivity : MilaActivity(), ProfileSessionOwner {
                 if (!isPrivateSession) {
                     BrowserTabLibrary.recordClosed(this, profileId, other.sessionId, other.pendingUrl ?: other.url, other.title)
                     BrowserTabLibrary.clearTab(this, profileId, other.sessionId)
-                    BrowserSessionStateStore.delete(this, profileId, other.sessionId)
+                    MilaBrowserSessionEngine.deleteTabSnapshot(this, profileId, other.sessionId)
                 }
                 browserEngine.remove(other)
                 destroyTab(other)
@@ -2815,7 +2940,8 @@ open class BrowserActivity : MilaActivity(), ProfileSessionOwner {
         fun toolEnabled(key: String): Boolean {
             val definition = BrowserMenuToolCatalog.find(key) ?: return false
             if (isPrivateSession && !definition.privateAllowed) return false
-            return AppPrefs.bool(this, "more_tool_$key", true)
+            return if (isPrivateSession) AppPrefs.bool(this, "more_tool_$key", true)
+                else BrowserSettingsEngine.profileToolEnabled(this, profileId, key)
         }
         val pageUrl = current?.url.orEmpty()
         val isWebsite = pageUrl.startsWith("https://") || pageUrl.startsWith("http://")
@@ -3081,7 +3207,7 @@ open class BrowserActivity : MilaActivity(), ProfileSessionOwner {
             }
             folderScroller.addView(folderStrip)
             panel.addView(folderScroller, LinearLayout.LayoutParams(-1, UiKit.touchTargetDp(this, 40)).apply { bottomMargin = dp(7) })
-            val manageFolders = UiKit.text(this, "Manage folders", 11.5f, palette.accent, true).apply {
+            val manageFolders = UiKit.text(this, "Manage folders", 11.5f, palette.material3Colors.primary, true).apply {
                 gravity = Gravity.CENTER_VERTICAL
                 setPadding(dp(3), dp(5), dp(3), dp(8))
                 isClickable = true
@@ -3095,10 +3221,10 @@ open class BrowserActivity : MilaActivity(), ProfileSessionOwner {
         }
 
         if (entries.isEmpty()) {
-            panel.addView(UiKit.text(this, if (history) "No recent pages" else "No bookmarks in this folder", 15f, palette.text, true).apply {
+            panel.addView(UiKit.text(this, if (history) "No recent pages" else "No bookmarks in this folder", 15f, palette.material3Colors.onSurface, true).apply {
                 gravity = Gravity.CENTER; setPadding(0, dp(28), 0, dp(8))
             })
-            panel.addView(UiKit.text(this, if (history) "Pages you visit will appear here" else "Save a page using the bookmark action in More", 12f, palette.muted).apply {
+            panel.addView(UiKit.text(this, if (history) "Pages you visit will appear here" else "Save a page using the bookmark action in More", 12f, palette.material3Colors.onSurfaceVariant).apply {
                 gravity = Gravity.CENTER; setPadding(dp(18), 0, dp(18), dp(26))
             })
         }
@@ -3114,7 +3240,7 @@ open class BrowserActivity : MilaActivity(), ProfileSessionOwner {
                 gravity = Gravity.CENTER_VERTICAL
                 minimumHeight = dp(72)
                 setPadding(dp(12), dp(10), dp(8), dp(10))
-                background = UiKit.rippleBackground(this@BrowserActivity, palette, palette.surface, 15f, palette.outline)
+                background = UiKit.rippleBackground(this@BrowserActivity, palette, palette.material3Colors.surface, 15f, palette.material3Colors.outlineVariant)
                 val mark = ImageView(this@BrowserActivity).apply {
                     scaleType = ImageView.ScaleType.FIT_CENTER
                     background = UiKit.faviconShape(this@BrowserActivity, 50)
@@ -3122,11 +3248,11 @@ open class BrowserActivity : MilaActivity(), ProfileSessionOwner {
                     clipToOutline = true
                     setPadding(0, 0, 0, 0)
                     contentDescription = pageTitle + " website icon"
-                    ProfileIconCatalog.faviconUrlForPage(url)?.let { source -> ProfileImageLoader.load(this@BrowserActivity, source, this, placeholderTint = palette.accent) }
+                    ProfileIconCatalog.faviconUrlForPage(url)?.let { source -> ProfileImageLoader.load(this@BrowserActivity, source, this, placeholderTint = palette.material3Colors.primary) }
                 }
                 addView(mark, LinearLayout.LayoutParams(dp(50), dp(50)).apply { rightMargin = dp(12) })
                 val labels = LinearLayout(this@BrowserActivity).apply { orientation = LinearLayout.VERTICAL }
-                labels.addView(UiKit.text(this@BrowserActivity, pageTitle, 13.5f, palette.text, true).apply {
+                labels.addView(UiKit.text(this@BrowserActivity, pageTitle, 13.5f, palette.material3Colors.onSurface, true).apply {
                     maxLines = 1; ellipsize = android.text.TextUtils.TruncateAt.END
                 })
                 addView(labels, LinearLayout.LayoutParams(0, -2, 1f))
@@ -3212,8 +3338,8 @@ open class BrowserActivity : MilaActivity(), ProfileSessionOwner {
         val input = EditText(this).apply {
             hint = "Folder name"
             setSingleLine(true)
-            setTextColor(palette.text)
-            setHintTextColor(palette.muted)
+            setTextColor(palette.material3Colors.onSurface)
+            setHintTextColor(palette.material3Colors.onSurfaceVariant)
             setPadding(dp(14), dp(11), dp(14), dp(11))
             background = UiKit.inputBackground(this@BrowserActivity, palette, 13f)
         }
@@ -3249,7 +3375,7 @@ open class BrowserActivity : MilaActivity(), ProfileSessionOwner {
                 minimumHeight = dp(52)
                 setPadding(dp(9), dp(5), dp(5), dp(5))
                 val label = LinearLayout(this@BrowserActivity).apply { orientation = LinearLayout.VERTICAL }
-                label.addView(UiKit.text(this@BrowserActivity, folder, 13f, palette.text, true))
+                label.addView(UiKit.text(this@BrowserActivity, folder, 13f, palette.material3Colors.onSurface, true))
                 addView(label, LinearLayout.LayoutParams(0, -2, 1f))
                 if (folder != BookmarkFoldersStore.DEFAULT_FOLDER) {
                     addView(UiKit.iconButton(this@BrowserActivity, R.drawable.ic_edit, palette, "Rename folder", 34) {
@@ -3285,7 +3411,7 @@ open class BrowserActivity : MilaActivity(), ProfileSessionOwner {
         val input = EditText(this).apply {
             setText(oldName)
             setSingleLine(true)
-            setTextColor(palette.text)
+            setTextColor(palette.material3Colors.onSurface)
             setPadding(dp(14), dp(11), dp(14), dp(11))
             background = UiKit.inputBackground(this@BrowserActivity, palette, 13f)
         }
@@ -3439,7 +3565,7 @@ open class BrowserActivity : MilaActivity(), ProfileSessionOwner {
             clipData = ClipData.newUri(contentResolver, fileName, uri)
         }
         try {
-            val install = installerIntent(Intent.ACTION_INSTALL_PACKAGE)
+            val install = installerIntent(Intent.ACTION_VIEW)
             if (install.resolveActivity(packageManager) != null) {
                 startActivity(install)
             } else {
@@ -3460,10 +3586,10 @@ open class BrowserActivity : MilaActivity(), ProfileSessionOwner {
 
     private fun reloadCurrentInNewTab() {
         val old = activeTab
-        val url = old?.url?.ifBlank { Profiles.lastUrl(this, profileId) }.orEmpty()
+        val url = old?.url?.ifBlank { MilaBrowserSessionEngine.lastUrl(this, profileId) }.orEmpty()
         if (old != null) closeTabFromList(old)
         val tab = createTab()
-        browserEngine.add(tab)
+        if (!registerTab(tab)) return
         selectTab(tab)
         navigateTo(tab, url.ifBlank { startPage() })
         persistSession()
@@ -3473,7 +3599,7 @@ open class BrowserActivity : MilaActivity(), ProfileSessionOwner {
         if (!isPrivateSession) {
             BrowserTabLibrary.recordClosed(this, profileId, tab.sessionId, tab.pendingUrl ?: tab.url, tab.title)
             BrowserTabLibrary.clearTab(this, profileId, tab.sessionId)
-            BrowserSessionStateStore.delete(this, profileId, tab.sessionId)
+            MilaBrowserSessionEngine.deleteTabSnapshot(this, profileId, tab.sessionId)
         }
         browserEngine.remove(tab)
         if (activeTab === tab) activeTab = null
@@ -3498,18 +3624,70 @@ open class BrowserActivity : MilaActivity(), ProfileSessionOwner {
     private fun navigateFromAddress() {
         hideAddressSuggestions()
         val raw = address.text.toString().trim()
-        if (raw.isBlank()) return
+        if (raw.isBlank()) {
+            if ((applicationInfo.flags and android.content.pm.ApplicationInfo.FLAG_DEBUGGABLE) != 0) android.util.Log.w("MilaAddress", "navigation ignored: blank address profile=$profileId")
+            return
+        }
         val url = BrowserAddressPolicy.resolve(raw) { query -> AppPrefs.searchUrl(this, query, options) }
-            ?: return
-        activeTab?.let { navigateTo(it, url) }
+        if (url == null) {
+            if ((applicationInfo.flags and android.content.pm.ApplicationInfo.FLAG_DEBUGGABLE) != 0) android.util.Log.w("MilaAddress", "navigation rejected: invalid address profile=$profileId chars=${raw.length}")
+            return
+        }
+        if ((applicationInfo.flags and android.content.pm.ApplicationInfo.FLAG_DEBUGGABLE) != 0) android.util.Log.d(
+            "MilaAddress",
+            "navigate profile=$profileId tab=${activeTab?.sessionId.orEmpty()} host=${runCatching { url.toUri().host }.getOrNull()} focused=${address.hasFocus()}"
+        )
+        activeTab?.let { navigateTo(it, url) } ?: run {
+            if ((applicationInfo.flags and android.content.pm.ApplicationInfo.FLAG_DEBUGGABLE) != 0) android.util.Log.e("MilaAddress", "navigation has no active tab profile=$profileId")
+        }
         (getSystemService(Context.INPUT_METHOD_SERVICE) as? InputMethodManager)
             ?.hideSoftInputFromWindow(address.windowToken, 0)
         address.clearFocus()
     }
 
-    private fun hideAddressSuggestions() {
+    /**
+     * Search suggestions are intentionally debounced. The previous TextWatcher
+     * rebuilt a PopupWindow and synchronously scanned profile history, quick links,
+     * and bookmarks for every character. That work ran on the UI thread while the
+     * IME was delivering keystrokes, causing long URLs to lose input under load.
+     * Keep typing on the hot path and render suggestions only after the user pauses.
+     */
+    private fun scheduleAddressSuggestions(rawQuery: String) {
+        pendingAddressSuggestion?.let(rendererRecoveryHandler::removeCallbacks)
+        pendingAddressSuggestion = null
         addressSuggestionPopup?.dismiss()
         addressSuggestionPopup = null
+        if (!BrowserSuggestionPolicy.shouldShow(options.searchSuggestions, isPrivateSession, address.hasFocus()) ||
+            rawQuery.isBlank() || rawQuery == activeTab?.url || rawQuery == activeTab?.let(::displayTitle) ||
+            isDirectAddressInput(rawQuery)) {
+            return
+        }
+        val task = Runnable {
+            pendingAddressSuggestion = null
+            if (isFinishing || isDestroyed || !::address.isInitialized || !address.hasFocus() ||
+                address.text.toString() != rawQuery) return@Runnable
+            showAddressSuggestions(rawQuery)
+        }
+        pendingAddressSuggestion = task
+        rendererRecoveryHandler.postDelayed(task, 180L)
+    }
+
+    private fun hideAddressSuggestions() {
+        pendingAddressSuggestion?.let(rendererRecoveryHandler::removeCallbacks)
+        pendingAddressSuggestion = null
+        addressSuggestionPopup?.dismiss()
+        addressSuggestionPopup = null
+    }
+
+    /**
+     * Suggestions are for search text, not destinations. Showing a search popup while a
+     * user is typing a URL can steal/dismiss the IME connection just as GO is submitted.
+     */
+    private fun isDirectAddressInput(rawQuery: String): Boolean {
+        val query = rawQuery.trim()
+        if (query.isBlank()) return false
+        return BrowserAddressPolicy.isWebDestination(query) ||
+            BrowserAddressPolicy.resolve(query) { query } != query
     }
 
     private fun showAddressSuggestions(rawQuery: String) {
@@ -3521,7 +3699,7 @@ open class BrowserActivity : MilaActivity(), ProfileSessionOwner {
         val query = rawQuery.trim()
         val currentUrl = activeTab?.url.orEmpty()
         if (query.isBlank() || query == currentUrl || query == displayTitle(activeTab ?: return) ||
-            query.length < 1) {
+            query.length < 1 || isDirectAddressInput(query)) {
             hideAddressSuggestions()
             return
         }
@@ -3551,7 +3729,7 @@ open class BrowserActivity : MilaActivity(), ProfileSessionOwner {
         val panel = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             setPadding(dp(7), dp(7), dp(7), dp(7))
-            background = UiKit.shape(palette.elevated, 17f, palette.outline, context = this@BrowserActivity)
+            background = UiKit.shape(palette.material3Colors.surfaceContainerHigh, 17f, palette.material3Colors.outlineVariant, context = this@BrowserActivity)
         }
         rows.forEach { (title, url) ->
             val row = LinearLayout(this).apply {
@@ -3559,10 +3737,10 @@ open class BrowserActivity : MilaActivity(), ProfileSessionOwner {
                 gravity = Gravity.CENTER_VERTICAL
                 minimumHeight = dp(48)
                 setPadding(dp(10), dp(7), dp(10), dp(7))
-                addView(UiKit.text(this@BrowserActivity, title.take(64), 13f, palette.text, true).apply {
+                addView(UiKit.text(this@BrowserActivity, title.take(64), 13f, palette.material3Colors.onSurface, true).apply {
                     maxLines = 1; ellipsize = android.text.TextUtils.TruncateAt.END
                 })
-                addView(UiKit.text(this@BrowserActivity, url, 10.5f, palette.muted).apply {
+                addView(UiKit.text(this@BrowserActivity, url, 10.5f, palette.material3Colors.onSurfaceVariant).apply {
                     maxLines = 1; ellipsize = android.text.TextUtils.TruncateAt.END; setPadding(0, dp(3), 0, 0)
                 })
                 setOnClickListener {
@@ -3581,7 +3759,7 @@ open class BrowserActivity : MilaActivity(), ProfileSessionOwner {
             gravity = Gravity.CENTER_VERTICAL
             minimumHeight = dp(46)
             setPadding(dp(10), dp(7), dp(10), dp(7))
-            addView(UiKit.text(this@BrowserActivity, "Search for  $query", 13f, palette.accent, true),
+            addView(UiKit.text(this@BrowserActivity, "Search for  $query", 13f, palette.material3Colors.primary, true),
                 LinearLayout.LayoutParams(-1, -2))
             setOnClickListener {
                 hideAddressSuggestions()
@@ -3594,6 +3772,18 @@ open class BrowserActivity : MilaActivity(), ProfileSessionOwner {
         hideAddressSuggestions()
         addressSuggestionPopup = MilaSurfaceEngine.showInputSuggestions(this, address, panel).apply {
             setOnDismissListener { if (addressSuggestionPopup === this) addressSuggestionPopup = null }
+        }
+    }
+
+    /** Open Google OAuth only in a secure external user-agent, never an embedded WebView. */
+    private fun openGoogleAuthorizationInSystemBrowser(url: String) {
+        Toast.makeText(
+            this,
+            "Google sign-in opens in your system browser. Its account session is separate from this profile's private website storage.",
+            Toast.LENGTH_LONG
+        ).show()
+        if (!openExternalUrl(url, confirmed = true)) {
+            Toast.makeText(this, "No system browser is available for Google sign-in", Toast.LENGTH_LONG).show()
         }
     }
 
@@ -3687,8 +3877,7 @@ open class BrowserActivity : MilaActivity(), ProfileSessionOwner {
 
     @android.annotation.SuppressLint("RequiresFeature")
     private fun cookieManagerFor(view: WebView): CookieManager =
-        if (useNativeWebViewProfile) WebViewCompat.getProfile(view).cookieManager
-        else CookieManager.getInstance()
+        MilaProfileStorageEngine.cookieManager(view, useNativeWebViewProfile)
 
     private fun normalizeAcceptedTypes(types: Array<String>): List<String> {
         val mimeMap = MimeTypeMap.getSingleton()
@@ -3724,37 +3913,50 @@ open class BrowserActivity : MilaActivity(), ProfileSessionOwner {
     }
 
     private fun startDownload(tab: BrowserTab, url: String, userAgent: String, disposition: String?, mimeType: String?) {
-        val downloadUri = runCatching { url.toUri() }.getOrNull()
-        if (downloadUri?.scheme !in listOf("http", "https")) {
+        if (!browserEngine.contains(tab)) return
+        val request = MilaDownloadEngine.prepareBrowserRequest(
+            sourceTabId = tab.sessionId,
+            url = url,
+            userAgent = userAgent.ifBlank { tab.view.settings.userAgentString },
+            referer = tab.url,
+            contentDisposition = disposition,
+            mimeType = mimeType,
+            cookieManager = cookieManagerFor(tab.view)
+        )
+        if (request == null) {
             Toast.makeText(this, "This download link isn't supported", Toast.LENGTH_SHORT).show()
             return
         }
-        if (android.os.Build.VERSION.SDK_INT == 28 &&
-            checkSelfPermission(Manifest.permission.WRITE_EXTERNAL_STORAGE) != PackageManager.PERMISSION_GRANTED) {
-            pendingDownloadAction = {
-                if (tabs.contains(tab)) startDownload(tab, url, userAgent, disposition, mimeType)
+        val legacyPermissionRequired = MilaDownloadEngine.requiresLegacyStoragePermission(
+            apiLevel = android.os.Build.VERSION.SDK_INT,
+            permissionGranted = checkSelfPermission(Manifest.permission.WRITE_EXTERNAL_STORAGE) == PackageManager.PERMISSION_GRANTED
+        )
+        if (legacyPermissionRequired) {
+            if (pendingBrowserDownloads.size >= 32) {
+                Toast.makeText(this, "Too many downloads are waiting for permission", Toast.LENGTH_SHORT).show()
+                return
             }
-            requestPermissions(arrayOf(Manifest.permission.WRITE_EXTERNAL_STORAGE), DOWNLOAD_PERMISSION_REQUEST)
+            val shouldRequestPermission = pendingBrowserDownloads.isEmpty()
+            pendingBrowserDownloads.addLast(request)
+            if (shouldRequestPermission) {
+                requestPermissions(arrayOf(Manifest.permission.WRITE_EXTERNAL_STORAGE), DOWNLOAD_PERMISSION_REQUEST)
+            }
             return
         }
-        runCatching {
-            val suggestedName = DownloadRepository.resolveFileName(url, disposition, mimeType)
-            val resolvedMimeType = DownloadRepository.resolveMimeType(suggestedName, mimeType)
-            val cookies = runCatching { cookieManagerFor(tab.view).getCookie(url) }.getOrNull().orEmpty()
-            DownloadRepository.enqueue(
-                this,
-                url,
-                userAgent.ifBlank { tab.view.settings.userAgentString },
-                tab.url.takeIf { it.startsWith("http://") || it.startsWith("https://") }.orEmpty(),
-                cookies,
-                resolvedMimeType,
-                suggestedName
-            )
-            Toast.makeText(this, "Download added", Toast.LENGTH_SHORT).show()
-        }.onFailure {
-            android.util.Log.w("MilaBrowse", "Download could not be queued: $url", it)
-            Toast.makeText(this, it.message?.takeIf(String::isNotBlank) ?: "Could not start download", Toast.LENGTH_SHORT).show()
+        enqueueBrowserDownload(tab, request)
+    }
+
+    private fun enqueueBrowserDownload(tab: BrowserTab, request: MilaBrowserDownloadRequest) {
+        if (!browserEngine.contains(tab) || request.sourceTabId != tab.sessionId) {
+            Toast.makeText(this, "The tab that started this download is no longer available", Toast.LENGTH_SHORT).show()
+            return
         }
+        runCatching { MilaDownloadEngine.enqueue(this, request) }
+            .onSuccess { Toast.makeText(this, "Download added", Toast.LENGTH_SHORT).show() }
+            .onFailure {
+                android.util.Log.w("MilaBrowse", "Download could not be queued: ${request.url}", it)
+                Toast.makeText(this, it.message?.takeIf(String::isNotBlank) ?: "Could not start download", Toast.LENGTH_SHORT).show()
+            }
     }
 
     private fun isTrackerRequest(raw: String): Boolean {
@@ -3845,7 +4047,7 @@ open class BrowserActivity : MilaActivity(), ProfileSessionOwner {
             if (::webContainer.isInitialized) {
                 if (tab.view.parent !== webContainer) {
                     (tab.view.parent as? android.view.ViewGroup)?.removeView(tab.view)
-                    webContainer.addView(tab.view, FrameLayout.LayoutParams(-1, -1))
+                    webContainer.addView(tab.view, 0, FrameLayout.LayoutParams(-1, -1))
                 }
                 tab.view.visibility = View.VISIBLE
                 val renderedUrl = runCatching { tab.view.url.orEmpty() }.getOrDefault("")
@@ -3853,7 +4055,7 @@ open class BrowserActivity : MilaActivity(), ProfileSessionOwner {
                     tab.url == HOME_ALIAS -> HOME_ALIAS
                     isHomeAsset(tab.url) -> tab.url
                     tab.url.startsWith("https://") || tab.url.startsWith("http://") -> tab.url
-                    else -> Profiles.lastUrl(this, profileId)?.takeIf { it.isNotBlank() } ?: startPage()
+                    else -> MilaBrowserSessionEngine.lastUrl(this, profileId)?.takeIf { it.isNotBlank() } ?: startPage()
                 }
                 if (BrowserProfileResumePolicy.shouldLoadFallback(renderedUrl, tab.isLoading, tab.rendererUnresponsive)) {
                     tab.pendingUrl = null
@@ -3877,13 +4079,15 @@ open class BrowserActivity : MilaActivity(), ProfileSessionOwner {
                     UiKit.configureFavicon(image, 36)
                     val vector = ProfileIconCatalog.vectorDrawable(it.icon)
                     if (vector != null) {
-                        image.setImageResource(vector)
-                        image.imageTintList = android.content.res.ColorStateList.valueOf(palette.accent)
-                        image.scaleType = ImageView.ScaleType.CENTER_INSIDE
-                        image.setPadding(dp(8), dp(8), dp(8), dp(8))
+                        UiKit.bindSystemGlyph(
+                            image, vector, palette, MilaIconRole.APP_ARTWORK,
+                            palette.material3Colors.primary,
+                            it.iconTitle?.takeIf(String::isNotBlank) ?: it.title + " icon",
+                            contentPaddingDp = 8
+                        )
                     } else {
                         val source = it.iconUri?.takeIf(String::isNotBlank) ?: ProfileIconCatalog.faviconUrl(it.icon)
-                        ProfileImageLoader.load(this, source, image, placeholderTint = palette.accent)
+                        ProfileImageLoader.load(this, source, image, placeholderTint = palette.material3Colors.primary)
                     }
                     image.contentDescription = it.iconTitle?.takeIf(String::isNotBlank) ?: it.title + " website icon"
                 }
@@ -3906,32 +4110,36 @@ open class BrowserActivity : MilaActivity(), ProfileSessionOwner {
         }
         if (!::palette.isInitialized) return
         if (!isPrivateSession) Profiles.markUsed(this, profileId)
-        val freshPalette = Palette.from(this, profileAccentIndex())
-        val paletteChanged = freshPalette != palette
-        if (paletteChanged) {
-            palette = freshPalette
-            UiKit.applyAccentTheme(this, profileAccentIndex())
-            UiKit.applyWindow(window, palette)
-        }
         val refreshed = effectiveProfileOptions()
         if (refreshed != options) {
             val javaScriptChanged = refreshed.javaScript != options.javaScript
             val userAgentChanged = refreshed.userAgentPreset != options.userAgentPreset ||
                 refreshed.customUserAgent != options.customUserAgent
             val wallpaperChanged = refreshed.homeWallpaper != options.homeWallpaper
+            val webViewSettingsChanged = BrowserSettingsEngine.requiresWebViewUpdate(options, refreshed)
             options = refreshed
-            applyOptionsToTabs(refreshScriptsForSettingsChange = javaScriptChanged || userAgentChanged)
+            if (webViewSettingsChanged) {
+                applyOptionsToTabs(refreshScriptsForSettingsChange = javaScriptChanged || userAgentChanged)
+            }
             if (wallpaperChanged) activeTab?.takeIf { it.url == HOME_ALIAS || isHomeAsset(it.url) }?.let(::refreshHome)
         }
+        val freshPalette = Palette.from(this, profileAccentIndex(), options.gradientPreset, options.tintStrengthIndex)
+        val paletteChanged = freshPalette != palette
+        if (paletteChanged) {
+            palette = freshPalette
+            UiKit.applyAccentTheme(this, profileAccentIndex())
+            UiKit.applyWindow(window, palette)
+        }
         tabs.forEach { tab -> tab.existingView?.let { view -> runCatching { applyWebsiteCache(view.settings) } } }
-        val currentToolbar = AppPrefs.string(this, "toolbar_layout", "top").ifBlank { "top" }
-        val currentMorePosition = AppPrefs.string(this, "more_position", "top")
+        val currentToolbar = resolvedToolbarLayout()
+        val currentMorePosition = resolvedMorePosition()
         val currentToolbarButtons = toolbarButtonsPreferenceSignature()
+        val currentToolbarAppearance = toolbarAppearanceSignature()
         val currentAccessibilityUi = accessibilityUiSignature()
-        val currentToolbarDockPosition = AppPrefs.string(this, "toolbar_dock_position", "bottom")
+        val currentToolbarDockPosition = resolvedToolbarDockPosition()
         if (paletteChanged || currentToolbar != toolbarLayoutApplied || currentMorePosition != morePositionApplied ||
             currentToolbarDockPosition != toolbarDockPositionApplied || currentToolbarButtons != toolbarButtonsApplied ||
-            currentAccessibilityUi != accessibilityUiApplied) {
+            currentToolbarAppearance != toolbarAppearanceApplied || currentAccessibilityUi != accessibilityUiApplied) {
             val currentTab = activeTab
             buildBrowser()
             currentTab?.let(::selectTab)
@@ -3969,7 +4177,7 @@ open class BrowserActivity : MilaActivity(), ProfileSessionOwner {
     @Deprecated("Runtime permission callback is required for Android 9 compatibility")
     override fun onRequestPermissionsResult(
         requestCode: Int,
-        permissions: Array<out String>,
+        permissions: Array<String>,
         grantResults: IntArray
     ) {
         super.onRequestPermissionsResult(requestCode, permissions, grantResults)
@@ -4010,13 +4218,20 @@ open class BrowserActivity : MilaActivity(), ProfileSessionOwner {
                 }
             }
             DOWNLOAD_PERMISSION_REQUEST -> {
-                val action = pendingDownloadAction
-                pendingDownloadAction = null
-                if (permissions.indices.any { index ->
-                        permissions[index] == Manifest.permission.WRITE_EXTERNAL_STORAGE &&
-                            grantResults.getOrNull(index) == PackageManager.PERMISSION_GRANTED
-                    }) action?.invoke()
-                else Toast.makeText(this, "Storage permission is needed to save downloads", Toast.LENGTH_SHORT).show()
+                val queuedRequests = pendingBrowserDownloads.toList()
+                pendingBrowserDownloads.clear()
+                val granted = permissions.indices.any { index ->
+                    permissions[index] == Manifest.permission.WRITE_EXTERNAL_STORAGE &&
+                        grantResults.getOrNull(index) == PackageManager.PERMISSION_GRANTED
+                }
+                if (granted && queuedRequests.isNotEmpty()) {
+                    queuedRequests.forEach { request ->
+                        val sourceTab = tabs.firstOrNull { it.sessionId == request.sourceTabId }
+                        if (sourceTab != null) enqueueBrowserDownload(sourceTab, request)
+                    }
+                } else if (queuedRequests.isNotEmpty()) {
+                    Toast.makeText(this, "Storage permission is needed to save downloads", Toast.LENGTH_SHORT).show()
+                }
             }
         }
     }
@@ -4068,9 +4283,8 @@ open class BrowserActivity : MilaActivity(), ProfileSessionOwner {
     }
 
 
-    override fun onNewIntent(intent: Intent?) {
+    override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
-        if (intent == null) return
         val requestedProfile = intent.getStringExtra(EXTRA_PROFILE_ID).orEmpty()
         val requestedPrivate = intent.getBooleanExtra(EXTRA_PRIVATE, false)
         if ((requestedProfile.isNotBlank() && requestedProfile != profileId) || requestedPrivate != isPrivateSession) {
@@ -4102,16 +4316,47 @@ open class BrowserActivity : MilaActivity(), ProfileSessionOwner {
 
     /** Save a WebView history snapshot once for its current navigation epoch. */
     private fun saveTabState(tab: BrowserTab, view: WebView, currentUrl: String): Boolean {
-        val saved = BrowserSessionStateStore.save(this, profileId, tab.sessionId, currentUrl, view)
+        val saved = MilaBrowserSessionEngine.saveTabSnapshot(this, profileId, tab.sessionId, currentUrl, view)
         if (saved) {
             tab.lastSnapshotUrl = currentUrl
             tab.lastSnapshotEpoch = tab.navigationEpoch
         } else {
             tab.lastSnapshotUrl = null
             tab.lastSnapshotEpoch = -1L
-            BrowserSessionStateStore.delete(this, profileId, tab.sessionId)
+            MilaBrowserSessionEngine.deleteTabSnapshot(this, profileId, tab.sessionId)
         }
         return saved
+    }
+
+    /**
+     * Checkpoint warm background renderers as well as the foreground page. A profile
+     * window can remain paused for a long time and Android may reclaim its process;
+     * preserving every stable warm WebView keeps its back/forward history recoverable.
+     * Loading or blocked renderers keep their last known URL and discard stale snapshots.
+     */
+    private fun saveWarmTabStates() {
+        if (isPrivateSession || !::profileId.isInitialized) return
+        tabs.forEach { tab ->
+            if (tab === activeTab) return@forEach
+            val view = tab.existingView ?: return@forEach
+            val currentUrl = tab.pendingUrl?.takeIf(String::isNotBlank)
+                ?: tab.url.takeIf(String::isNotBlank)
+                ?: view.url?.takeIf(String::isNotBlank)
+                ?: return@forEach
+            if (!BrowserProfileResumePolicy.shouldSnapshotTab(
+                    expectedUrl = currentUrl,
+                    isLoading = tab.isLoading,
+                    rendererUnresponsive = tab.rendererUnresponsive
+                )) {
+                MilaBrowserSessionEngine.deleteTabSnapshot(this, profileId, tab.sessionId)
+                tab.lastSnapshotUrl = null
+                tab.lastSnapshotEpoch = -1L
+                return@forEach
+            }
+            val alreadySaved = tab.lastSnapshotUrl == currentUrl &&
+                tab.lastSnapshotEpoch == tab.navigationEpoch
+            if (!alreadySaved) saveTabState(tab, view, currentUrl)
+        }
     }
 
     /** Keep the visible tab safe across Activity pause and process recreation. */
@@ -4124,7 +4369,7 @@ open class BrowserActivity : MilaActivity(), ProfileSessionOwner {
             ?: view.url?.takeIf(String::isNotBlank)
             ?: return
         if (tab.isLoading || tab.rendererUnresponsive) {
-            BrowserSessionStateStore.delete(this, profileId, tab.sessionId)
+            MilaBrowserSessionEngine.deleteTabSnapshot(this, profileId, tab.sessionId)
             tab.lastSnapshotUrl = null
             tab.lastSnapshotEpoch = -1L
             return
@@ -4139,6 +4384,7 @@ open class BrowserActivity : MilaActivity(), ProfileSessionOwner {
 
     override fun onPause() {
         saveActiveTabState()
+        saveWarmTabStates()
         activityResumed = false
         unregisterConnectivityMonitor()
         // Preserve tab documents and their history while pausing every WebView
@@ -4146,7 +4392,7 @@ open class BrowserActivity : MilaActivity(), ProfileSessionOwner {
         updateRendererPriorities()
         // Cookies belong to the profile, not the active tab. Flush profile data on exit.
         activeTab?.existingView?.let { view -> runCatching { cookieManagerFor(view).flush() } }
-        if (!isPrivateSession) activeTab?.url?.takeIf { it.isNotBlank() }?.let { Profiles.saveLastUrl(this, profileId, it) }
+        if (!isPrivateSession) activeTab?.url?.takeIf { it.isNotBlank() }?.let { MilaBrowserSessionEngine.saveLastUrl(this, profileId, it) }
         persistSession()
         super.onPause()
     }
@@ -4159,7 +4405,7 @@ open class BrowserActivity : MilaActivity(), ProfileSessionOwner {
     override fun releaseSessionsForDataClear() {
         pendingFileCallback?.onReceiveValue(null)
         pendingFileCallback = null
-        pendingDownloadAction = null
+        pendingBrowserDownloads.clear()
         pendingInstallUri = null
         pendingInstallName = null
         waitingForInstallPermission = false
