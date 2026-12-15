@@ -298,6 +298,30 @@ PYFOCUS
       echo "Address field is not focused after tap on attempt $attempt/3; retrying." >&2
       continue
     fi
+    # The address editor can already contain the current page title or URL.
+    # Move the caret to the end and clear the complete value before typing so
+    # repeated fixture navigations never concatenate a second URL into the first.
+    adb shell input keyevent 123
+    adb shell input keyevent $(python3 - <<'PYDELETE'
+print(" ".join(["67"] * 160))
+PYDELETE
+    )
+    sleep 0.2
+    dump_accessibility_tree
+    if ! python3 - "$ARTIFACT_DIR/current-window.xml" <<'PYCLEAR'
+import sys
+import xml.etree.ElementTree as ET
+root = ET.parse(sys.argv[1]).getroot()
+field = next((node for node in root.iter("node") if node.attrib.get("resource-id", "").endswith(":id/browser_address")), None)
+if field is None or field.attrib.get("text", ""):
+    print("Browser address field did not clear before new input", file=sys.stderr)
+    if field is not None: print(field.attrib, file=sys.stderr)
+    raise SystemExit(1)
+PYCLEAR
+    then
+      echo "Could not clear the browser address field on attempt $attempt/3; retrying." >&2
+      continue
+    fi
     adb shell input text "$target"
     sleep 1
     dump_accessibility_tree
@@ -308,8 +332,8 @@ import xml.etree.ElementTree as ET
 path, expected = sys.argv[1:]
 root = ET.parse(path).getroot()
 field = next((node for node in root.iter("node") if node.attrib.get("resource-id", "").endswith(":id/browser_address")), None)
-actual = field.attrib.get("text", "") if field else ""
-focused = field.attrib.get("focused", "false") if field else "false"
+actual = field.attrib.get("text", "") if field is not None else ""
+focused = field.attrib.get("focused", "false") if field is not None else "false"
 if actual != expected or focused != "true":
     print(f"Address entry mismatch; expected={expected!r} actual={actual!r} focused={focused}", file=sys.stderr)
     if field is not None: print(field.attrib, file=sys.stderr)
