@@ -92,6 +92,7 @@ class MainActivity : MilaActivity() {
         val home = Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_HOME)
             .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
         runCatching { startActivity(home) }
+            .onFailure { android.util.Log.w("MilaBrowse", "Could not return the dashboard to the launcher", it) }
     }
 
 
@@ -228,7 +229,6 @@ class MainActivity : MilaActivity() {
             isFocusable = true
             isLongClickable = true
             selector = Color.TRANSPARENT.toDrawable()
-            isAnimationCacheEnabled = false
             layoutAnimation = null
         }
         profileAdapter = ProfileAdapter()
@@ -541,6 +541,10 @@ class MainActivity : MilaActivity() {
         tile.isLongClickable = false
         tile.contentDescription = if (reorderMode) "Drag ${profile.title} to reorder profiles" else
             "Open ${profile.title} profile. Long press for profile actions"
+        // GridView recycles passive, non-focusable tile roots. Explicit importance
+        // keeps each visible profile discoverable to TalkBack and UIAutomator without
+        // taking touch/long-press ownership away from AdapterView.
+        tile.importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_YES
     }
 
     private fun showProfileControlsMenu(anchor: View) {
