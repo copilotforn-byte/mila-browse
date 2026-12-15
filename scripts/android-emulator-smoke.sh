@@ -473,7 +473,7 @@ open_profile_tile() {
       exit 19
     fi
     dump_accessibility_tree
-    if ! python3 - "$ARTIFACT_DIR/current-window.xml" "$expected_identity" <<'PYPROFILE'
+    if python3 - "$ARTIFACT_DIR/current-window.xml" "$expected_identity" <<'PYPROFILE'
 import sys
 import xml.etree.ElementTree as ET
 path, expected = sys.argv[1:]
