@@ -453,7 +453,8 @@ configure_profile_one_bottom_toolbar() {
 
 open_new_tab() {
   dump_accessibility_tree
-  local before_count after_count attempt
+  local before_count after_count before_home_requests after_home_requests attempt
+  before_home_requests="$(adb logcat -d -v threadtime -s MilaHomeBridge:I | grep -c 'Home data requested for profile=' || true)"
   before_count="$(python3 - "$ARTIFACT_DIR/current-window.xml" <<'PYTABS'
 import re, sys, xml.etree.ElementTree as ET
 root = ET.parse(sys.argv[1]).getroot()
@@ -482,8 +483,13 @@ raise SystemExit(1)
 PYTABS
 )" || true
     if [[ "$after_count" == "$((before_count + 1))" ]]; then
-      if grep -qi 'Quick Access' "$ARTIFACT_DIR/current-window.xml"; then
-        echo "New tab created once with Mila Browse home content: $before_count -> $after_count"
+      after_home_requests="$(adb logcat -d -v threadtime -s MilaHomeBridge:I | grep -c 'Home data requested for profile=' || true)"
+      # Some WebView providers expose the home document as one accessibility node
+      # and suppress its HTML descendants. Verify the active document title and a
+      # fresh profile-scoped Quick Access bridge request instead of relying on H1 text.
+      if grep -q 'text="Mila Browse"' "$ARTIFACT_DIR/current-window.xml" &&
+          (( after_home_requests > before_home_requests )); then
+        echo "New tab created once with Mila Browse home data: $before_count -> $after_count"
         return 0
       fi
     elif [[ -n "$after_count" && "$after_count" != "$before_count" ]]; then
@@ -988,8 +994,8 @@ if ! grep -q '2 open tabs' "$ARTIFACT_DIR/current-window.xml"; then
   echo "One New tab action did not produce exactly two tabs." >&2
   exit 29
 fi
-if ! grep -qi 'Quick Access' "$ARTIFACT_DIR/current-window.xml"; then
-  echo "A newly opened tab did not render the Mila Browse Quick Access home preview." >&2
+if ! grep -q 'text="Mila Browse"' "$ARTIFACT_DIR/current-window.xml"; then
+  echo "A newly opened tab did not expose the Mila Browse home document title." >&2
   exit 30
 fi
 echo "NEW_TAB_PREVIEW_SMOKE_OK api=$SDK_LEVEL"
@@ -1102,8 +1108,22 @@ if ! grep -E 'Browser entry: profile=.*route=(NamedWebViewProfile|IsolatedProces
   exit 12
 fi
 
-if adb logcat -d -v brief | grep -E 'FATAL EXCEPTION|ANR in com\.milagrobrowser\.app|Process: com\.milagrobrowser\.app.*has died|Fatal signal' >/dev/null; then
-  echo "Android reported an application crash or ANR during the profile launch smoke test." >&2
+if adb logcat -d -v brief | awk '
+  /ANR in com\.milagrobrowser\.app/ { app_failure = 1 }
+  # UIAutomator has its own process; an accessibility Binder failure there is
+  # not evidence that the Mila Browse application process crashed.
+  /FATAL EXCEPTION: UiAutomation/ { in_fatal = 0; next }
+  /FATAL EXCEPTION/ { in_fatal = 1; next }
+  in_fatal && /Process: / {
+    if ($0 ~ /Process: com\.milagrobrowser\.app/) app_failure = 1
+    in_fatal = 0
+  }
+  /Process: com\.milagrobrowser\.app.*has died/ { app_failure = 1 }
+  /Fatal signal/ && /com\.milagrobrowser\.app/ { app_failure = 1 }
+  END { exit app_failure ? 0 : 1 }
+' >/dev/null; then
+  echo "Android reported a Mila Browse process crash or ANR during the profile launch smoke test." >&2
+  adb logcat -d -v brief | grep -A12 -E 'FATAL EXCEPTION|ANR in com\.milagrobrowser\.app|Process: com\.milagrobrowser\.app|Fatal signal' | tail -100 >&2 || true
   exit 13
 fi
 
