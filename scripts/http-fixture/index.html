@@ -1,0 +1,18 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Mila HTTP compatibility check</title>
+</head>
+<body>
+  <main>
+    <h1>HTTP_BROWSER_FIXTURE_OK</h1>
+    <p>This local test page confirms cleartext HTTP navigation in the browser.</p>
+    <p id="javascript-status">HTTP_JS_PENDING</p>
+  </main>
+  <script>
+    document.getElementById('javascript-status').textContent = 'HTTP_JS_OK';
+  </script>
+</body>
+</html>
