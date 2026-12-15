@@ -313,9 +313,20 @@ import sys
 import xml.etree.ElementTree as ET
 root = ET.parse(sys.argv[1]).getroot()
 field = next((node for node in root.iter("node") if node.attrib.get("resource-id", "").endswith(":id/browser_address")), None)
-if field is None or field.attrib.get("text", ""):
-    print("Browser address field did not clear before new input", file=sys.stderr)
-    if field is not None: print(field.attrib, file=sys.stderr)
+if field is None:
+    print("Browser address field was missing after clear", file=sys.stderr)
+    raise SystemExit(1)
+# Accessibility can expose the EditText hint as node text when the actual
+# editable value is empty. Accept that exact placeholder, but no URL residue.
+text = field.attrib.get("text", "")
+hint = field.attrib.get("hint", "")
+if text not in ("", hint, "Search or enter URL"):
+    print("Browser address field retained text after clear", file=sys.stderr)
+    print(field.attrib, file=sys.stderr)
+    raise SystemExit(1)
+if field.attrib.get("focused") != "true":
+    print("Browser address field lost focus while clearing", file=sys.stderr)
+    print(field.attrib, file=sys.stderr)
     raise SystemExit(1)
 PYCLEAR
     then
