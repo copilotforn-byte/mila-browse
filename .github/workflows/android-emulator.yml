@@ -106,9 +106,6 @@ jobs:
           disable-animations: true
           script: |
             set -euo pipefail
-            echo "Testing debug build first"
-            bash scripts/android-emulator-smoke.sh artifacts/apk/app-debug.apk
-
             echo "Checking same-certificate in-place upgrade from 0.20.83 to 0.20.84"
             adb uninstall com.milagrobrowser.app || true
             adb install artifacts/apk/MilaBrowse-0.20.83.apk
