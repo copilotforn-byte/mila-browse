@@ -1,4 +1,4 @@
-name: Android build and emulator checks
+name: Android build, emulator checks and release
 
 on:
   pull_request:
@@ -9,6 +9,12 @@ on:
       - synchronize
       - reopened
   workflow_dispatch:
+    inputs:
+      publish_release:
+        description: Sign, test on both Android emulator versions, and publish the APK
+        required: true
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -40,11 +46,12 @@ jobs:
           ./gradlew --no-daemon --stacktrace clean
           :browser-core:verifyCorePolicies
           :app:verifyBrowserCorePolicies
+          :app:lintDebug
           :app:lintRelease
           :app:assembleDebug
           :app:assembleRelease
 
-      - name: Upload debug APK for emulator jobs
+      - name: Upload debug APK for pull-request emulator jobs
         uses: actions/upload-artifact@v4
         with:
           name: mila-browse-debug-apk
@@ -52,7 +59,7 @@ jobs:
           if-no-files-found: error
           retention-days: 7
 
-      - name: Preserve minified release APK for matching-key signing
+      - name: Preserve minified release APK for protected signing
         uses: actions/upload-artifact@v4
         with:
           name: mila-browse-release-unsigned
@@ -61,7 +68,8 @@ jobs:
           retention-days: 7
 
   emulator-smoke:
-    name: Android ${{ matrix.api-level }} emulator launch smoke test
+    if: github.event_name == 'pull_request'
+    name: Android ${{ matrix.api-level }} debug emulator smoke test
     needs: build-and-policy
     runs-on: ubuntu-latest
     timeout-minutes: 35
@@ -79,12 +87,117 @@ jobs:
           name: mila-browse-debug-apk
           path: artifacts/apk
 
-      - name: Download previous and current signed release APKs
+      - name: Enable KVM
         run: |
-          mkdir -p artifacts/apk
-          curl --fail --location --retry 3 --retry-delay 2 \
-            https://github.com/copilotforn-byte/mila-browse/releases/download/0.20.83/MilaBrowse-0.20.83.apk \
-            --output artifacts/apk/MilaBrowse-0.20.83.apk
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+
+      - name: Install, launch and inspect debug build
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: ${{ matrix.api-level }}
+          target: google_apis
+          arch: x86_64
+          profile: pixel_5
+          emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none
+          disable-animations: true
+          script: bash scripts/android-emulator-smoke.sh artifacts/apk/app-debug.apk
+
+      - name: Preserve emulator evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: mila-browse-debug-emulator-api-${{ matrix.api-level }}
+          path: artifacts/emulator-api-*/
+          if-no-files-found: warn
+          retention-days: 7
+
+  sign-release:
+    if: github.event_name == 'workflow_dispatch' && inputs.publish_release
+    name: Sign release with protected private key
+    needs: build-and-policy
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    environment: mila-release
+    steps:
+      - name: Check out signing lineage
+        uses: actions/checkout@v6
+
+      - name: Set up Android SDK signing tools
+        uses: android-actions/setup-android@v3
+        with:
+          packages: 'build-tools;37.0.0'
+
+      - name: Download minified unsigned release APK
+        uses: actions/download-artifact@v4
+        with:
+          name: mila-browse-release-unsigned
+          path: artifacts/unsigned
+
+      - name: Sign and verify rotated release APK
+        env:
+          MILA_RELEASE_KEYSTORE_BASE64: ${{ secrets.MILA_RELEASE_KEYSTORE_BASE64 }}
+          MILA_RELEASE_KEYSTORE_PASSWORD: ${{ secrets.MILA_RELEASE_KEYSTORE_PASSWORD }}
+          MILA_RELEASE_KEY_ALIAS: milaBrowseRelease2026
+        run: |
+          set -euo pipefail
+          KEYSTORE="$RUNNER_TEMP/mila-release.p12"
+          chmod 700 "$RUNNER_TEMP"
+          printf '%s' "$MILA_RELEASE_KEYSTORE_BASE64" | base64 --decode > "$KEYSTORE"
+          chmod 600 "$KEYSTORE"
+          mkdir -p artifacts/signed
+          zipalign -f -p 4 \
+            artifacts/unsigned/app-release-unsigned.apk \
+            "$RUNNER_TEMP/mila-release-aligned.apk"
+          apksigner sign \
+            --v1-signing-enabled false \
+            --v2-signing-enabled false \
+            --v3-signing-enabled true \
+            --rotation-min-sdk-version 28 \
+            --ks "$KEYSTORE" \
+            --ks-type PKCS12 \
+            --ks-key-alias "$MILA_RELEASE_KEY_ALIAS" \
+            --ks-pass env:MILA_RELEASE_KEYSTORE_PASSWORD \
+            --key-pass env:MILA_RELEASE_KEYSTORE_PASSWORD \
+            --lineage signing/mila-release-lineage.bin \
+            --out artifacts/signed/MilaBrowse-0.20.85.apk \
+            "$RUNNER_TEMP/mila-release-aligned.apk"
+          apksigner verify --verbose --min-sdk-version 28 \
+            artifacts/signed/MilaBrowse-0.20.85.apk
+          sha256sum artifacts/signed/MilaBrowse-0.20.85.apk > artifacts/signed/SHA256SUMS.txt
+          rm -f "$KEYSTORE" "$RUNNER_TEMP/mila-release-aligned.apk"
+
+      - name: Upload signed release candidate
+        uses: actions/upload-artifact@v4
+        with:
+          name: mila-browse-signed-release
+          path: artifacts/signed/*
+          if-no-files-found: error
+          retention-days: 7
+
+  release-smoke:
+    if: github.event_name == 'workflow_dispatch' && inputs.publish_release
+    name: Android ${{ matrix.api-level }} signed release and key-rotation smoke test
+    needs: [build-and-policy, sign-release]
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    strategy:
+      fail-fast: false
+      matrix:
+        api-level: ['31', '36']
+    steps:
+      - name: Check out smoke-test script
+        uses: actions/checkout@v6
+
+      - name: Download signed release APK
+        uses: actions/download-artifact@v4
+        with:
+          name: mila-browse-signed-release
+          path: artifacts/apk
+
+      - name: Download existing public release for in-place upgrade test
+        run: |
           curl --fail --location --retry 3 --retry-delay 2 \
             https://github.com/copilotforn-byte/mila-browse/releases/download/0.20.84/MilaBrowse-0.20.84.apk \
             --output artifacts/apk/MilaBrowse-0.20.84.apk
@@ -95,7 +208,7 @@ jobs:
           sudo udevadm control --reload-rules
           sudo udevadm trigger --name-match=kvm
 
-      - name: Install, launch and inspect Mila Browse in emulator
+      - name: Verify in-place update, then run minified release smoke suite
         uses: reactivecircus/android-emulator-runner@v2
         with:
           api-level: ${{ matrix.api-level }}
@@ -106,22 +219,55 @@ jobs:
           disable-animations: true
           script: |
             set -euo pipefail
-            echo "Checking same-certificate in-place upgrade from 0.20.83 to 0.20.84"
-            adb uninstall com.milagrobrowser.app || true
-            adb install artifacts/apk/MilaBrowse-0.20.83.apk
-            adb install -r artifacts/apk/MilaBrowse-0.20.84.apk
-            echo "SIGNED_RELEASE_UPGRADE_INSTALL_OK api=$(adb shell getprop ro.build.version.sdk | tr -d '\\r')"
+            echo "Installing published 0.20.84 before signing-key rotation"
+            adb install artifacts/apk/MilaBrowse-0.20.84.apk
+            echo "Applying 0.20.85 with the new v3 signing certificate and verified lineage"
+            adb install -r artifacts/apk/MilaBrowse-0.20.85.apk
+            echo "SIGNED_RELEASE_KEY_ROTATION_UPGRADE_OK api=$(adb shell getprop ro.build.version.sdk | tr -d '\\r')"
+            MILA_ARTIFACT_ROOT=artifacts/release \
+              MILA_EXPECT_PROFILE_CALLBACK_LOG=0 \
+              bash scripts/android-emulator-smoke.sh artifacts/apk/MilaBrowse-0.20.85.apk
 
-            echo "Testing the signed, minified release APK"
-            MILA_ARTIFACT_ROOT=artifacts/release MILA_EXPECT_PROFILE_CALLBACK_LOG=0 bash scripts/android-emulator-smoke.sh artifacts/apk/MilaBrowse-0.20.84.apk
-
-      - name: Preserve emulator evidence
+      - name: Preserve signed release emulator evidence
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: mila-browse-emulator-api-${{ matrix.api-level }}
-          path: |
-            artifacts/emulator-api-*/
-            artifacts/release/emulator-api-*/
+          name: mila-browse-release-emulator-api-${{ matrix.api-level }}
+          path: artifacts/release/emulator-api-*/
           if-no-files-found: warn
           retention-days: 7
+
+  publish-release:
+    if: github.event_name == 'workflow_dispatch' && inputs.publish_release
+    name: Publish verified GitHub release
+    needs: release-smoke
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - name: Download signed release APK and checksum
+        uses: actions/download-artifact@v4
+        with:
+          name: mila-browse-signed-release
+          path: release-assets
+
+      - name: Publish 0.20.85 release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          cat > release-notes.md <<'NOTES'
+          ## Mila Browse 0.20.85
+
+          - Restores the 0.20.83 address-bar keyboard behavior: focusing the URL field places the caret at the end.
+          - Includes the 0.20.84 browser rebuild: navigation/back-forward, tab-session handling, profile-specific storage and appearance, Quick Access, tab previews, and toolbar customization.
+          - Rotates from the Android Debug signing certificate to a new private release key using Android v3 signing-certificate lineage. Existing 0.20.84 installs can update in place; app data is retained by the signing rotation.
+          - Release checks: clean build, browser policy checks, debug/release lint, signed APK verification, and Android API 31 and API 36 signed-release emulator suites.
+
+          Minimum Android: 9 (API 28). Target SDK: 37.
+          NOTES
+          gh release create 0.20.85 \
+            release-assets/MilaBrowse-0.20.85.apk \
+            release-assets/SHA256SUMS.txt \
+            --title 'Mila Browse 0.20.85' \
+            --notes-file release-notes.md
