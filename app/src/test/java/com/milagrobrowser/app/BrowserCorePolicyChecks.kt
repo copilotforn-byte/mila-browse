@@ -1021,13 +1021,21 @@ fun main() {
         check(MilaSettingsPolicy.useNavigationRail(600))
         check(MilaSettingsPolicy.useNavigationRail(840))
         check(MilaSettingsPolicy.categories(false) == listOf(
-            "Customizations", "Browsing", "Content & tools", "Privacy & safety", "Performance", "Accessibility", "Data & safety"
+            "Customizations", "Browsing", "Content & tools", "Privacy & safety", "Performance", "Data & safety"
         ))
         check(MilaSettingsPolicy.categories(true) == listOf(
             "Profile", "Customizations", "Page", "Content & tools", "Privacy & safety", "Performance", "Data & safety"
         ))
         check(MilaSettingsPolicy.iconKey("Customizations") == "palette")
         check(MilaSettingsPolicy.iconKey("Privacy & safety") == "shield-check")
+        check(BrowserSettingsEngine.supportedProfileUiStringKeys == setOf("toolbar_layout", "more_position", "toolbar_dock_position"))
+        check(BrowserSettingsEngine.supportedProfileUiBooleanKeys == setOf(
+            "toolbar_button_back", "toolbar_button_forward", "toolbar_button_tabs", "toolbar_button_home", "toolbar_button_new_tab"
+        ))
+        check(BrowserSettingsEngine.isSupportedProfileUiStringValue("toolbar_layout", "split"))
+        check(!BrowserSettingsEngine.isSupportedProfileUiStringValue("toolbar_layout", "unknown"))
+        check(BrowserSettingsEngine.isSupportedProfileUiStringValue("more_position", "bottom"))
+        check(!BrowserSettingsEngine.isSupportedProfileUiStringValue("more_position", "left"))
     }
     run {
         val transfer = MilaPreferenceTransferPolicy

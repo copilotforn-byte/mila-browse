@@ -119,6 +119,77 @@ internal object BrowserSettingsEngine {
     private fun profilePreferences(context: Context) =
         MilaPreferences.get(context, "mila_browse_profiles", Context.MODE_PRIVATE)
 
+    private val profileUiStringKeys = setOf("toolbar_layout", "more_position", "toolbar_dock_position")
+    private val profileUiBooleanKeys = setOf(
+        "toolbar_button_back", "toolbar_button_forward", "toolbar_button_tabs",
+        "toolbar_button_home", "toolbar_button_new_tab"
+    )
+    val supportedProfileUiStringKeys: Set<String> get() = profileUiStringKeys
+    val supportedProfileUiBooleanKeys: Set<String> get() = profileUiBooleanKeys
+
+    fun isSupportedProfileUiStringValue(key: String, value: String): Boolean = when (key) {
+        "toolbar_layout" -> value in setOf("top", "buttons", "split")
+        "more_position", "toolbar_dock_position" -> value in setOf("top", "bottom")
+        else -> false
+    }
+
+    private fun profileUiPreferenceKey(profileId: String, key: String): String {
+        require(profileId.isNotBlank()) { "A profile must be selected" }
+        require(key in profileUiStringKeys || key in profileUiBooleanKeys) {
+            "Unsupported profile interface setting: $key"
+        }
+        return "profile_ui_${profileId}_$key"
+    }
+
+    /** Read an app-level interface value unless this profile has its own saved override. */
+    fun profileUiString(context: Context, profileId: String, key: String, default: String): String {
+        require(key in profileUiStringKeys)
+        val stored = profilePreferences(context).getString(profileUiPreferenceKey(profileId, key), null)
+        return stored ?: default
+    }
+
+    fun profileUiStringOverride(context: Context, profileId: String, key: String): String? {
+        require(key in profileUiStringKeys)
+        val preferences = profilePreferences(context)
+        val preferenceKey = profileUiPreferenceKey(profileId, key)
+        return if (preferences.contains(preferenceKey)) preferences.getString(preferenceKey, null) else null
+    }
+
+    /** Null removes an override and immediately restores inheritance from app settings. */
+    fun putProfileUiString(context: Context, profileId: String, key: String, value: String?) {
+        require(key in profileUiStringKeys)
+        if (value != null) {
+            require(isSupportedProfileUiStringValue(key, value)) {
+                "Invalid value for profile interface setting: $key"
+            }
+        }
+        val preferenceKey = profileUiPreferenceKey(profileId, key)
+        profilePreferences(context).edit(commit = true) {
+            if (value == null) remove(preferenceKey) else putString(preferenceKey, value)
+        }
+    }
+
+    fun profileUiBoolean(context: Context, profileId: String, key: String, default: Boolean): Boolean {
+        require(key in profileUiBooleanKeys)
+        return profilePreferences(context).getBoolean(profileUiPreferenceKey(profileId, key), default)
+    }
+
+    fun profileUiBooleanOverride(context: Context, profileId: String, key: String): Boolean? {
+        require(key in profileUiBooleanKeys)
+        val preferences = profilePreferences(context)
+        val preferenceKey = profileUiPreferenceKey(profileId, key)
+        return if (preferences.contains(preferenceKey)) preferences.getBoolean(preferenceKey, false) else null
+    }
+
+    /** Null removes an override and makes this toolbar button follow the app setting. */
+    fun putProfileUiBoolean(context: Context, profileId: String, key: String, value: Boolean?) {
+        require(key in profileUiBooleanKeys)
+        val preferenceKey = profileUiPreferenceKey(profileId, key)
+        profilePreferences(context).edit(commit = true) {
+            if (value == null) remove(preferenceKey) else putBoolean(preferenceKey, value)
+        }
+    }
+
     fun readProfile(context: Context, profileId: String): BrowserOptions {
         val p = profilePreferences(context)
         return BrowserOptions(
@@ -250,9 +321,11 @@ internal object BrowserSettingsEngine {
         require(profileId.isNotBlank()) { "A profile must be selected" }
         val preferences = profilePreferences(context)
         val profileToolKeys = preferences.all.keys.filter { it.startsWith("profile_tool_${profileId}_") }
+        val profileUiKeys = preferences.all.keys.filter { it.startsWith("profile_ui_${profileId}_") }
         preferences.edit(commit = true) {
             profileOptionPrefixes.forEach { remove(it + profileId) }
             profileToolKeys.forEach(::remove)
+            profileUiKeys.forEach(::remove)
         }
     }
 

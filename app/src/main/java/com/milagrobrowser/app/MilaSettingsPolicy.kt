@@ -7,7 +7,7 @@ internal object MilaSettingsPolicy {
 
     private val appCategories = listOf(
         "Customizations", "Browsing", "Content & tools", "Privacy & safety",
-        "Performance", "Accessibility", "Data & safety"
+        "Performance", "Data & safety"
     )
     private val profileCategories = listOf(
         "Profile", "Customizations", "Page", "Content & tools", "Privacy & safety", "Performance", "Data & safety"

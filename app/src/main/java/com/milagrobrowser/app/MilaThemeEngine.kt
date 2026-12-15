@@ -314,7 +314,7 @@ object MilaDesignSystem {
         largeTargets = false,
         boldText = false,
         highContrast = false,
-        animationsEnabled = true
+        animationsEnabled = false
     )
     @Volatile private var observedPreferences: SharedPreferences? = null
     private val preferenceLock = Any()
@@ -347,7 +347,7 @@ object MilaDesignSystem {
             largeTargets = preferences.getBoolean("accessibility_large_targets", false),
             boldText = preferences.getBoolean("accessibility_bold_text", false),
             highContrast = preferences.getBoolean("accessibility_high_contrast", false),
-            animationsEnabled = preferences.getBoolean("app_animations_enabled", true)
+            animationsEnabled = preferences.getBoolean("app_animations_enabled", false)
         )
     }
 

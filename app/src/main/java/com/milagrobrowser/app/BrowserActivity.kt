@@ -159,7 +159,7 @@ open class BrowserActivity : MilaActivity(), ProfileSessionOwner {
     private var toolbarAppearanceApplied = ""
     private var accessibilityUiApplied = ""
     private fun accessibilityUiSignature(): String = listOf(
-        "accessibility_bold_text", "accessibility_high_contrast", "accessibility_large_targets"
+        "app_animations_enabled", "accessibility_bold_text", "accessibility_high_contrast", "accessibility_large_targets"
     ).joinToString("|") { key -> AppPrefs.bool(this, key, false).toString() }
     private var activityResumed = false
     private val rendererPool = BrowserRendererPool(MAX_BACKGROUND_WARM_TABS)
@@ -426,21 +426,40 @@ open class BrowserActivity : MilaActivity(), ProfileSessionOwner {
         )
     }
 
+    private fun resolvedToolbarLayout(): String = (if (::profileId.isInitialized && !isPrivateSession) {
+        BrowserSettingsEngine.profileUiString(this, profileId, "toolbar_layout", AppPrefs.string(this, "toolbar_layout", "top"))
+    } else AppPrefs.string(this, "toolbar_layout", "top")).ifBlank { "top" }
+
+    private fun resolvedMorePosition(): String = if (::profileId.isInitialized && !isPrivateSession) {
+        BrowserSettingsEngine.profileUiString(this, profileId, "more_position", AppPrefs.string(this, "more_position", "top"))
+    } else AppPrefs.string(this, "more_position", "top")
+
+    private fun resolvedToolbarDockPosition(): String = if (::profileId.isInitialized && !isPrivateSession) {
+        BrowserSettingsEngine.profileUiString(this, profileId, "toolbar_dock_position", AppPrefs.string(this, "toolbar_dock_position", "bottom"))
+    } else AppPrefs.string(this, "toolbar_dock_position", "bottom")
+
+    private fun isToolbarButtonEnabled(key: String): Boolean {
+        val appDefault = AppPrefs.bool(this, "toolbar_button_$key", true)
+        return if (::profileId.isInitialized && !isPrivateSession) {
+            BrowserSettingsEngine.profileUiBoolean(this, profileId, "toolbar_button_$key", appDefault)
+        } else appDefault
+    }
+
     private fun buildBrowser() {
         adaptiveLayoutSpec = currentAdaptiveLayoutSpec()
         desktopTabsSignature = ""
         val enabledToolbarButtons = listOf("back", "forward", "tabs", "home", "new_tab")
-            .filter { AppPrefs.bool(this, "toolbar_button_$it", true) }.toSet()
+            .filter(::isToolbarButtonEnabled).toSet()
         val toolbarPlan = BrowserToolbarEngine.resolve(
-            requestedMode = AppPrefs.string(this, "toolbar_layout", "top"),
+            requestedMode = resolvedToolbarLayout(),
             enabledButtons = enabledToolbarButtons,
-            morePosition = AppPrefs.string(this, "more_position", "top"),
+            morePosition = resolvedMorePosition(),
             desktopInputMode = adaptiveLayoutSpec.desktopInputMode,
-            dockPosition = AppPrefs.string(this, "toolbar_dock_position", "bottom")
+            dockPosition = resolvedToolbarDockPosition()
         )
-        toolbarLayoutApplied = AppPrefs.string(this, "toolbar_layout", "top").ifBlank { "top" }
-        morePositionApplied = AppPrefs.string(this, "more_position", "top")
-        toolbarDockPositionApplied = AppPrefs.string(this, "toolbar_dock_position", "bottom")
+        toolbarLayoutApplied = resolvedToolbarLayout()
+        morePositionApplied = resolvedMorePosition()
+        toolbarDockPositionApplied = resolvedToolbarDockPosition()
         toolbarButtonsApplied = toolbarButtonsPreferenceSignature()
         toolbarAppearanceApplied = toolbarAppearanceSignature()
         accessibilityUiApplied = accessibilityUiSignature()
@@ -737,7 +756,7 @@ open class BrowserActivity : MilaActivity(), ProfileSessionOwner {
     }
 
     private fun toolbarButtonsPreferenceSignature(): String = listOf("back", "forward", "tabs", "home", "new_tab")
-        .joinToString("|") { key -> "$key:${AppPrefs.bool(this, "toolbar_button_$key", true)}" }
+        .joinToString("|") { key -> "$key:${isToolbarButtonEnabled(key)}" }
 
     private fun toolbarAppearanceSignature(): String = listOf(
         options.toolbarStyle, options.toolbarHeightDp, options.toolbarIconSizeDp,
@@ -4083,12 +4102,12 @@ open class BrowserActivity : MilaActivity(), ProfileSessionOwner {
             UiKit.applyWindow(window, palette)
         }
         tabs.forEach { tab -> tab.existingView?.let { view -> runCatching { applyWebsiteCache(view.settings) } } }
-        val currentToolbar = AppPrefs.string(this, "toolbar_layout", "top").ifBlank { "top" }
-        val currentMorePosition = AppPrefs.string(this, "more_position", "top")
+        val currentToolbar = resolvedToolbarLayout()
+        val currentMorePosition = resolvedMorePosition()
         val currentToolbarButtons = toolbarButtonsPreferenceSignature()
         val currentToolbarAppearance = toolbarAppearanceSignature()
         val currentAccessibilityUi = accessibilityUiSignature()
-        val currentToolbarDockPosition = AppPrefs.string(this, "toolbar_dock_position", "bottom")
+        val currentToolbarDockPosition = resolvedToolbarDockPosition()
         if (paletteChanged || currentToolbar != toolbarLayoutApplied || currentMorePosition != morePositionApplied ||
             currentToolbarDockPosition != toolbarDockPositionApplied || currentToolbarButtons != toolbarButtonsApplied ||
             currentToolbarAppearance != toolbarAppearanceApplied || currentAccessibilityUi != accessibilityUiApplied) {

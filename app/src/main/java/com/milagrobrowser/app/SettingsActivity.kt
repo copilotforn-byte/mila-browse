@@ -406,6 +406,30 @@ class SettingsActivity : MilaActivity() {
                 card(content) {
                     row("Profile long-press", profileLongPressLabel(), "") { chooseProfileLongPress() }
                 }
+                section(content, "Interface and accessibility")
+                card(content) {
+                    toggleRow("App animations", "", AppPrefs.bool(this@SettingsActivity, "app_animations_enabled", false)) {
+                        BrowserSettingsEngine.putGlobalBoolean(this@SettingsActivity, "app_animations_enabled", it)
+                        UiKit.applyWindow(window, palette)
+                    }
+                    divider(this)
+                    toggleRow("Bold interface text", "", AppPrefs.bool(this@SettingsActivity, "accessibility_bold_text", false)) {
+                        BrowserSettingsEngine.putGlobalBoolean(this@SettingsActivity, "accessibility_bold_text", it)
+                        buildScreen()
+                    }
+                    divider(this)
+                    toggleRow("Higher contrast", "", AppPrefs.bool(this@SettingsActivity, "accessibility_high_contrast", false)) {
+                        BrowserSettingsEngine.putGlobalBoolean(this@SettingsActivity, "accessibility_high_contrast", it)
+                        palette = Palette.from(this@SettingsActivity, profileAccentIndex(), profileOptions.gradientPreset.takeIf { isProfileMode }, profileOptions.tintStrengthIndex.takeIf { isProfileMode })
+                        UiKit.applyWindow(window, palette)
+                        buildScreen()
+                    }
+                    divider(this)
+                    toggleRow("Larger touch targets", "", AppPrefs.bool(this@SettingsActivity, "accessibility_large_targets", false)) {
+                        BrowserSettingsEngine.putGlobalBoolean(this@SettingsActivity, "accessibility_large_targets", it)
+                        buildScreen()
+                    }
+                }
             }
             "Browsing" -> {
                 card(content) {
@@ -470,32 +494,6 @@ class SettingsActivity : MilaActivity() {
                     row("Link long-press", linkLongPressLabel(), "") { chooseLinkLongPress() }
                     divider(this)
                     row("Manage scripts", "Open", "") { openScriptManager() }
-                }
-            }
-            "Accessibility" -> {
-                section(content, "Display and interaction")
-                card(content) {
-                    toggleRow("App animations", "", AppPrefs.bool(this@SettingsActivity, "app_animations_enabled", true)) {
-                        BrowserSettingsEngine.putGlobalBoolean(this@SettingsActivity, "app_animations_enabled", it)
-                        UiKit.applyWindow(window, palette)
-                    }
-                    divider(this)
-                    toggleRow("Bold interface text", "", AppPrefs.bool(this@SettingsActivity, "accessibility_bold_text", false)) {
-                        BrowserSettingsEngine.putGlobalBoolean(this@SettingsActivity, "accessibility_bold_text", it)
-                        buildScreen()
-                    }
-                    divider(this)
-                    toggleRow("Higher contrast", "", AppPrefs.bool(this@SettingsActivity, "accessibility_high_contrast", false)) {
-                        BrowserSettingsEngine.putGlobalBoolean(this@SettingsActivity, "accessibility_high_contrast", it)
-                        palette = Palette.from(this@SettingsActivity, profileAccentIndex(), profileOptions.gradientPreset.takeIf { isProfileMode }, profileOptions.tintStrengthIndex.takeIf { isProfileMode })
-                        UiKit.applyWindow(window, palette)
-                        buildScreen()
-                    }
-                    divider(this)
-                    toggleRow("Larger touch targets", "", AppPrefs.bool(this@SettingsActivity, "accessibility_large_targets", false)) {
-                        BrowserSettingsEngine.putGlobalBoolean(this@SettingsActivity, "accessibility_large_targets", it)
-                        buildScreen()
-                    }
                 }
             }
             "Privacy & safety" -> {
@@ -569,6 +567,16 @@ class SettingsActivity : MilaActivity() {
                 }
                 section(content, "Profile toolbar and tabs")
                 card(content) {
+                    row("Toolbar layout", profileToolbarLayoutLabel(id), "") { chooseProfileToolbarLayout(id) }
+                    divider(this)
+                    row("Toolbar buttons", profileToolbarButtonsLabel(id), "") { chooseProfileToolbarButtons(id) }
+                    divider(this)
+                    row("Navigation dock position", profileToolbarDockLabel(id), "") { chooseProfileToolbarDockPosition(id) }
+                    divider(this)
+                    row("More button position", profileMorePositionLabel(id), "") { chooseProfileMorePosition(id) }
+                    divider(this)
+                    row("Toolbar defaults", "Restore app toolbar settings", "") { resetProfileToolbarOverrides(id) }
+                    divider(this)
                     row("Toolbar style", toolbarStyleLabel(profileOptions.toolbarStyle), "") { chooseProfileToolbarStyle() }
                     divider(this)
                     row("Toolbar height", "${profileOptions.toolbarHeightDp} dp", "") { chooseProfileDimension("Toolbar height", 42, 64, profileOptions.toolbarHeightDp, 2) { value -> copy(toolbarHeightDp = value) } }
@@ -1253,6 +1261,118 @@ class SettingsActivity : MilaActivity() {
         }
     }
 
+
+    private fun profileToolbarLayoutLabel(targetProfileId: String): String =
+        when (BrowserSettingsEngine.profileUiStringOverride(this, targetProfileId, "toolbar_layout")) {
+            null -> "App default · ${toolbarLayoutLabel()}"
+            "buttons" -> "Button bar"
+            "split" -> "Split bar"
+            else -> "Top bar"
+        }
+
+    private fun profileToolbarButtonsLabel(targetProfileId: String): String {
+        val enabled = toolbarButtonOptions.count { option ->
+            BrowserSettingsEngine.profileUiBoolean(
+                this, targetProfileId, "toolbar_button_${option.key}",
+                AppPrefs.bool(this, "toolbar_button_${option.key}", true)
+            )
+        }
+        val hasOverrides = toolbarButtonOptions.any { option ->
+            BrowserSettingsEngine.profileUiBooleanOverride(this, targetProfileId, "toolbar_button_${option.key}") != null
+        }
+        return "$enabled of ${toolbarButtonOptions.size} enabled · ${if (hasOverrides) "Profile" else "App default"}"
+    }
+
+    private fun profileToolbarDockLabel(targetProfileId: String): String =
+        when (BrowserSettingsEngine.profileUiStringOverride(this, targetProfileId, "toolbar_dock_position")) {
+            null -> "App default · ${if (AppPrefs.string(this, "toolbar_dock_position", "bottom") == "top") "Top" else "Bottom"}"
+            "top" -> "Top"
+            else -> "Bottom"
+        }
+
+    private fun profileMorePositionLabel(targetProfileId: String): String =
+        when (BrowserSettingsEngine.profileUiStringOverride(this, targetProfileId, "more_position")) {
+            null -> "App default · ${if (AppPrefs.string(this, "more_position", "top") == "bottom") "Bottom" else "Top"}"
+            "bottom" -> "Bottom"
+            else -> "Top"
+        }
+
+    private fun chooseProfileToolbarLayout(targetProfileId: String) {
+        val values = arrayOf<String?>(null, "top", "buttons", "split")
+        val labels = arrayOf("Use app default", "Top bar", "Button bar", "Split bar")
+        val selected = values.indexOf(BrowserSettingsEngine.profileUiStringOverride(this, targetProfileId, "toolbar_layout")).coerceAtLeast(0)
+        showChoices("Profile toolbar layout", labels, selected) { index ->
+            BrowserSettingsEngine.putProfileUiString(this, targetProfileId, "toolbar_layout", values[index])
+            buildScreen()
+        }
+    }
+
+    private fun chooseProfileToolbarDockPosition(targetProfileId: String) {
+        chooseProfileToolbarPosition(
+            targetProfileId, "toolbar_dock_position", "Navigation dock position",
+            arrayOf<String?>(null, "top", "bottom"), arrayOf("Use app default", "Top", "Bottom")
+        )
+    }
+
+    private fun chooseProfileMorePosition(targetProfileId: String) {
+        chooseProfileToolbarPosition(
+            targetProfileId, "more_position", "More button position",
+            arrayOf<String?>(null, "top", "bottom"), arrayOf("Use app default", "Top bar", "Bottom bar")
+        )
+    }
+
+    private fun chooseProfileToolbarPosition(
+        targetProfileId: String,
+        key: String,
+        title: String,
+        values: Array<String?>,
+        labels: Array<String>
+    ) {
+        val selected = values.indexOf(BrowserSettingsEngine.profileUiStringOverride(this, targetProfileId, key)).coerceAtLeast(0)
+        showChoices(title, labels, selected) { index ->
+            BrowserSettingsEngine.putProfileUiString(this, targetProfileId, key, values[index])
+            buildScreen()
+        }
+    }
+
+    private fun chooseProfileToolbarButtons(targetProfileId: String) {
+        var pendingDockAtTop = BrowserSettingsEngine.profileUiString(
+            this, targetProfileId, "toolbar_dock_position", AppPrefs.string(this, "toolbar_dock_position", "bottom")
+        ) == "top"
+        val initial = BooleanArray(toolbarButtonOptions.size) { index ->
+            val key = "toolbar_button_${toolbarButtonOptions[index].key}"
+            BrowserSettingsEngine.profileUiBoolean(this, targetProfileId, key, AppPrefs.bool(this, key, true))
+        }
+        showMultiSelectPopup(
+            title = "Profile toolbar buttons",
+            labels = toolbarButtonOptions.map { it.label },
+            initial = initial,
+            toggleLabel = "Place the button bar at the top",
+            toggleChecked = pendingDockAtTop,
+            onToggleChange = { pendingDockAtTop = it },
+            onApply = { checked ->
+                toolbarButtonOptions.forEachIndexed { index, option ->
+                    BrowserSettingsEngine.putProfileUiBoolean(
+                        this, targetProfileId, "toolbar_button_${option.key}", checked[index]
+                    )
+                }
+                BrowserSettingsEngine.putProfileUiString(
+                    this, targetProfileId, "toolbar_dock_position", if (pendingDockAtTop) "top" else "bottom"
+                )
+                buildScreen()
+            }
+        )
+    }
+
+    private fun resetProfileToolbarOverrides(targetProfileId: String) {
+        listOf("toolbar_layout", "more_position", "toolbar_dock_position").forEach { key ->
+            BrowserSettingsEngine.putProfileUiString(this, targetProfileId, key, null)
+        }
+        toolbarButtonOptions.forEach { option ->
+            BrowserSettingsEngine.putProfileUiBoolean(this, targetProfileId, "toolbar_button_${option.key}", null)
+        }
+        buildScreen()
+    }
 
     private fun chooseMorePosition() {
         val labels = arrayOf("Top bar", "Bottom bar")
