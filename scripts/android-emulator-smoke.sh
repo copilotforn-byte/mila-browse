@@ -729,11 +729,15 @@ open_profile_tile() {
   if [[ -n "$expected_identity" ]]; then
     # Validate the single physical tap independently of the destination marker so
     # an accessibility-label mismatch cannot hide duplicate or missing dispatch.
-    after_clicks="$(adb logcat -d -v brief | grep -F "GridView item callback received for $expected_title at" | wc -l || true)"
-    if (( after_clicks - before_clicks != 1 )); then
-      echo "Profile tile tap was dispatched $((after_clicks - before_clicks)) times for $expected_title; expected exactly once." >&2
-      adb logcat -d -v threadtime -s MilaProfileRoute:I MilaProfileRoute:W MilaProfileRoute:E | tail -120 >&2 || true
-      exit 19
+    if [[ "${MILA_EXPECT_PROFILE_CALLBACK_LOG:-1}" != "0" ]]; then
+      after_clicks="$(adb logcat -d -v brief | grep -F "GridView item callback received for $expected_title at" | wc -l || true)"
+      if (( after_clicks - before_clicks != 1 )); then
+        echo "Profile tile tap was dispatched $((after_clicks - before_clicks)) times for $expected_title; expected exactly once." >&2
+        adb logcat -d -v threadtime -s MilaProfileRoute:I MilaProfileRoute:W MilaProfileRoute:E | tail -120 >&2 || true
+        exit 19
+      fi
+    else
+      echo "Release build disables debug-only profile callback logs; validating the destination activity and exact profile identity instead."
     fi
     dump_accessibility_tree
     if python3 - "$ARTIFACT_DIR/current-window.xml" "$expected_identity" <<'PYPROFILE'
