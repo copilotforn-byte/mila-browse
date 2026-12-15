@@ -275,6 +275,41 @@ tap_accessibility_text() {
   sleep 1
 }
 
+assert_toolbar_more_position() {
+  local expected="$1"
+  dump_accessibility_tree
+  python3 - "$ARTIFACT_DIR/current-window.xml" "$expected" <<'PYMORE'
+import re
+import sys
+import xml.etree.ElementTree as ET
+
+root = ET.parse(sys.argv[1]).getroot()
+expected = sys.argv[2]
+
+def center(node):
+    coords = [int(value) for value in re.findall(r"-?\d+", node.attrib.get("bounds", ""))]
+    if len(coords) != 4:
+        raise SystemExit(f"Missing bounds for More/address node: {node.attrib}")
+    return (coords[1] + coords[3]) // 2
+
+more = next((node for node in root.iter("node") if
+    node.attrib.get("content-desc", "").startswith("More options") and node.attrib.get("clickable") == "true"), None)
+address = next((node for node in root.iter("node") if
+    node.attrib.get("resource-id", "").endswith(":id/browser_address")), None)
+if more is None or address is None:
+    print("Toolbar More or address node is missing", file=sys.stderr)
+    print(ET.tostring(root, encoding="unicode")[:12000], file=sys.stderr)
+    raise SystemExit(1)
+more_y = center(more)
+address_y = center(address)
+if expected == "bottom" and more_y <= address_y + 220:
+    raise SystemExit(f"Expected bottom More button; More y={more_y}, address y={address_y}")
+if expected == "top" and more_y >= address_y + 160:
+    raise SystemExit(f"Expected top More button; More y={more_y}, address y={address_y}")
+print(f"PASS profile More placement: expected={expected} more_y={more_y} address_y={address_y}")
+PYMORE
+}
+
 assert_toolbar_home_position() {
   local expected="$1"
   dump_accessibility_tree
@@ -324,6 +359,10 @@ configure_profile_one_bottom_toolbar() {
   tap_accessibility_text "Customizations"
   tap_accessibility_text "Toolbar layout"
   tap_accessibility_text "Button bar"
+  tap_accessibility_text "Navigation dock position"
+  tap_accessibility_text "Bottom"
+  tap_accessibility_text "More button position"
+  tap_accessibility_text "Bottom bar"
   adb shell input keyevent 4
   wait_for_resumed_activity "$PACKAGE_NAME/.*BrowserActivity" 35 >/dev/null || {
     echo "Browser did not return after changing profile toolbar layout." >&2
@@ -331,6 +370,7 @@ configure_profile_one_bottom_toolbar() {
   }
   sleep 1
   assert_toolbar_home_position bottom
+  assert_toolbar_more_position bottom
 }
 
 open_new_tab() {
@@ -958,9 +998,11 @@ configure_profile_one_bottom_toolbar
 bring_dashboard
 open_profile_tile profile-two
 assert_toolbar_home_position top
+assert_toolbar_more_position top
 bring_dashboard
 open_profile_tile profile-one
 assert_toolbar_home_position bottom
+assert_toolbar_more_position bottom
 echo "PROFILE_TOOLBAR_CUSTOMIZATION_SMOKE_OK api=$SDK_LEVEL"
 
 adb logcat -d -v threadtime > "$ARTIFACT_DIR/live-logcat.txt"
