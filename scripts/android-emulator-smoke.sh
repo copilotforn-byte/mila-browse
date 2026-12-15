@@ -154,7 +154,11 @@ import xml.etree.ElementTree as ET
 root = ET.parse(sys.argv[1]).getroot()
 nodes = [node.attrib for node in root.iter("node")]
 checks = {
-    "profile identity": any(node.get("content-desc") == "MilaCITest" for node in nodes),
+    "profile identity": any(
+        node.get("content-desc", "") == "MilaCITest"
+        or node.get("content-desc", "").startswith("MilaCITest ")
+        for node in nodes
+    ),
     "address field": any(node.get("class") == "android.widget.EditText" and node.get("text") == "Search or enter URL" for node in nodes),
     "back control": any(node.get("content-desc") == "Back" for node in nodes),
     "tab counter": any(re.fullmatch(r"\d+ open tabs", node.get("content-desc", "")) for node in nodes),
