@@ -139,6 +139,7 @@ open class BrowserActivity : MilaActivity(), ProfileSessionOwner {
     private var activeFloatingMenu: PopupWindow? = null
     private var addressSuggestionPopup: PopupWindow? = null
     private var pendingAddressSuggestion: Runnable? = null
+    private var addressNavigationQueued = false
     private var bookmarkFolderFilter: String? = null
     private var tabGroupFilter: String? = null
     private val rendererRecoveryHandler = Handler(Looper.getMainLooper())
@@ -526,12 +527,28 @@ open class BrowserActivity : MilaActivity(), ProfileSessionOwner {
             // select-all actions belong to the explicit long-press affordance.
             setOnLongClickListener { showAddressActions(); true }
             setOnEditorActionListener { _, actionId, event ->
-                val enter = event?.keyCode == KeyEvent.KEYCODE_ENTER && event.action == KeyEvent.ACTION_DOWN
+                // Gboard may submit GO with an editor action or an Enter key event.
+                // Queue navigation after the IME callback returns: clearing focus or
+                // dismissing suggestions inside sendKeyEvent can invalidate the active
+                // InputConnection before Android finishes dispatching the key.
+                val enter = event?.keyCode == KeyEvent.KEYCODE_ENTER
+                val submit = actionId == EditorInfo.IME_ACTION_GO ||
+                    actionId == EditorInfo.IME_ACTION_DONE ||
+                    actionId == EditorInfo.IME_ACTION_SEARCH || enter
                 if ((applicationInfo.flags and android.content.pm.ApplicationInfo.FLAG_DEBUGGABLE) != 0) android.util.Log.d(
                     "MilaAddress",
                     "editor profile=$profileId actionId=$actionId key=${event?.keyCode} action=${event?.action} focused=${address.hasFocus()} chars=${text?.length ?: 0}"
                 )
-                if (actionId == EditorInfo.IME_ACTION_GO || enter) { navigateFromAddress(); true } else false
+                if (submit) {
+                    if (!addressNavigationQueued) {
+                        addressNavigationQueued = true
+                        address.post {
+                            addressNavigationQueued = false
+                            if (!isFinishing && !isDestroyed) navigateFromAddress()
+                        }
+                    }
+                    true
+                } else false
             }
             addTextChangedListener(object : TextWatcher {
                 override fun beforeTextChanged(s: CharSequence?, start: Int, count: Int, after: Int) = Unit
@@ -3641,7 +3658,8 @@ open class BrowserActivity : MilaActivity(), ProfileSessionOwner {
         addressSuggestionPopup?.dismiss()
         addressSuggestionPopup = null
         if (!BrowserSuggestionPolicy.shouldShow(options.searchSuggestions, isPrivateSession, address.hasFocus()) ||
-            rawQuery.isBlank() || rawQuery == activeTab?.url || rawQuery == activeTab?.let(::displayTitle)) {
+            rawQuery.isBlank() || rawQuery == activeTab?.url || rawQuery == activeTab?.let(::displayTitle) ||
+            isDirectAddressInput(rawQuery)) {
             return
         }
         val task = Runnable {
@@ -3661,6 +3679,17 @@ open class BrowserActivity : MilaActivity(), ProfileSessionOwner {
         addressSuggestionPopup = null
     }
 
+    /**
+     * Suggestions are for search text, not destinations. Showing a search popup while a
+     * user is typing a URL can steal/dismiss the IME connection just as GO is submitted.
+     */
+    private fun isDirectAddressInput(rawQuery: String): Boolean {
+        val query = rawQuery.trim()
+        if (query.isBlank()) return false
+        return BrowserAddressPolicy.isWebDestination(query) ||
+            BrowserAddressPolicy.resolve(query) { query } != query
+    }
+
     private fun showAddressSuggestions(rawQuery: String) {
         if (!::address.isInitialized ||
             !BrowserSuggestionPolicy.shouldShow(options.searchSuggestions, isPrivateSession, address.hasFocus())) {
@@ -3670,7 +3699,7 @@ open class BrowserActivity : MilaActivity(), ProfileSessionOwner {
         val query = rawQuery.trim()
         val currentUrl = activeTab?.url.orEmpty()
         if (query.isBlank() || query == currentUrl || query == displayTitle(activeTab ?: return) ||
-            query.length < 1) {
+            query.length < 1 || isDirectAddressInput(query)) {
             hideAddressSuggestions()
             return
         }
