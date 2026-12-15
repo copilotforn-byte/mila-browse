@@ -379,15 +379,15 @@ bring_dashboard() {
 
 open_profile_tile() {
   local selector="$1"
-  local expected_identity=""
+  local expected_identity="" expected_title=""
   case "$selector" in
-    starter-chatgpt) expected_identity="ChatGPT website icon" ;;
-    profile-one) expected_identity="MilaCITest website icon" ;;
-    profile-two) expected_identity="MilaCITestTwo website icon" ;;
+    starter-chatgpt) expected_identity="ChatGPT website icon"; expected_title="ChatGPT" ;;
+    profile-one) expected_identity="MilaCITest website icon"; expected_title="MilaCITest" ;;
+    profile-two) expected_identity="MilaCITestTwo website icon"; expected_title="MilaCITestTwo" ;;
   esac
   local before_clicks=0 after_clicks=0
-  if [[ -n "$expected_identity" ]]; then
-    before_clicks="$(adb logcat -d -v brief | grep -F "Profile tile OnClickListener accepted ${expected_identity% website icon}" | wc -l || true)"
+  if [[ -n "$expected_title" ]]; then
+    before_clicks="$(adb logcat -d -v brief | grep -F "GridView item callback received for $expected_title at" | wc -l || true)"
   fi
   dump_accessibility_tree
   read -r PROFILE_X PROFILE_Y < <(find_node_center "$selector")
@@ -411,7 +411,7 @@ open_profile_tile() {
       grep -oE 'content-desc="[^"]*website icon"' "$ARTIFACT_DIR/current-window.xml" >&2 || true
       exit 18
     fi
-    after_clicks="$(adb logcat -d -v brief | grep -F "Profile tile OnClickListener accepted ${expected_identity% website icon}" | wc -l || true)"
+    after_clicks="$(adb logcat -d -v brief | grep -F "GridView item callback received for $expected_title at" | wc -l || true)"
     if (( after_clicks - before_clicks != 1 )); then
       echo "Profile tile tap was dispatched $((after_clicks - before_clicks)) times for ${expected_identity% website icon}; expected exactly once." >&2
       adb logcat -d -v threadtime -s MilaProfileRoute:I MilaProfileRoute:W MilaProfileRoute:E | tail -120 >&2 || true

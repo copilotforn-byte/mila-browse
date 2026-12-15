@@ -555,75 +555,17 @@ class MainActivity : MilaActivity() {
         // item contract. ExploreByTouchHelper separately exposes one virtual node for
         // TalkBack/UIAutomator, avoiding duplicate native and virtual accessibility items.
         tile.setTag(R.id.profile_tile_id, profile.id)
-        tile.isClickable = true
+        // GridView is the sole owner of physical tap/long-press dispatch. Making
+        // recycled adapter children clickable as well creates two independent click
+        // paths (child.performClick and AdapterView.performItemClick); on some Android
+        // builds one physical tap then opens the same profile twice. Keep the tile
+        // passive and let GridView's item listeners own touch, while the virtual
+        // accessibility node below dispatches explicit TalkBack clicks.
+        tile.isClickable = false
         tile.isFocusable = false
-        tile.isLongClickable = true
+        tile.isLongClickable = false
         tile.importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
         tile.contentDescription = null
-        var tapDispatched = false
-        var longPressHandled = false
-        var touchMoved = false
-        var downX = 0f
-        var downY = 0f
-        val touchSlop = android.view.ViewConfiguration.get(this).scaledTouchSlop
-        tile.setOnTouchListener { _, event ->
-            when (event.actionMasked) {
-                android.view.MotionEvent.ACTION_DOWN -> {
-                    tapDispatched = false
-                    longPressHandled = false
-                    touchMoved = false
-                    downX = event.x
-                    downY = event.y
-                    logProfileRoute("Physical profile tile touch down")
-                    false
-                }
-                android.view.MotionEvent.ACTION_MOVE -> {
-                    if (kotlin.math.abs(event.x - downX) > touchSlop ||
-                        kotlin.math.abs(event.y - downY) > touchSlop) touchMoved = true
-                    false
-                }
-                android.view.MotionEvent.ACTION_UP -> {
-                    logProfileRoute("Physical profile tile touch up; moved=$touchMoved longPress=$longPressHandled")
-                    if (!touchMoved && !longPressHandled && !tapDispatched) {
-                        logProfileRoute("Dispatching direct ACTION_UP tap for ${profile.title}")
-                        // This listener owns the ACTION_UP click for recycled GridView
-                        // children. Consume it after performClick() so View.onTouchEvent
-                        // cannot dispatch a second click for the same physical gesture.
-                        val delivered = tile.performClick()
-                        logProfileRoute("Direct ACTION_UP performClick delivered=$delivered for ${profile.title}")
-                        delivered
-                    } else {
-                        false
-                    }
-                }
-                android.view.MotionEvent.ACTION_CANCEL -> {
-                    tapDispatched = true
-                    touchMoved = true
-                    false
-                }
-                else -> false
-            }
-        }
-        tile.setOnClickListener {
-            if (!tapDispatched && !longPressHandled) {
-                tapDispatched = true
-                logProfileRoute("Profile tile OnClickListener accepted ${profile.title}")
-                performProfileTileClick(profile, tile)
-            } else {
-                logProfileRoute("Ignored duplicate profile tile click for ${profile.title}; tapDispatched=$tapDispatched longPress=$longPressHandled")
-            }
-        }
-        tile.setOnLongClickListener {
-            longPressHandled = true
-            tapDispatched = true
-            val position = visibleProfileTilePosition(profile.id, tile)
-            if (position == GridView.INVALID_POSITION) {
-                android.util.Log.w("MilaProfileRoute", "Ignored stale long-press on a recycled profile tile")
-                false
-            } else {
-                handleProfileLongPress(profile, tile)
-            }
-        }
     }
 
     private fun showProfileControlsMenu(anchor: View) {
@@ -899,7 +841,7 @@ class MainActivity : MilaActivity() {
         return if (ownsView) position else GridView.INVALID_POSITION
     }
 
-    /** Route touch and virtual accessibility clicks through the same AdapterView callback. */
+    /** Route the virtual accessibility click through GridView's single AdapterView callback. */
     private fun performProfileTileClick(profile: BrowserProfile, tile: ProfileTileFrame): Boolean {
         if (reorderMode) return false
         val position = visibleProfileTilePosition(profile.id, tile)
