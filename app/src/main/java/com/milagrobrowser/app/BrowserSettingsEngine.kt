@@ -27,12 +27,12 @@ internal object BrowserSettingsEngine {
         "accent_hex", "custom_search_url", "default_cache", "default_custom_user_agent", "default_font_family",
         "default_user_agent", "download_subfolder", "home_wallpaper", "link_long_press_action",
         "more_position", "more_trigger", "profile_long_press_action", "search_engine",
-        "profile_view_style", "tab_style", "tab_layout", "tab_sort", "theme", "toolbar_dock_position", "toolbar_layout", "translation_language"
+        "profile_view_style", "tab_style", "tab_layout", "tab_sort", "theme", "toolbar_dock_position", "toolbar_layout", "toolbar_style", "gradient_preset", "translation_language"
     )
 
     private val globalIntKeys = setOf(
         "accent", "last_manual_accent", "accent_intensity_v3", "app_text_scale", "default_text_zoom", "density",
-        "max_tabs", "warm_background_tabs"
+        "max_tabs", "warm_background_tabs", "toolbar_height_dp", "toolbar_icon_size_dp", "toolbar_corner_dp", "tab_preview_height_dp", "tab_preview_width_dp"
     )
 
     val supportedGlobalBooleanKeys: Set<String> get() = globalBooleanKeys
@@ -152,7 +152,24 @@ internal object BrowserSettingsEngine {
             removeTransitions = p.getBoolean("transitions_$profileId", BrowserSettingsEngine.globalBoolean(context, "default_remove_transitions", false)),
             removeVisualEffects = p.getBoolean("visual_effects_$profileId", BrowserSettingsEngine.globalBoolean(context, "default_remove_visual_effects", false)),
             lightweightPages = p.getBoolean("lightweight_$profileId", BrowserSettingsEngine.globalBoolean(context, "default_lightweight_pages", true)),
-            disableWebsiteCss = p.getBoolean("disable_css_$profileId", BrowserSettingsEngine.globalBoolean(context, "default_disable_website_css", false))
+            disableWebsiteCss = p.getBoolean("disable_css_$profileId", BrowserSettingsEngine.globalBoolean(context, "default_disable_website_css", false)),
+            toolbarStyle = p.getString("toolbar_style_$profileId", BrowserSettingsEngine.globalString(context, "toolbar_style", "pill")) ?: "pill",
+            toolbarHeightDp = p.getInt("toolbar_height_$profileId", BrowserSettingsEngine.globalInt(context, "toolbar_height_dp", 48)).coerceIn(42, 64),
+            toolbarIconSizeDp = p.getInt("toolbar_icon_size_$profileId", BrowserSettingsEngine.globalInt(context, "toolbar_icon_size_dp", 34)).coerceIn(24, 42),
+            toolbarRadiusDp = p.getInt("toolbar_radius_$profileId", BrowserSettingsEngine.globalInt(context, "toolbar_corner_dp", 28)).coerceIn(12, 40),
+            tabPreviewHeightDp = p.getInt("tab_preview_height_$profileId", BrowserSettingsEngine.globalInt(context, "tab_preview_height_dp", 120)).coerceIn(76, 180),
+            tabPreviewWidthDp = p.getInt("tab_preview_width_$profileId", BrowserSettingsEngine.globalInt(context, "tab_preview_width_dp", 168)).coerceIn(112, 240),
+            gradientPreset = p.getString("gradient_preset_$profileId", BrowserSettingsEngine.globalString(context, "gradient_preset", "aurora")) ?: "aurora",
+            tintStrengthIndex = p.getInt("tint_strength_$profileId", -1).coerceIn(-1, 3),
+            tabSwitcherLayout = BrowserTabSwitcherPolicy.layout(
+                p.getString("tab_layout_$profileId", null) ?: globalString(context, "tab_layout", ""),
+                p.getString("tab_style_$profileId", null) ?: globalString(context, "tab_style", "comfortable")
+            ),
+            tabSortOrder = BrowserTabSwitcherPolicy.sort(
+                p.getString("tab_sort_$profileId", globalString(context, "tab_sort", "recent"))
+                    ?: globalString(context, "tab_sort", "recent")
+            ),
+            showTabDomain = p.getBoolean("tab_show_domain_$profileId", globalBoolean(context, "tab_show_domain", true))
         )
     }
 
@@ -199,6 +216,20 @@ internal object BrowserSettingsEngine {
             bool("visual_effects_", options.removeVisualEffects, BrowserSettingsEngine.globalBoolean(context, "default_remove_visual_effects", false))
             bool("lightweight_", options.lightweightPages, BrowserSettingsEngine.globalBoolean(context, "default_lightweight_pages", true))
             bool("disable_css_", options.disableWebsiteCss, BrowserSettingsEngine.globalBoolean(context, "default_disable_website_css", false))
+            string("toolbar_style_", options.toolbarStyle, BrowserSettingsEngine.globalString(context, "toolbar_style", "pill"))
+            int("toolbar_height_", options.toolbarHeightDp.coerceIn(42, 64), BrowserSettingsEngine.globalInt(context, "toolbar_height_dp", 48))
+            int("toolbar_icon_size_", options.toolbarIconSizeDp.coerceIn(24, 42), BrowserSettingsEngine.globalInt(context, "toolbar_icon_size_dp", 34))
+            int("toolbar_radius_", options.toolbarRadiusDp.coerceIn(12, 40), BrowserSettingsEngine.globalInt(context, "toolbar_corner_dp", 28))
+            int("tab_preview_height_", options.tabPreviewHeightDp.coerceIn(76, 180), BrowserSettingsEngine.globalInt(context, "tab_preview_height_dp", 120))
+            int("tab_preview_width_", options.tabPreviewWidthDp.coerceIn(112, 240), BrowserSettingsEngine.globalInt(context, "tab_preview_width_dp", 168))
+            string("gradient_preset_", options.gradientPreset, BrowserSettingsEngine.globalString(context, "gradient_preset", "aurora"))
+            int("tint_strength_", options.tintStrengthIndex.coerceIn(-1, 3), -1)
+            val inheritedTabLayout = BrowserTabSwitcherPolicy.layout(
+                globalString(context, "tab_layout", ""), globalString(context, "tab_style", "comfortable")
+            )
+            string("tab_layout_", options.tabSwitcherLayout, inheritedTabLayout)
+            string("tab_sort_", options.tabSortOrder, BrowserTabSwitcherPolicy.sort(globalString(context, "tab_sort", "recent")))
+            bool("tab_show_domain_", options.showTabDomain, globalBoolean(context, "tab_show_domain", true))
             // Every profile has 20 retained tabs and exactly 5 warm renderers.
             remove("max_open_tabs_$profileId")
         }
@@ -211,17 +242,63 @@ internal object BrowserSettingsEngine {
         "ua_", "ua_preset_", "cache_", "css_", "script_", "search_engine_", "search_url_",
         "blocked_", "blocked_hosts_", "custom_css_", "dark_pages_", "wallpaper_", "motion_",
         "suggestions_", "restore_session_", "autofill_", "translate_language_", "max_open_tabs_",
-        "transitions_", "visual_effects_", "lightweight_", "disable_css_"
+        "transitions_", "visual_effects_", "lightweight_", "disable_css_", "toolbar_style_",
+        "toolbar_height_", "toolbar_icon_size_", "toolbar_radius_", "tab_preview_height_", "tab_preview_width_", "gradient_preset_", "tint_strength_", "tab_layout_", "tab_sort_", "tab_show_domain_"
     )
 
     fun clearProfile(context: Context, profileId: String) {
         require(profileId.isNotBlank()) { "A profile must be selected" }
-        profilePreferences(context).edit(commit = true) {
+        val preferences = profilePreferences(context)
+        val profileToolKeys = preferences.all.keys.filter { it.startsWith("profile_tool_${profileId}_") }
+        preferences.edit(commit = true) {
             profileOptionPrefixes.forEach { remove(it + profileId) }
+            profileToolKeys.forEach(::remove)
         }
     }
 
     fun resetProfile(context: Context, profileId: String) = clearProfile(context, profileId)
+
+    fun profileToolEnabled(context: Context, profileId: String, toolKey: String): Boolean {
+        require(profileId.isNotBlank() && BrowserMenuToolCatalog.isSupported(toolKey))
+        val key = "profile_tool_${profileId}_$toolKey"
+        val inherited = AppPrefs.bool(context, "more_tool_$toolKey", true)
+        return profilePreferences(context).getBoolean(key, inherited)
+    }
+
+    fun putProfileToolEnabled(context: Context, profileId: String, toolKey: String, enabled: Boolean) {
+        require(profileId.isNotBlank() && BrowserMenuToolCatalog.isSupported(toolKey))
+        val key = "profile_tool_${profileId}_$toolKey"
+        val inherited = AppPrefs.bool(context, "more_tool_$toolKey", true)
+        profilePreferences(context).edit(commit = true) {
+            if (enabled == inherited) remove(key) else putBoolean(key, enabled)
+        }
+    }
+
+    /** Only browser-engine preferences should trigger a WebView settings pass. */
+    fun requiresWebViewUpdate(previous: BrowserOptions, next: BrowserOptions): Boolean =
+        previous.javaScript != next.javaScript ||
+            previous.desktopMode != next.desktopMode ||
+            previous.blockTrackers != next.blockTrackers ||
+            previous.loadImages != next.loadImages ||
+            previous.acceptCookies != next.acceptCookies ||
+            previous.thirdPartyCookies != next.thirdPartyCookies ||
+            previous.allowPopups != next.allowPopups ||
+            previous.safeBrowsing != next.safeBrowsing ||
+            previous.allowAutoplay != next.allowAutoplay ||
+            previous.zoomControls != next.zoomControls ||
+            previous.textZoom != next.textZoom ||
+            previous.fontFamilyPreset != next.fontFamilyPreset ||
+            previous.customUserAgent != next.customUserAgent ||
+            previous.userAgentPreset != next.userAgentPreset ||
+            previous.cacheMode != next.cacheMode ||
+            previous.useSystemAutofill != next.useSystemAutofill ||
+            previous.darkWebPages != next.darkWebPages ||
+            previous.reduceMotion != next.reduceMotion ||
+            previous.removeTransitions != next.removeTransitions ||
+            previous.removeVisualEffects != next.removeVisualEffects ||
+            previous.lightweightPages != next.lightweightPages ||
+            previous.disableWebsiteCss != next.disableWebsiteCss ||
+            previous.customCss != next.customCss
 
     fun updateProfile(
         context: Context,

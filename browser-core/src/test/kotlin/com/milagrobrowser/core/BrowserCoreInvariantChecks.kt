@@ -91,6 +91,6 @@ fun main() {
     check(BrowserTabSwitcherPolicy.ordered(tabs, "recent").first().id == "new")
     check(BrowserTabSwitcherPolicy.columns("grid", 400) == 2)
     val toolbar = BrowserToolbarEngine.resolve("split", setOf("back", "tabs", "home", "new_tab"), "bottom", false)
-    check(toolbar.topButtons == listOf("back", "tabs"))
-    check(toolbar.bottomButtons == listOf("home", "new_tab"))
+    check(toolbar.topButtons == listOf("home", "back", "tabs"))
+    check(toolbar.bottomButtons == listOf("new_tab"))
 }

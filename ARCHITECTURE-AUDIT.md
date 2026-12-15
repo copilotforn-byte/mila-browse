@@ -273,3 +273,36 @@ The browser toolbar layout plan now exposes all Top-mode buttons and supports th
 - APK SHA-256: `a56e735eca228a31ca9abff8617ab6ec568fb11b114a873ad76bbb358ca5fcd1`; MD5: `074c97b4ba52447a4b2cb2ac7ef4c6bc`.
 - Public GoFile page: `https://gofile.io/d/RQPLgljc`. The page's Download action was exercised and the downloaded 920,386-byte APK was compared byte-for-byte against the build output; the SHA-256 matched exactly.
 - Build reliability: Gradle is configured for a single sequential build with in-process Kotlin compilation and a 3 GiB heap. This avoids concurrent oversized Gradle/Kotlin daemons that previously caused the limited build host to kill the release build.
+
+
+## Major rebuild candidate — 0.20.84 (2026-12-15)
+
+### Architecture changes in the current branch
+
+- Consolidated browser Back dispatch on `ComponentActivity` / `OnBackPressedDispatcher`; BrowserActivity uses one ordered `MilaBackPolicy` decision path for keyboard dismissal, address focus, loading, WebView history, tab closing, private-window completion and dashboard exit. Toolbar history actions query the selected tab's live WebView `canGoBack` / `canGoForward` state before traversing.
+- Made `MilaBrowserEngine` the source for the ordered tab collection and selected-tab state. All new/restored tab records pass through `registerTab`; duplicate session IDs and tab-limit overflow are rejected before the UI can observe them. The New Tab gesture has a narrow duplicate-delivery gate, and new tabs use the bundled home asset.
+- Kept each tab's `WebView`/history and navigation metadata associated with its tab identity. Navigation start, commit/finish and asynchronous title/favicon callbacks refresh the tab switcher without recreating a WebView. Session state remains persisted through the existing per-profile session manager.
+- Removed the Bookmarks block from the default profile home; Quick Access and the search surface remain. Bookmarks stay available from the browser's profile tools/library rather than the default start page.
+- Kept the single `MilaBrowserChromeLayoutEngine` as the native toolbar composer and extended its pill-style geometry with style, height, radius, icon-size, button visibility and dock-position inputs. Global and per-profile customizations are persisted separately.
+- Added per-profile/global tab preview height and grid-card width. Height/width no longer participate in the toolbar rebuild signature. Grid density is resolved from the selected profile's requested card width.
+- Added six more gradient hue families (Ocean, Forest, Sunrise, Candy, Twilight, Ember) beside Aurora, Vivid, Sunset and Complementary. The options are stored with profile preferences and validated during profile backup import. The profile home bridge now uses the effective profile tint-strength selection rather than always reading the global tint.
+- Added `BrowserSettingsEngine.requiresWebViewUpdate` to distinguish page-engine settings from purely visual settings. BrowserActivity no longer reapplies every WebView option after toolbar/tab sizing or similar presentation-only changes. Settings content changes are applied inside the current Settings Activity and preserve scroll position within the selected category.
+- Address-bar IME requests use `WindowCompat.getInsetsController(...).show(Type.ime())`; the browser window retains the `ADJUST_NOTHING` policy and shared edge-to-edge/IME-inset handling. This avoids destroying or navigating the WebView as a keyboard workaround.
+- Extended the host-served WebView fixture and smoke script to exercise webpage text input/IME visibility, HTTP + JavaScript, history Back/Forward, title-based tab preview, new-tab preview and profile cookie/localStorage isolation.
+
+### Verification evidence for this candidate
+
+- Local command passed: `:browser-core:verifyCorePolicies :app:verifyBrowserCorePolicies :app:lintDebug :app:lintRelease :app:assembleDebug :app:assembleRelease`.
+- `bash -n scripts/android-emulator-smoke.sh` and `git diff --check` passed.
+- New deterministic policy assertions cover all ten gradient presets producing distinct secondary/tertiary pairs, tab-grid sizing at three card widths, and visual-only options not requesting a WebView settings pass.
+- The local release APK is emitted as `app-release-unsigned.apk`; no production signing credentials/configuration were found, so it is not a distributable release. Debug APK is approximately 12 MB.
+- Android SDK repository metadata produced network-unreachable warnings on the Box host; builds used already-installed/cached SDK components and completed. Kotlin deprecation and unused-result warnings remain in legacy areas; Android lint tasks passed.
+
+### Acceptance status and limitations
+
+- The local Box host has no `adb` or Android Emulator executable. Android 12 / API 31 and Android 16 / API 36 validation is delegated to the repository's GitHub Actions emulator matrix; it is **not recorded as passed until the jobs complete against this revision**.
+- The latest earlier emulator run on the pre-rebuild workflow (API 28 and API 35) failed the ChatGPT home-card check and the profile-isolation fixture's long marker input respectively. The current workflow now targets API 31 / API 36, uses shorter isolation markers, waits for exact address-bar entry, and adds the title-preview assertion. Those previous failures remain historical evidence, not proof that the new tests pass.
+- The reference toolbar screenshot was not present in the mounted project tree, so a pixel-by-pixel comparison has not been performed.
+- The keyboard is invoked using Android's recommended insets-controller path, but the requested 1–100 ms response target is not claimed without timing measurements on both devices. OEM IMEs and website-specific focus/viewport behavior still require emulator/handset evidence.
+- Android 9–10, OEM keyboard variance, full OAuth sign-in, download completion, renderer recovery under memory pressure and physical-device compatibility remain broader acceptance items.
+- Google restricts OAuth authorization in embedded WebViews; Mila Browse routes Google authorization through the supported system-browser flow. That flow does not share the profile's isolated WebView cookie jar, so the browser does not claim an impossible per-profile Google WebView session guarantee.

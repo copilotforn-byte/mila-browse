@@ -49,6 +49,7 @@ android {
 }
 
 dependencies {
+    implementation("androidx.activity:activity:1.9.0")
     implementation("androidx.webkit:webkit:1.18.0")
     implementation("androidx.core:core:1.19.1")
     implementation("androidx.core:core-ktx:1.19.1")

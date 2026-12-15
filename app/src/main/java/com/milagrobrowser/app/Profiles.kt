@@ -43,7 +43,18 @@ data class BrowserOptions(
     val removeTransitions: Boolean = false,
     val removeVisualEffects: Boolean = false,
     val lightweightPages: Boolean = true,
-    val disableWebsiteCss: Boolean = false
+    val disableWebsiteCss: Boolean = false,
+    val toolbarStyle: String = "pill",
+    val toolbarHeightDp: Int = 48,
+    val toolbarIconSizeDp: Int = 34,
+    val toolbarRadiusDp: Int = 28,
+    val tabPreviewHeightDp: Int = 120,
+    val tabPreviewWidthDp: Int = 168,
+    val gradientPreset: String = "aurora",
+    val tintStrengthIndex: Int = -1,
+    val tabSwitcherLayout: String = "list",
+    val tabSortOrder: String = "recent",
+    val showTabDomain: Boolean = true
 )
 
 object Profiles {

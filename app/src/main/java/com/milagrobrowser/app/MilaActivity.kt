@@ -1,25 +1,28 @@
 package com.milagrobrowser.app
 
-import android.app.Activity
+import androidx.activity.ComponentActivity
+import androidx.activity.OnBackPressedCallback
 import android.graphics.Bitmap
 import android.graphics.Canvas
 import android.graphics.Color
 import androidx.core.graphics.createBitmap
 
 /** Base Activity: all app surfaces share the same predictive/system Back registration. */
-open class MilaActivity : Activity() {
-    private var systemBackDispatcher: MilaBackDispatcher? = null
+open class MilaActivity : ComponentActivity() {
+    private var systemBackCallback: OnBackPressedCallback? = null
     private var recentsIconBitmap: Bitmap? = null
 
     /** Screen-owned IME policy: browser controls stay fixed; ordinary forms resize. */
     protected open fun softInputAdjustment(): Int = android.view.WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE
 
     protected fun setBackHandler(handler: () -> Unit, dismissImeFirst: Boolean = true) {
-        systemBackDispatcher?.unregister()
-        systemBackDispatcher = MilaBackDispatcher(this) {
-            if (dismissImeFirst && dismissInputMethod()) return@MilaBackDispatcher
-            handler()
-        }.also { it.register() }
+        systemBackCallback?.remove()
+        systemBackCallback = object : OnBackPressedCallback(true) {
+            override fun handleOnBackPressed() {
+                if (dismissImeFirst && dismissInputMethod()) return
+                handler()
+            }
+        }.also { callback -> onBackPressedDispatcher.addCallback(this, callback) }
     }
 
     private fun dismissInputMethod(): Boolean {
@@ -75,17 +78,9 @@ open class MilaActivity : Activity() {
         super.onPause()
     }
 
-    @Deprecated("System Back is handled by MilaBackDispatcher")
-    @Suppress("DEPRECATION")
-    @android.annotation.SuppressLint("GestureBackNavigation")
-    override fun onBackPressed() {
-        val dispatcher = systemBackDispatcher
-        if (dispatcher != null) dispatcher.dispatchLegacy() else super.onBackPressed()
-    }
-
     override fun onDestroy() {
-        systemBackDispatcher?.unregister()
-        systemBackDispatcher = null
+        systemBackCallback?.remove()
+        systemBackCallback = null
         recentsIconBitmap?.takeIf { !it.isRecycled }?.recycle()
         recentsIconBitmap = null
         super.onDestroy()

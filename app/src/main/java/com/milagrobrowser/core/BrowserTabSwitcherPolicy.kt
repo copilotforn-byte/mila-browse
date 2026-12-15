@@ -31,8 +31,12 @@ object BrowserTabSwitcherPolicy {
 
     fun sort(value: String): String = value.lowercase(Locale.ROOT).takeIf { it in sorts } ?: "recent"
 
-    fun columns(layoutValue: String, availableWidthDp: Int): Int = when (layout(layoutValue)) {
-        "grid" -> AdaptiveWindowPolicy.tabSwitcherColumns(availableWidthDp)
+    fun columns(layoutValue: String, availableWidthDp: Int, requestedCardWidthDp: Int? = null): Int = when (layout(layoutValue)) {
+        "grid" -> {
+            val width = requestedCardWidthDp?.coerceIn(112, 240)
+            if (width == null) AdaptiveWindowPolicy.tabSwitcherColumns(availableWidthDp)
+            else (availableWidthDp.coerceAtLeast(240) / width).coerceIn(1, 4)
+        }
         else -> 1
     }
 

@@ -51,13 +51,54 @@ data class Palette(
             0xff9a6700.toInt(), // Amber
             0xff667c00.toInt(), // Olive
             0xff2e7d32.toInt(), // Green
-            0xff455a64.toInt()  // Slate
+            0xff455a64.toInt(), // Slate
+            0xff00a6a6.toInt(), // Lagoon
+            0xff5cc8ff.toInt(), // Glacier
+            0xff3157d5.toInt(), // Cobalt
+            0xff5936a8.toInt(), // Iris
+            0xffb23a9b.toInt(), // Fuchsia
+            0xffb63f51.toInt(), // Crimson
+            0xffc38a19.toInt(), // Saffron
+            0xff176b52.toInt()  // Forest
         )
         val ACCENT_NAMES = arrayOf(
             "Mint", "Ocean", "Teal", "Cyan", "Sky", "Blue", "Royal", "Indigo", "Violet", "Purple",
-            "Orchid", "Magenta", "Rose", "Red", "Coral", "Orange", "Amber", "Olive", "Green", "Slate", "System"
+            "Orchid", "Magenta", "Rose", "Red", "Coral", "Orange", "Amber", "Olive", "Green", "Slate",
+            "Lagoon", "Glacier", "Cobalt", "Iris", "Fuchsia", "Crimson", "Saffron", "Forest", "System"
         )
         val DYNAMIC_ACCENT_INDEX = ACCENTS.size
+        private const val LEGACY_DYNAMIC_ACCENT_INDEX = 20
+        @Volatile private var accentIndexMigrationComplete = false
+        private val accentIndexMigrationLock = Any()
+
+        internal fun migrateLegacySystemAccentIndex(context: Context) {
+            if (accentIndexMigrationComplete) return
+            synchronized(accentIndexMigrationLock) {
+                if (accentIndexMigrationComplete) return
+                val prefs = MilaPreferences.get(context, "mila_browse_settings", Context.MODE_PRIVATE)
+                if (!prefs.getBoolean("accent_index_migration_v2", false)) {
+                    if (prefs.getInt("accent", -1) == LEGACY_DYNAMIC_ACCENT_INDEX) {
+                        prefs.edit { putInt("accent", DYNAMIC_ACCENT_INDEX) }
+                    }
+                    if (prefs.getInt("last_manual_accent", 5) >= ACCENTS.size) {
+                        prefs.edit { putInt("last_manual_accent", 5) }
+                    }
+                    // Previously the System swatch was index 20. Move only profiles
+                    // carrying that legacy value; explicit saved colour indices remain.
+                    // Leave the migration marker unset if profile metadata cannot be read
+                    // or written; the next launch safely retries still-unmigrated profiles.
+                    try {
+                        Profiles.all(context).filter { it.colorIndex == LEGACY_DYNAMIC_ACCENT_INDEX }
+                            .forEach { Profiles.setColor(context, it.id, DYNAMIC_ACCENT_INDEX) }
+                    } catch (error: Exception) {
+                        android.util.Log.e("MilaPalette", "Could not complete legacy System accent migration", error)
+                        return
+                    }
+                    prefs.edit(commit = true) { putBoolean("accent_index_migration_v2", true) }
+                }
+                accentIndexMigrationComplete = true
+            }
+        }
 
         /** Android 12+ wallpaper-derived tonal accents; older devices keep a safe blue fallback. */
         private fun systemAccentColors(context: Context): Triple<Int, Int, Int>? {
@@ -88,7 +129,13 @@ data class Palette(
 
         fun tintStrength(context: Context): Float = MilaColorEngine.tintStrength(tintIndex(context))
 
-        fun from(context: Context, accentOverride: Int? = null): Palette {
+        fun from(
+            context: Context,
+            accentOverride: Int? = null,
+            gradientPresetOverride: String? = null,
+            tintStrengthOverride: Int? = null
+        ): Palette {
+            migrateLegacySystemAccentIndex(context)
             val prefs = MilaPreferences.get(context, "mila_browse_settings", Context.MODE_PRIVATE)
             val mode = prefs.getString("theme", "system") ?: "system"
             val dark = isDarkMode(context, mode)
@@ -105,10 +152,14 @@ data class Palette(
                 MilaColorEngine.fallbackAccentIndex(accentIndex, DYNAMIC_ACCENT_INDEX, savedManualAccent, ACCENTS.size)
             } else accentIndex
             val accent = dynamicColors?.first ?: ACCENTS[baseAccentIndex]
-            val accentTriad = MilaColorEngine.accentTriad(accent)
-            val middle = dynamicColors?.second ?: accentTriad.secondary
-            val end = dynamicColors?.third ?: accentTriad.tertiary
-            val tint = tintStrength(context)
+            val gradientPreset = gradientPresetOverride
+                ?: prefs.getString("gradient_preset", "aurora") ?: "aurora"
+            val accentTriad = MilaColorEngine.accentTriad(accent, gradientPreset)
+            val usePresetGradient = gradientPreset != "aurora"
+            val middle = dynamicColors?.second?.takeUnless { usePresetGradient } ?: accentTriad.secondary
+            val end = dynamicColors?.third?.takeUnless { usePresetGradient } ?: accentTriad.tertiary
+            val tintIndex = tintStrengthOverride?.takeIf { it in 0..3 } ?: tintIndex(context)
+            val tint = MilaColorEngine.tintStrength(tintIndex)
             // A warm, muted neutral base keeps the website visually dominant. Accent
             // intensity changes the tonal surfaces in measurable steps; bright accents
             // are reserved for selected/active controls rather than every container.

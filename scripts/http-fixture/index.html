@@ -8,11 +8,18 @@
 <body>
   <main>
     <h1>HTTP_BROWSER_FIXTURE_OK</h1>
-    <p>This local test page confirms cleartext HTTP navigation in the browser.</p>
+    <p>This local page verifies HTTP navigation, JavaScript, webpage input, and history.</p>
+    <label for="web-input">Web form input</label>
+    <input id="web-input" type="text" autocomplete="off" aria-label="Web form input" placeholder="Type into webpage">
+    <p id="web-input-result">WEB_INPUT_EMPTY</p>
+    <a id="second-page-link" href="/second">Open second test page</a>
     <p id="javascript-status">HTTP_JS_PENDING</p>
   </main>
   <script>
     document.getElementById('javascript-status').textContent = 'HTTP_JS_OK';
+    document.getElementById('web-input').addEventListener('input', function (event) {
+      document.getElementById('web-input-result').textContent = 'WEB_INPUT_OK:' + event.target.value;
+    });
   </script>
 </body>
 </html>

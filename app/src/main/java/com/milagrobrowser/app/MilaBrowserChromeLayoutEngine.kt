@@ -38,22 +38,27 @@ internal object MilaBrowserChromeLayoutEngine {
         tabsButton: ImageView,
         navigationButtons: Map<String, ImageView>,
         moreButton: ImageView,
-        loadingOverlay: View?
+        loadingOverlay: View?,
+        toolbarStyle: String = "pill",
+        toolbarHeightDp: Int = 48,
+        toolbarButtonSizeDp: Int = 34,
+        toolbarRadiusDp: Int = 28
     ): MilaBrowserChromeLayout {
         fun dp(value: Int): Int = UiKit.dp(activity, value)
         val colors = palette.material3Colors
         val root = UiKit.screenRoot(activity, palette)
-        val toolbarButtonSize = dp(when {
-            toolbarPlan.mode != "top" -> 40
-            MilaAdaptiveLayoutPolicy.isNarrowBrowser(activity.resources.configuration.screenWidthDp) -> 32
-            else -> 34
-        })
+        val toolbarButtonSize = dp(toolbarButtonSizeDp.coerceIn(24, 42))
+        val toolbarHeight = dp(toolbarHeightDp.coerceIn(42, 64))
+        val toolbarRadius = toolbarRadiusDp.coerceIn(12, 40).toFloat()
         val moreAtBottom = toolbarPlan.moreAtBottom
 
         fun barButton(button: ImageView): View {
-            button.background = if (button === tabsButton) Color.TRANSPARENT.toDrawable()
-                else MilaSurfaceEngine.roundedSquare(activity, colors.surface, 34)
-            val inset = dp(if (toolbarPlan.mode == "top") 4 else 8)
+            button.background = when {
+                button === tabsButton -> Color.TRANSPARENT.toDrawable()
+                button.contentDescription == "Home" -> UiKit.shape(colors.primaryContainer, 18f, context = activity)
+                else -> UiKit.shape(colors.surfaceContainerHigh, 18f, context = activity)
+            }
+            val inset = dp(if (toolbarPlan.mode == "top") 3 else 8)
             button.setPadding(inset, inset, inset, inset)
             button.scaleType = ImageView.ScaleType.FIT_CENTER
             return button
@@ -64,18 +69,31 @@ internal object MilaBrowserChromeLayoutEngine {
             gravity = Gravity.CENTER_VERTICAL
             val narrowTop = toolbarPlan.mode == "top" &&
                 MilaAdaptiveLayoutPolicy.isNarrowBrowser(activity.resources.configuration.screenWidthDp)
-            val horizontalPadding = dp(if (narrowTop) 5 else 8)
+            val horizontalPadding = dp(if (narrowTop) 7 else 10)
             setPadding(horizontalPadding, dp(4), horizontalPadding, dp(4))
+            background = when (toolbarStyle) {
+                "flat" -> Color.TRANSPARENT.toDrawable()
+                "raised" -> UiKit.shape(colors.surfaceContainerHigh, toolbarRadius, colors.outlineVariant, context = activity)
+                else -> UiKit.shape(colors.surfaceContainer, toolbarRadius, colors.outlineVariant, context = activity)
+            }
+            clipToOutline = toolbarStyle != "flat"
+            elevation = dp(if (toolbarStyle == "raised") 2 else 0).toFloat()
+            // Home is deliberately first and visually emphasized; the profile mark
+            // remains available for task/dashboard navigation without hiding Home.
+            if ("home" in toolbarPlan.topButtons) {
+                addView(barButton(navigationButtons.getValue("home")),
+                    LinearLayout.LayoutParams(toolbarButtonSize, toolbarButtonSize).apply { rightMargin = dp(4) })
+            }
             addView(profileMark, LinearLayout.LayoutParams(toolbarButtonSize, toolbarButtonSize).apply {
                 rightMargin = dp(4)
             })
-            toolbarPlan.topButtons.filter { it == "back" || it == "forward" || it == "home" }.forEach { key ->
+            toolbarPlan.topButtons.filter { it == "back" || it == "forward" }.forEach { key ->
                 addView(barButton(navigationButtons.getValue(key)),
                     LinearLayout.LayoutParams(toolbarButtonSize, toolbarButtonSize).apply { rightMargin = dp(2) })
             }
-            addView(address, LinearLayout.LayoutParams(0, dp(40), 1f).apply {
-                leftMargin = dp(1)
-                rightMargin = dp(3)
+            addView(address, LinearLayout.LayoutParams(0, (toolbarHeight - dp(8)).coerceAtLeast(dp(36)), 1f).apply {
+                leftMargin = dp(2)
+                rightMargin = dp(4)
                 width = 0
             })
             toolbarPlan.topButtons.filter { it == "tabs" || it == "new_tab" }.forEach { key ->
@@ -111,8 +129,12 @@ internal object MilaBrowserChromeLayoutEngine {
                 if (moreAtBottom) listOf(moreButton) else emptyList()
         val bottomButtonBar = if (bottomToolbarItems.isNotEmpty()) buildToolbarDock(bottomToolbarItems) else null
 
-        root.addView(topRow, LinearLayout.LayoutParams(-1,
-            UiKit.touchTargetDp(activity, if (toolbarPlan.mode == "top") 46 else 48)))
+        root.addView(topRow, LinearLayout.LayoutParams(-1, toolbarHeight).apply {
+            leftMargin = dp(10)
+            rightMargin = dp(10)
+            topMargin = dp(5)
+            bottomMargin = dp(3)
+        })
         topButtonBar?.let { dock ->
             root.addView(dock, LinearLayout.LayoutParams(-1, UiKit.touchTargetDp(activity, 50)).apply {
                 leftMargin = dp(8); rightMargin = dp(8); topMargin = dp(2); bottomMargin = dp(3)

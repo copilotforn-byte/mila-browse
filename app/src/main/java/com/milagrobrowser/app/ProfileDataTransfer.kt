@@ -1,5 +1,7 @@
 package com.milagrobrowser.app
 
+import com.milagrobrowser.core.BrowserTabSwitcherPolicy
+
 import android.content.Context
 import org.json.JSONArray
 import org.json.JSONObject
@@ -61,6 +63,17 @@ object ProfileDataTransfer {
             put("removeVisualEffects", options.removeVisualEffects)
             put("lightweightPages", options.lightweightPages)
             put("disableWebsiteCss", options.disableWebsiteCss)
+            put("toolbarStyle", options.toolbarStyle)
+            put("toolbarHeightDp", options.toolbarHeightDp)
+            put("toolbarIconSizeDp", options.toolbarIconSizeDp)
+            put("toolbarRadiusDp", options.toolbarRadiusDp)
+            put("tabPreviewHeightDp", options.tabPreviewHeightDp)
+            put("tabPreviewWidthDp", options.tabPreviewWidthDp)
+            put("gradientPreset", options.gradientPreset)
+            put("tintStrengthIndex", options.tintStrengthIndex)
+            put("tabSwitcherLayout", options.tabSwitcherLayout)
+            put("tabSortOrder", options.tabSortOrder)
+            put("showTabDomain", options.showTabDomain)
         }
 
         val root = JSONObject()
@@ -258,7 +271,22 @@ object ProfileDataTransfer {
             removeTransitions = bool("removeTransitions", current.removeTransitions),
             removeVisualEffects = bool("removeVisualEffects", current.removeVisualEffects),
             lightweightPages = bool("lightweightPages", current.lightweightPages),
-            disableWebsiteCss = bool("disableWebsiteCss", current.disableWebsiteCss)
+            disableWebsiteCss = bool("disableWebsiteCss", current.disableWebsiteCss),
+            toolbarStyle = boundedString("toolbarStyle", current.toolbarStyle, 16)
+                .takeIf { it in setOf("pill", "raised", "flat") } ?: current.toolbarStyle,
+            toolbarHeightDp = boundedInt("toolbarHeightDp", current.toolbarHeightDp, 42, 64),
+            toolbarIconSizeDp = boundedInt("toolbarIconSizeDp", current.toolbarIconSizeDp, 24, 42),
+            toolbarRadiusDp = boundedInt("toolbarRadiusDp", current.toolbarRadiusDp, 12, 40),
+            tabPreviewHeightDp = boundedInt("tabPreviewHeightDp", current.tabPreviewHeightDp, 76, 180),
+            tabPreviewWidthDp = boundedInt("tabPreviewWidthDp", current.tabPreviewWidthDp, 112, 240),
+            gradientPreset = boundedString("gradientPreset", current.gradientPreset, 24)
+                .takeIf { it in setOf("aurora", "vivid", "sunset", "complement", "ocean", "forest", "sunrise", "candy", "twilight", "ember") } ?: current.gradientPreset,
+            tintStrengthIndex = boundedInt("tintStrengthIndex", current.tintStrengthIndex, -1, 3),
+            tabSwitcherLayout = boundedString("tabSwitcherLayout", current.tabSwitcherLayout, 16)
+                .takeIf { it in BrowserTabSwitcherPolicy.layouts } ?: current.tabSwitcherLayout,
+            tabSortOrder = boundedString("tabSortOrder", current.tabSortOrder, 16)
+                .takeIf { it in BrowserTabSwitcherPolicy.sorts } ?: current.tabSortOrder,
+            showTabDomain = bool("showTabDomain", current.showTabDomain)
         ))
     }
 

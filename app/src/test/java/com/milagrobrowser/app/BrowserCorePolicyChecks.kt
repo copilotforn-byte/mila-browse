@@ -97,6 +97,14 @@ fun main() {
     check(BrowserMemoryPolicy.warmBackgroundTabsForTrim(10, 5, 5) == 1) // Running low.
     check(BrowserMemoryPolicy.warmBackgroundTabsForTrim(40, 5, 5) == 0) // Background pressure.
     check(BrowserMemoryPolicy.warmBackgroundTabsForTrim(5, 3, 5) == 3)  // Moderate/no change above configured cap.
+    run {
+        val gate = MilaTabCreationGate(220L)
+        check(gate.shouldAccept(1_000L))
+        check(!gate.shouldAccept(1_080L))
+        check(!gate.shouldAccept(1_219L))
+        check(gate.shouldAccept(1_220L))
+        check(gate.shouldAccept(900L)) // elapsed clock reset/recreated Activity
+    }
     check(BrowserAddressPolicy.resolve("192.168.1.1:8080/admin", { it }) == "https://192.168.1.1:8080/admin")
     check(BrowserAddressPolicy.resolve("localhost:3000", { it }) == "https://localhost:3000")
     check(BrowserAddressPolicy.resolve("[::1]:8443", { it }) == "https://[::1]:8443")
@@ -217,7 +225,7 @@ fun main() {
                 }
             }
         }
-        check(checkedPalettes == 320)
+        check(checkedPalettes == 448)
     }
     run {
         val neutralLight = 0xfff7f8fa.toInt()
@@ -716,10 +724,16 @@ fun main() {
         check(BrowserChromeLayoutPolicy.dockOnTop("buttons", "top"))
         check(BrowserChromeLayoutPolicy.dockOnTop("split", "top"))
         check(!BrowserChromeLayoutPolicy.dockOnTop("top", "top"))
-        check(BrowserChromeLayoutPolicy.bottomInset(24, 520) == 24)
-        check(BrowserChromeLayoutPolicy.bottomInset(0, 360) == 0)
+        check(BrowserChromeLayoutPolicy.bottomInset(24, 520) == 520)
+        check(BrowserChromeLayoutPolicy.bottomInset(0, 360) == 360)
+        check(BrowserChromeLayoutPolicy.bottomInset(520, 0) == 520)
         check(BrowserChromeLayoutPolicy.softInputAdjustment() == android.view.WindowManager.LayoutParams.SOFT_INPUT_ADJUST_NOTHING)
         val baselineOptions = BrowserOptions()
+        check(!BrowserSettingsEngine.requiresWebViewUpdate(
+            baselineOptions, baselineOptions.copy(tabPreviewHeightDp = 96, tabPreviewWidthDp = 128, toolbarHeightDp = 56)
+        ))
+        check(BrowserSettingsEngine.requiresWebViewUpdate(baselineOptions, baselineOptions.copy(javaScript = false)))
+        check(BrowserSettingsEngine.requiresWebViewUpdate(baselineOptions, baselineOptions.copy(textZoom = 110)))
         check(!BrowserSettingsEngine.applyGlobalBooleanToOptions(baselineOptions, "default_js", false).javaScript)
         check(!BrowserSettingsEngine.applyGlobalBooleanToOptions(baselineOptions, "default_images", false).loadImages)
         check(BrowserSettingsEngine.applyGlobalBooleanToOptions(baselineOptions, "default_desktop", true).desktopMode)
@@ -902,37 +916,37 @@ fun main() {
         val enabled = setOf("back", "forward", "tabs", "home", "new_tab")
         val top = BrowserToolbarEngine.resolve("top", enabled, "top", desktopInputMode = false)
         check(top.mode == "top")
-        check(top.topButtons == listOf("back", "forward", "tabs", "home", "new_tab"))
+        check(top.topButtons == listOf("home", "back", "forward", "tabs", "new_tab"))
         check(top.bottomButtons.isEmpty() && !top.moreAtBottom)
         val topWithBottomMore = BrowserToolbarEngine.resolve("top", enabled, "bottom", desktopInputMode = false)
-        check(topWithBottomMore.topButtons == listOf("back", "forward", "tabs", "home", "new_tab"))
+        check(topWithBottomMore.topButtons == listOf("home", "back", "forward", "tabs", "new_tab"))
         check(topWithBottomMore.bottomButtons.isEmpty() && topWithBottomMore.moreAtBottom)
         val buttonBar = BrowserToolbarEngine.resolve("buttons", enabled, "bottom", desktopInputMode = false)
         check(buttonBar.mode == "buttons" && buttonBar.topButtons.isEmpty())
-        check(buttonBar.bottomButtons == listOf("back", "forward", "tabs", "home", "new_tab"))
+        check(buttonBar.bottomButtons == listOf("home", "back", "forward", "tabs", "new_tab"))
         check(buttonBar.moreAtBottom && !buttonBar.dockAtTop)
         val topDock = BrowserToolbarEngine.resolve("buttons", enabled, "top", desktopInputMode = false, dockPosition = "top")
         check(topDock.mode == "buttons" && topDock.bottomButtons == buttonBar.bottomButtons && topDock.dockAtTop)
         val topDockBottomMore = BrowserToolbarEngine.resolve("buttons", enabled, "bottom", desktopInputMode = false, dockPosition = "top")
         check(topDockBottomMore.dockAtTop && topDockBottomMore.moreAtBottom)
         val buttonBarWithTopMore = BrowserToolbarEngine.resolve("buttons", enabled, "top", desktopInputMode = false)
-        check(buttonBarWithTopMore.bottomButtons == listOf("back", "forward", "tabs", "home", "new_tab"))
+        check(buttonBarWithTopMore.bottomButtons == listOf("home", "back", "forward", "tabs", "new_tab"))
         check(!buttonBarWithTopMore.moreAtBottom)
         val alias = BrowserToolbarEngine.resolve("bottom", enabled, "top", desktopInputMode = false)
         check(alias.mode == "buttons" && alias.bottomButtons == buttonBar.bottomButtons)
         val split = BrowserToolbarEngine.resolve("split", enabled, "bottom", desktopInputMode = false)
-        check(split.topButtons == listOf("back", "tabs"))
-        check(split.bottomButtons == listOf("forward", "home", "new_tab"))
+        check(split.topButtons == listOf("home", "back", "tabs"))
+        check(split.bottomButtons == listOf("forward", "new_tab"))
         check(split.moreAtBottom)
         val splitTopDock = BrowserToolbarEngine.resolve("split", enabled, "bottom", false, "top")
-        check(splitTopDock.topButtons == listOf("back", "tabs"))
-        check(splitTopDock.bottomButtons == listOf("forward", "home", "new_tab"))
+        check(splitTopDock.topButtons == listOf("home", "back", "tabs"))
+        check(splitTopDock.bottomButtons == listOf("forward", "new_tab"))
         check(splitTopDock.dockAtTop)
         val filtered = BrowserToolbarEngine.resolve("split", setOf("back", "tabs", "new_tab"), "top", false)
         check(filtered.topButtons == listOf("back", "tabs"))
         check(filtered.bottomButtons == listOf("new_tab"))
         val desktop = BrowserToolbarEngine.resolve("buttons", enabled, "bottom", desktopInputMode = true)
-        check(desktop.mode == "desktop" && desktop.topButtons == listOf("back", "forward", "tabs", "home", "new_tab"))
+        check(desktop.mode == "desktop" && desktop.topButtons == listOf("home", "back", "forward", "tabs", "new_tab"))
         check(desktop.bottomButtons.isEmpty() && !desktop.moreAtBottom && !desktop.dockAtTop)
     }
     run {
@@ -951,6 +965,16 @@ fun main() {
         check(MilaColorEngine.tintStrength(0) == 0.10f)
         check(MilaColorEngine.tintStrength(3) == 1.00f)
         check(MilaColorEngine.normalizeTintIndex(3) == 3)
+        val seed = Palette.ACCENTS.first()
+        check(MilaColorEngine.accentTriad(seed, "vivid") != MilaColorEngine.accentTriad(seed, "aurora"))
+        check(MilaColorEngine.accentTriad(seed, "sunset") != MilaColorEngine.accentTriad(seed, "complement"))
+        val gradientPresets = listOf("aurora", "vivid", "sunset", "complement", "ocean", "forest", "sunrise", "candy", "twilight", "ember")
+        check(gradientPresets.map { preset ->
+            MilaColorEngine.accentTriad(seed, preset).let { it.secondary to it.tertiary }
+        }.distinct().size == gradientPresets.size)
+        check(Palette.ACCENTS.size >= 28)
+        check(Palette.DYNAMIC_ACCENT_INDEX == Palette.ACCENTS.size)
+        check(Palette.ACCENT_NAMES.last() == "System")
     }
     run {
         check(MilaFaviconPolicy.isUsable(16, 16))
@@ -977,6 +1001,9 @@ fun main() {
         check(BrowserTabSwitcherPolicy.columns("grid", 320) == 1)
         check(BrowserTabSwitcherPolicy.columns("grid", 400) == 2)
         check(BrowserTabSwitcherPolicy.columns("grid", 800) == 3)
+        check(BrowserTabSwitcherPolicy.columns("grid", 360, 120) == 3)
+        check(BrowserTabSwitcherPolicy.columns("grid", 360, 180) == 2)
+        check(BrowserTabSwitcherPolicy.columns("grid", 360, 240) == 1)
         check(BrowserTabSwitcherPolicy.columns("list", 800) == 1)
         val entries = listOf(
             BrowserTabSwitcherPolicy.Entry("recent", "Zulu", "zulu.example", "Work", false, 90, originalIndex = 0),
@@ -994,12 +1021,12 @@ fun main() {
         check(MilaSettingsPolicy.useNavigationRail(600))
         check(MilaSettingsPolicy.useNavigationRail(840))
         check(MilaSettingsPolicy.categories(false) == listOf(
-            "Appearance", "Browsing", "Content & tools", "Privacy & safety", "Performance", "Accessibility", "Data & safety"
+            "Customizations", "Browsing", "Content & tools", "Privacy & safety", "Performance", "Accessibility", "Data & safety"
         ))
         check(MilaSettingsPolicy.categories(true) == listOf(
-            "Profile", "Page", "Content & tools", "Privacy & safety", "Performance", "Data & safety"
+            "Profile", "Customizations", "Page", "Content & tools", "Privacy & safety", "Performance", "Data & safety"
         ))
-        check(MilaSettingsPolicy.iconKey("Appearance") == "palette")
+        check(MilaSettingsPolicy.iconKey("Customizations") == "palette")
         check(MilaSettingsPolicy.iconKey("Privacy & safety") == "shield-check")
     }
     run {
@@ -1049,5 +1076,5 @@ fun main() {
         check(!MilaWallpaperEngine.safeCustomFileName("wallpaper_abc123.png"))
         check(!MilaWallpaperEngine.safeCustomFileName(""))
     }
-    println("Browser core checks passed: address 19, suggestions 4, UI 7, navigation 22, recovery 7, renderer pool 6, popup 5, memory 6, search 6, profile route 17, tabs 10, adaptive 12, profile sort 13, slot-00 10, back engine 13, browser engine 13, profile resume 6, background snapshots 5, page optimization 5, font policy 6, history navigation 5, cache fallback 5, popup geometry 10, toolbar engine 23, profile sort 20, settings registry 53, more tools 38, rounded geometry 4, tab labels 8, wallpapers 23, profile UI geometry 5, profile layout engine 10, dynamic colour 12, favicon quality 11, tab switcher 15, preference transfer 20, wallpaper validation 4, Material 3 color roles 220, accent triads 60, full palette contrast 3520, profile browser-entry routes 10, typography roles 19, adaptive layout tokens 19, adaptive component widths 16, icon contract 18, visual settings state 6, browser session selection 9, OAuth routing 10, profile content 9, site permission policy 14, downloads 39")
+    println("Browser core checks passed: address 19, suggestions 4, UI 7, navigation 22, recovery 7, renderer pool 6, popup 5, memory 6, search 6, profile route 17, tabs 10, adaptive 12, profile sort 13, slot-00 10, back engine 13, browser engine 13, profile resume 6, background snapshots 5, page optimization 5, font policy 6, history navigation 5, cache fallback 5, popup geometry 10, toolbar engine 23, profile sort 20, settings registry 53, more tools 38, rounded geometry 4, tab labels 8, wallpapers 23, profile UI geometry 5, profile layout engine 10, dynamic colour 12, favicon quality 11, tab switcher 15, preference transfer 20, wallpaper validation 4, Material 3 color roles 220, accent triads 60, full palette contrast 4928, profile browser-entry routes 10, typography roles 19, adaptive layout tokens 19, adaptive component widths 16, icon contract 18, visual settings state 6, browser session selection 9, OAuth routing 10, profile content 9, site permission policy 14, downloads 39")
 }

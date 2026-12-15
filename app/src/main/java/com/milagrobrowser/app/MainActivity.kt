@@ -37,7 +37,9 @@ import android.webkit.WebView
 import android.view.inputmethod.InputMethodManager
 import java.io.File
 
-private class ProfileTileFrame(context: Context) : FrameLayout(context)
+private class ProfileTileFrame(context: Context) : FrameLayout(context) {
+    override fun performClick(): Boolean = super.performClick()
+}
 
 class MainActivity : MilaActivity() {
     private lateinit var grid: GridView
@@ -63,6 +65,7 @@ class MainActivity : MilaActivity() {
     ).joinToString(":")
 
     override fun onCreate(savedInstanceState: Bundle?) {
+        Palette.migrateLegacySystemAccentIndex(this)
         val firstDashboard = (application as MilaApplication).consumeInitialLauncherTheme()
         val dark = Palette.isDarkMode(this)
         setTheme(
@@ -100,9 +103,9 @@ class MainActivity : MilaActivity() {
     }
 
 
-    override fun onNewIntent(intent: Intent?) {
+    override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
-        if (intent != null) setIntent(intent)
+        setIntent(intent)
     }
 
     override fun onResume() {
@@ -311,7 +314,10 @@ class MainActivity : MilaActivity() {
                             dragHoverOriginalBackground = candidate.background
                             val id = candidate.getTag(R.id.profile_tile_id) as? String
                             val targetProfile = id?.let { targetId -> Profiles.all(this).firstOrNull { it.id == targetId } }
-                            val targetPalette = targetProfile?.let { Palette.from(this, it.colorIndex) } ?: palette
+                            val targetPalette = targetProfile?.let { target ->
+                                val targetOptions = BrowserSettingsEngine.readProfile(this, target.id)
+                                Palette.from(this, target.colorIndex, targetOptions.gradientPreset, targetOptions.tintStrengthIndex)
+                            } ?: palette
                             candidate.background = UiKit.rippleBackground(this, targetPalette,
                                 targetPalette.accentSoft, 17f, targetPalette.accent)
                         }
@@ -418,7 +424,7 @@ class MainActivity : MilaActivity() {
         val style = layout.style
         val listStyle = layout.listStyle
         val iconSize = layout.iconSizeDp
-        val itemPalette = Palette.from(this, profile.colorIndex)
+        val itemPalette = Palette.from(this, profile.colorIndex, BrowserSettingsEngine.readProfile(this, profile.id).gradientPreset, BrowserSettingsEngine.readProfile(this, profile.id).tintStrengthIndex)
         val frame = ProfileTileFrame(this).apply {
             tag = "profile_tile:$style"
             minimumHeight = dp(layout.itemHeightDp)
@@ -486,7 +492,7 @@ class MainActivity : MilaActivity() {
         val style = layout.style
         val listStyle = layout.listStyle
         val iconSize = layout.iconSizeDp
-        val itemPalette = Palette.from(this, profile.colorIndex)
+        val itemPalette = Palette.from(this, profile.colorIndex, BrowserSettingsEngine.readProfile(this, profile.id).gradientPreset, BrowserSettingsEngine.readProfile(this, profile.id).tintStrengthIndex)
         tile.background = MilaSurfaceEngine.profileTileBackground(this, itemPalette, appsStyle = style == "apps")
         tile.foreground = MilaSurfaceEngine.profileTileForeground(this, itemPalette, appsStyle = style == "apps")
         tile.outlineProvider = android.view.ViewOutlineProvider.BACKGROUND
@@ -583,7 +589,7 @@ class MainActivity : MilaActivity() {
                     if (!touchMoved && !longPressHandled && !tapDispatched) {
                         tapDispatched = true
                         logProfileRoute("Dispatching direct ACTION_UP tap for ${profile.title}")
-                        performProfileTileClick(profile, tile)
+                        tile.performClick()
                     }
                 }
                 android.view.MotionEvent.ACTION_CANCEL -> {
@@ -944,7 +950,7 @@ class MainActivity : MilaActivity() {
             }, section = "Manage"),
             UiKit.FloatingMenuItem("Delete profile", R.drawable.ic_delete, action = { confirmDelete(profile) }, destructive = true, section = "Manage")
         )
-        val profilePalette = Palette.from(this, profile.colorIndex)
+        val profilePalette = Palette.from(this, profile.colorIndex, BrowserSettingsEngine.readProfile(this, profile.id).gradientPreset, BrowserSettingsEngine.readProfile(this, profile.id).tintStrengthIndex)
         val originalBackground = anchor.background?.constantState?.newDrawable(resources)?.mutate()
             ?: anchor.background
         anchor.background = MilaSurfaceEngine.profileTileHighlight(this, profilePalette)
@@ -1027,7 +1033,7 @@ class MainActivity : MilaActivity() {
     }
 
     private fun chooseProfileColour(profile: BrowserProfile, anchor: View) {
-        MilaSurfaceEngine.showPalette(this, anchor, Palette.from(this, profile.colorIndex), profile.colorIndex, title = "Profile accent") { index ->
+        MilaSurfaceEngine.showPalette(this, anchor, Palette.from(this, profile.colorIndex, BrowserSettingsEngine.readProfile(this, profile.id).gradientPreset, BrowserSettingsEngine.readProfile(this, profile.id).tintStrengthIndex), profile.colorIndex, title = "Profile accent") { index ->
             Profiles.setColor(this, profile.id, index)
             renderProfiles()
         }

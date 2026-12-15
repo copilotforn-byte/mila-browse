@@ -63,7 +63,8 @@ class SettingsActivity : MilaActivity() {
     private val categoryViews = linkedMapOf<String, LinearLayout>()
     private var profileId: String? = null
     private var profileOptions = BrowserOptions()
-    private var selectedCategory = "Appearance"
+    private var selectedCategory = "Customizations"
+    private var lastRenderedCategory: String? = null
     private val wallpaperExecutor = Executors.newSingleThreadExecutor { task -> Thread(task, "MilaWallpaperImport").apply { isDaemon = true } }
     private val mainHandler = Handler(Looper.getMainLooper())
     private val profileWallpaperRequest = 9323
@@ -75,6 +76,7 @@ class SettingsActivity : MilaActivity() {
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {
+        Palette.migrateLegacySystemAccentIndex(this)
         val requestedProfileId = intent.getStringExtra(EXTRA_PROFILE_ID)?.takeIf { it.isNotBlank() }
         val launchAccent = requestedProfileId?.let { id -> Profiles.all(this).firstOrNull { it.id == id }?.colorIndex }
         setTheme(if (Palette.isDarkMode(this)) R.style.AppTheme_Internal_Dark else R.style.AppTheme_Internal_Light)
@@ -86,7 +88,7 @@ class SettingsActivity : MilaActivity() {
             profileOptions = BrowserSettingsEngine.readProfile(this, profileId!!)
             selectedCategory = "Profile"
         }
-        palette = Palette.from(this, launchAccent)
+        palette = Palette.from(this, launchAccent, profileOptions.gradientPreset.takeIf { isProfileMode }, profileOptions.tintStrengthIndex.takeIf { isProfileMode })
         UiKit.applyWindow(window, palette)
         buildScreen()
         if (intent.getBooleanExtra(EXTRA_OPEN_WALLPAPERS, false)) root.post { showWallpaperPicker() }
@@ -94,7 +96,7 @@ class SettingsActivity : MilaActivity() {
 
     override fun onResume() {
         super.onResume()
-        val fresh = Palette.from(this, profileAccentIndex())
+        val fresh = Palette.from(this, profileAccentIndex(), profileOptions.gradientPreset.takeIf { isProfileMode }, profileOptions.tintStrengthIndex.takeIf { isProfileMode })
         if (::root.isInitialized && fresh != palette) {
             palette = fresh
             UiKit.applyAccentTheme(this, profileAccentIndex())
@@ -133,7 +135,7 @@ class SettingsActivity : MilaActivity() {
     private fun categoryIcon(category: String): Int = when (category) {
         "Profile" -> R.drawable.ic_person
         "Page", "Browsing" -> R.drawable.ic_language
-        "Appearance" -> R.drawable.ic_palette
+        "Appearance", "Customizations" -> R.drawable.ic_palette
         "Content & tools" -> R.drawable.ic_extension
         "Privacy & safety" -> R.drawable.ic_shield
         "Accessibility" -> R.drawable.ic_touch
@@ -311,17 +313,24 @@ class SettingsActivity : MilaActivity() {
         }
         if (isProfileMode) buildProfileSettings(nextHost, selectedCategory)
         else buildAppSettings(nextHost, selectedCategory)
+        val keepPosition = lastRenderedCategory == selectedCategory
+        val previousScrollY = settingsScroll.scrollY
         if (::contentHost.isInitialized) settingsScroll.removeView(contentHost)
         settingsScroll.addView(nextHost, FrameLayout.LayoutParams(-1, -2))
         UiKit.quietTree(nextHost)
         contentHost = nextHost
-        settingsScroll.scrollTo(0, 0)
+        lastRenderedCategory = selectedCategory
+        if (keepPosition) {
+            settingsScroll.post { settingsScroll.scrollTo(0, previousScrollY) }
+        } else {
+            settingsScroll.scrollTo(0, 0)
+        }
         settingsScroll.clearFocus()
     }
 
     private fun buildAppSettings(content: LinearLayout, category: String) {
         when (category) {
-            "Appearance" -> {
+            "Customizations" -> {
                 section(content, "Theme")
                 card(content) {
                     row("Theme", themeLabel(), "") { chooseTheme() }
@@ -339,7 +348,7 @@ class SettingsActivity : MilaActivity() {
                             BrowserSettingsEngine.putGlobalBoolean(this@SettingsActivity, "dynamic_color", enabled)
                             if (enabled) BrowserSettingsEngine.putGlobalInt(this@SettingsActivity, "accent", Palette.DYNAMIC_ACCENT_INDEX)
                             else BrowserSettingsEngine.putGlobalInt(this@SettingsActivity, "accent", AppPrefs.int(this@SettingsActivity, "last_manual_accent", 5).coerceIn(Palette.ACCENTS.indices))
-                            palette = Palette.from(this@SettingsActivity, profileAccentIndex())
+                            palette = Palette.from(this@SettingsActivity, profileAccentIndex(), profileOptions.gradientPreset.takeIf { isProfileMode }, profileOptions.tintStrengthIndex.takeIf { isProfileMode })
                             UiKit.applyAccentTheme(this@SettingsActivity, profileAccentIndex())
                             UiKit.applyWindow(window, palette)
                             buildScreen()
@@ -356,9 +365,34 @@ class SettingsActivity : MilaActivity() {
                     divider(this)
                     row("Toolbar buttons", toolbarButtonsLabel(), "") { chooseToolbarButtons() }
                     divider(this)
+                    row("Toolbar style", toolbarStyleLabel(AppPrefs.string(this@SettingsActivity, "toolbar_style", "pill")), "") { chooseToolbarStyle() }
+                    divider(this)
+                    row("Toolbar height", "${AppPrefs.int(this@SettingsActivity, "toolbar_height_dp", 48)} dp", "") { chooseToolbarDimension("Toolbar height", "toolbar_height_dp", 42, 64, 48, 2) }
+                    divider(this)
+                    row("Toolbar button size", "${AppPrefs.int(this@SettingsActivity, "toolbar_icon_size_dp", 34)} dp", "") { chooseToolbarDimension("Toolbar button size", "toolbar_icon_size_dp", 24, 42, 34, 2) }
+                    divider(this)
+                    row("Toolbar corner radius", "${AppPrefs.int(this@SettingsActivity, "toolbar_corner_dp", 28)} dp", "") { chooseToolbarDimension("Toolbar corner radius", "toolbar_corner_dp", 12, 40, 28, 2) }
+                    divider(this)
+                    row("Tab preview height", "${AppPrefs.int(this@SettingsActivity, "tab_preview_height_dp", 120)} dp", "") { chooseToolbarDimension("Tab preview height", "tab_preview_height_dp", 76, 180, 120, 4) }
+                    divider(this)
+                    row("Tab grid card width", "${AppPrefs.int(this@SettingsActivity, "tab_preview_width_dp", 168)} dp", "") { chooseToolbarDimension("Tab grid card width", "tab_preview_width_dp", 112, 240, 168, 8) }
+                    divider(this)
+                    row("Colour gradient", gradientPresetLabel(AppPrefs.string(this@SettingsActivity, "gradient_preset", "aurora")), "") { chooseGradientPreset() }
+                    divider(this)
                     row("Layout density", densityLabel(), "") { chooseDensity() }
                     divider(this)
                     row("App text size", "${AppPrefs.int(this@SettingsActivity, "app_text_scale", 100)}%", "") { chooseAppTextScale() }
+                }
+                section(content, "Tab switcher")
+                card(content) {
+                    row("Tab preview layout", tabLayoutLabel(), "") { chooseTabStyle() }
+                    divider(this)
+                    row("Tab sorting", tabSortLabel(), "") { chooseTabSort() }
+                    divider(this)
+                    toggleRow("Show website address in tab previews", "Show the domain below the page title", AppPrefs.bool(this@SettingsActivity, "tab_show_domain", true)) {
+                        setGlobal("tab_show_domain", it)
+                        buildScreen()
+                    }
                 }
                 section(content, "Quick actions")
                 card(content) {
@@ -379,11 +413,6 @@ class SettingsActivity : MilaActivity() {
                     divider(this)
                     toggleRow("Open links in background", "", AppPrefs.bool(this@SettingsActivity, "open_links_background", false)) { setGlobal("open_links_background", it) }
                     divider(this)
-                    row("Tab switcher layout", tabLayoutLabel(), "") { chooseTabStyle() }
-                    divider(this)
-                    row("Tab sorting", tabSortLabel(), "") { chooseTabSort() }
-                    divider(this)
-                    toggleRow("Show website address in page switcher", "", AppPrefs.bool(this@SettingsActivity, "tab_show_domain", true)) { setGlobal("tab_show_domain", it) }
                 }
                 section(content, "Startup and search")
                 card(content) {
@@ -458,7 +487,7 @@ class SettingsActivity : MilaActivity() {
                     divider(this)
                     toggleRow("Higher contrast", "", AppPrefs.bool(this@SettingsActivity, "accessibility_high_contrast", false)) {
                         BrowserSettingsEngine.putGlobalBoolean(this@SettingsActivity, "accessibility_high_contrast", it)
-                        palette = Palette.from(this@SettingsActivity, profileAccentIndex())
+                        palette = Palette.from(this@SettingsActivity, profileAccentIndex(), profileOptions.gradientPreset.takeIf { isProfileMode }, profileOptions.tintStrengthIndex.takeIf { isProfileMode })
                         UiKit.applyWindow(window, palette)
                         buildScreen()
                     }
@@ -525,13 +554,43 @@ class SettingsActivity : MilaActivity() {
                         profile?.let { ProfileIconPicker.show(this@SettingsActivity, it) { buildScreen() } }
                     }
                     divider(this)
-                    rowWithAnchor("Profile colour", Palette.ACCENT_NAMES.getOrNull(profile?.colorIndex ?: 0) ?: "Mint", "") { anchor -> chooseProfileColour(anchor) }
-                }
-                section(content, "Home screen")
-                card(content) {
-                    row("Profile wallpaper", if (profileOptions.homeWallpaper.isBlank()) "App default" else wallpaperName(profileOptions.homeWallpaper), "") { showWallpaperPicker() }
-                    divider(this)
                     toggleRow("Restore this profile on startup", "", profileOptions.restoreLastSession) { updateProfile { copy(restoreLastSession = it) } }
+                }
+            }
+            "Customizations" -> {
+                section(content, "Profile colours and home screen")
+                card(content) {
+                    val profile = Profiles.all(this@SettingsActivity).firstOrNull { it.id == id }
+                    rowWithAnchor("Profile accent", Palette.ACCENT_NAMES.getOrNull(profile?.colorIndex ?: 0) ?: "Mint", "") { anchor -> chooseProfileColour(anchor) }
+                    divider(this)
+                    row("Accent strength", if (profileOptions.tintStrengthIndex in 0..3) Palette.INTENSITY_LEVEL_NAMES[profileOptions.tintStrengthIndex] else "Use app default", "") { chooseProfileTintStrength() }
+                    divider(this)
+                    row("Profile wallpaper", if (profileOptions.homeWallpaper.isBlank()) "App default" else wallpaperName(profileOptions.homeWallpaper), "") { showWallpaperPicker() }
+                }
+                section(content, "Profile toolbar and tabs")
+                card(content) {
+                    row("Toolbar style", toolbarStyleLabel(profileOptions.toolbarStyle), "") { chooseProfileToolbarStyle() }
+                    divider(this)
+                    row("Toolbar height", "${profileOptions.toolbarHeightDp} dp", "") { chooseProfileDimension("Toolbar height", 42, 64, profileOptions.toolbarHeightDp, 2) { value -> copy(toolbarHeightDp = value) } }
+                    divider(this)
+                    row("Toolbar button size", "${profileOptions.toolbarIconSizeDp} dp", "") { chooseProfileDimension("Toolbar button size", 24, 42, profileOptions.toolbarIconSizeDp, 2) { value -> copy(toolbarIconSizeDp = value) } }
+                    divider(this)
+                    row("Toolbar corner radius", "${profileOptions.toolbarRadiusDp} dp", "") { chooseProfileDimension("Toolbar corner radius", 12, 40, profileOptions.toolbarRadiusDp, 2) { value -> copy(toolbarRadiusDp = value) } }
+                    divider(this)
+                    row("Tab preview height", "${profileOptions.tabPreviewHeightDp} dp", "") { chooseProfileDimension("Tab preview height", 76, 180, profileOptions.tabPreviewHeightDp, 4) { value -> copy(tabPreviewHeightDp = value) } }
+                    divider(this)
+                    row("Tab grid card width", "${profileOptions.tabPreviewWidthDp} dp", "") { chooseProfileDimension("Tab grid card width", 112, 240, profileOptions.tabPreviewWidthDp, 8) { value -> copy(tabPreviewWidthDp = value) } }
+                    divider(this)
+                    row("Colour gradient", gradientPresetLabel(profileOptions.gradientPreset), "") { chooseProfileGradientPreset() }
+                    divider(this)
+                    row("Tab preview layout", tabLayoutLabel(profileOptions.tabSwitcherLayout), "") { chooseProfileTabLayout() }
+                    divider(this)
+                    row("Tab sorting", tabSortLabel(profileOptions.tabSortOrder), "") { chooseProfileTabSort() }
+                    divider(this)
+                    toggleRow("Show website address in tab previews", "", profileOptions.showTabDomain) {
+                        updateProfile { copy(showTabDomain = it) }
+                        buildScreen()
+                    }
                 }
             }
             "Page" -> {
@@ -577,6 +636,16 @@ class SettingsActivity : MilaActivity() {
                 }
             }
             "Content & tools" -> {
+                section(content, "Profile tools")
+                card(content) {
+                    row("Choose profile tools", profileToolsLabel(id), "") { chooseProfileMenuTools(id) }
+                    divider(this)
+                    row("Site permissions", "Manage this profile's site access", "") { openSitePermissions(id) }
+                    if (canManageSiteData(id)) {
+                        divider(this)
+                        row("Site data", "Manage cookies and site storage", "") { openSiteData(id) }
+                    }
+                }
                 section(content, "Content and page tools")
                 card(content) {
                     row("Manage scripts", "Open", "") { openScriptManager() }
@@ -699,7 +768,7 @@ class SettingsActivity : MilaActivity() {
                     val result = ProfileDataTransfer.importJson(this, profileId ?: error("No profile selected"),
                         String(bytes, Charsets.UTF_8), replace)
                     profileOptions = BrowserSettingsEngine.readProfile(this, profileId!!)
-                    palette = Palette.from(this, profileAccentIndex())
+                    palette = Palette.from(this, profileAccentIndex(), profileOptions.gradientPreset.takeIf { isProfileMode }, profileOptions.tintStrengthIndex.takeIf { isProfileMode })
                     UiKit.applyAccentTheme(this, profileAccentIndex())
                     UiKit.applyWindow(window, palette)
                     buildScreen()
@@ -828,7 +897,7 @@ class SettingsActivity : MilaActivity() {
         val profile = Profiles.all(this).firstOrNull { it.id == id } ?: return
         MilaSurfaceEngine.showPalette(this, anchor, palette, profile.colorIndex) { index ->
             Profiles.setColor(this, id, index)
-            palette = Palette.from(this, index)
+            palette = Palette.from(this, index, profileOptions.gradientPreset, profileOptions.tintStrengthIndex)
             UiKit.applyAccentTheme(this, index)
             UiKit.applyWindow(window, palette)
             buildScreen()
@@ -1024,7 +1093,11 @@ class SettingsActivity : MilaActivity() {
         val labels = arrayOf("System", "Light", "Dark", "AMOLED")
         val values = arrayOf("system", "light", "dark", "amoled")
         showChoices("Theme", labels, values.indexOf(AppPrefs.string(this, "theme", "system")).coerceAtLeast(0)) { index ->
-            BrowserSettingsEngine.putGlobalString(this, "theme", values[index]); recreate()
+            BrowserSettingsEngine.putGlobalString(this, "theme", values[index])
+            palette = Palette.from(this, profileAccentIndex(), profileOptions.gradientPreset.takeIf { isProfileMode }, profileOptions.tintStrengthIndex.takeIf { isProfileMode })
+            UiKit.applyAccentTheme(this, profileAccentIndex())
+            UiKit.applyWindow(window, palette)
+            buildScreen()
         }
     }
 
@@ -1045,7 +1118,7 @@ class SettingsActivity : MilaActivity() {
             }
             BrowserSettingsEngine.putGlobalInt(this, "accent", index)
             BrowserSettingsEngine.putGlobalString(this, "accent_hex", "")
-            palette = Palette.from(this, profileAccentIndex())
+            palette = Palette.from(this, profileAccentIndex(), profileOptions.gradientPreset.takeIf { isProfileMode }, profileOptions.tintStrengthIndex.takeIf { isProfileMode })
             UiKit.applyAccentTheme(this, profileAccentIndex())
             UiKit.applyWindow(window, palette)
             categoryViews.clear()
@@ -1057,13 +1130,107 @@ class SettingsActivity : MilaActivity() {
         val labels = Palette.INTENSITY_LEVEL_NAMES
         showChoices("Tint strength", labels, Palette.tintIndex(this)) { index ->
             BrowserSettingsEngine.putGlobalInt(this, "accent_intensity_v3", index.coerceIn(labels.indices))
-            palette = Palette.from(this, profileAccentIndex())
+            palette = Palette.from(this, profileAccentIndex(), profileOptions.gradientPreset.takeIf { isProfileMode }, profileOptions.tintStrengthIndex.takeIf { isProfileMode })
             UiKit.applyAccentTheme(this, profileAccentIndex())
             UiKit.applyWindow(window, palette)
             buildScreen()
         }
     }
 
+
+    private fun toolbarStyleLabel(value: String): String = when (value) {
+        "flat" -> "Flat"
+        "raised" -> "Raised pill"
+        else -> "Rounded pill"
+    }
+
+    private fun gradientPresetLabel(value: String): String = when (value) {
+        "vivid" -> "Vivid spectrum"
+        "sunset" -> "Sunset"
+        "complement" -> "Complementary"
+        "ocean" -> "Ocean depth"
+        "forest" -> "Forest"
+        "sunrise" -> "Sunrise"
+        "candy" -> "Candy"
+        "twilight" -> "Twilight"
+        "ember" -> "Ember"
+        else -> "Aurora"
+    }
+
+    private fun chooseToolbarStyle() {
+        val values = arrayOf("pill", "raised", "flat")
+        val labels = arrayOf("Rounded pill", "Raised pill", "Flat")
+        showChoices("Toolbar style", labels, values.indexOf(AppPrefs.string(this, "toolbar_style", "pill")).coerceAtLeast(0)) { index ->
+            BrowserSettingsEngine.putGlobalString(this, "toolbar_style", values[index])
+            buildScreen()
+        }
+    }
+
+    private fun chooseGradientPreset() {
+        val values = arrayOf("aurora", "vivid", "sunset", "complement", "ocean", "forest", "sunrise", "candy", "twilight", "ember")
+        val labels = arrayOf("Aurora", "Vivid spectrum", "Sunset", "Complementary", "Ocean depth", "Forest", "Sunrise", "Candy", "Twilight", "Ember")
+        showChoices("Colour gradient", labels, values.indexOf(AppPrefs.string(this, "gradient_preset", "aurora")).coerceAtLeast(0)) { index ->
+            BrowserSettingsEngine.putGlobalString(this, "gradient_preset", values[index])
+            palette = Palette.from(this, profileAccentIndex(), profileOptions.gradientPreset.takeIf { isProfileMode }, profileOptions.tintStrengthIndex.takeIf { isProfileMode })
+            UiKit.applyAccentTheme(this, profileAccentIndex())
+            buildScreen()
+        }
+    }
+
+    private fun chooseToolbarDimension(title: String, key: String, minimum: Int, maximum: Int, defaultValue: Int, step: Int) {
+        val values = (minimum..maximum step step).toList()
+        showChoices(title, values.map { "$it dp" }.toTypedArray(),
+            values.indexOf(AppPrefs.int(this, key, defaultValue)).coerceAtLeast(0)) { index ->
+            BrowserSettingsEngine.putGlobalInt(this, key, values[index])
+            buildScreen()
+        }
+    }
+
+    private fun chooseProfileToolbarStyle() {
+        val values = arrayOf("pill", "raised", "flat")
+        val labels = arrayOf("Rounded pill", "Raised pill", "Flat")
+        showChoices("Toolbar style", labels, values.indexOf(profileOptions.toolbarStyle).coerceAtLeast(0)) { index ->
+            updateProfile { copy(toolbarStyle = values[index]) }
+            buildScreen()
+        }
+    }
+
+    private fun chooseProfileTintStrength() {
+        val values = intArrayOf(-1, 0, 1, 2, 3)
+        val labels = arrayOf("Use app default", *Palette.INTENSITY_LEVEL_NAMES)
+        showChoices("Profile accent strength", labels, values.indexOf(profileOptions.tintStrengthIndex).coerceAtLeast(0)) { index ->
+            updateProfile { copy(tintStrengthIndex = values[index]) }
+            palette = Palette.from(this, profileAccentIndex(), profileOptions.gradientPreset, profileOptions.tintStrengthIndex)
+            UiKit.applyAccentTheme(this, profileAccentIndex())
+            UiKit.applyWindow(window, palette)
+            buildScreen()
+        }
+    }
+
+    private fun chooseProfileGradientPreset() {
+        val values = arrayOf("aurora", "vivid", "sunset", "complement", "ocean", "forest", "sunrise", "candy", "twilight", "ember")
+        val labels = arrayOf("Aurora", "Vivid spectrum", "Sunset", "Complementary", "Ocean depth", "Forest", "Sunrise", "Candy", "Twilight", "Ember")
+        showChoices("Colour gradient", labels, values.indexOf(profileOptions.gradientPreset).coerceAtLeast(0)) { index ->
+            profileOptions = BrowserSettingsEngine.updateProfile(this, profileId!!, profileOptions) {
+                copy(gradientPreset = values[index])
+            }
+            palette = Palette.from(this, profileAccentIndex(), profileOptions.gradientPreset, profileOptions.tintStrengthIndex)
+            UiKit.applyAccentTheme(this, profileAccentIndex())
+            UiKit.applyWindow(window, palette)
+            buildScreen()
+        }
+    }
+
+    private fun chooseProfileDimension(
+        title: String, minimum: Int, maximum: Int, current: Int, step: Int,
+        change: BrowserOptions.(Int) -> BrowserOptions
+    ) {
+        val values = (minimum..maximum step step).toList()
+        showChoices(title, values.map { "$it dp" }.toTypedArray(), values.indexOf(current).coerceAtLeast(0)) { index ->
+            updateProfile { change(values[index]) }
+            buildScreen()
+        }
+    }
 
     private fun chooseWarmBackgroundTabs() {
         val values = (0..5).toList()
@@ -1076,13 +1243,13 @@ class SettingsActivity : MilaActivity() {
     }
 
     private fun chooseDensity() = showChoices("Layout density", arrayOf("Compact", "Comfortable", "Spacious"), AppPrefs.int(this, "density", 1)) { index ->
-        BrowserSettingsEngine.putGlobalInt(this, "density", index); recreate()
+        BrowserSettingsEngine.putGlobalInt(this, "density", index); buildScreen()
     }
 
     private fun chooseAppTextScale() {
         val values = intArrayOf(85, 90, 95, 100, 105, 110, 115, 120, 130, 140)
         showChoices("App text size", values.map { "$it%" }.toTypedArray(), values.indexOf(AppPrefs.int(this, "app_text_scale", 100)).coerceAtLeast(0)) { index ->
-            BrowserSettingsEngine.putGlobalInt(this, "app_text_scale", values[index]); recreate()
+            BrowserSettingsEngine.putGlobalInt(this, "app_text_scale", values[index]); buildScreen()
         }
     }
 
@@ -1144,6 +1311,23 @@ class SettingsActivity : MilaActivity() {
         showMultiSelectPopup("Choose More tools", moreToolOptions.map { it.label }, initial) { checked ->
             moreToolOptions.forEachIndexed { index, option ->
                 BrowserSettingsEngine.putGlobalBoolean(this, "more_tool_${option.key}", checked[index])
+            }
+            buildScreen()
+        }
+    }
+
+    private fun profileToolsLabel(targetProfileId: String): String {
+        val enabled = moreToolOptions.count { BrowserSettingsEngine.profileToolEnabled(this, targetProfileId, it.key) }
+        return "$enabled of ${moreToolOptions.size} enabled"
+    }
+
+    private fun chooseProfileMenuTools(targetProfileId: String) {
+        val initial = BooleanArray(moreToolOptions.size) { index ->
+            BrowserSettingsEngine.profileToolEnabled(this, targetProfileId, moreToolOptions[index].key)
+        }
+        showMultiSelectPopup("Profile tools", moreToolOptions.map { it.label }, initial) { checked ->
+            moreToolOptions.forEachIndexed { index, option ->
+                BrowserSettingsEngine.putProfileToolEnabled(this, targetProfileId, option.key, checked[index])
             }
             buildScreen()
         }
@@ -1442,6 +1626,38 @@ class SettingsActivity : MilaActivity() {
         else -> "Most recent"
     }
 
+    private fun tabLayoutLabel(value: String): String = when (BrowserTabSwitcherPolicy.layout(value)) {
+        "grid" -> "Grid cards"
+        "compact" -> "Compact rows"
+        else -> "List rows"
+    }
+
+    private fun tabSortLabel(value: String): String = when (BrowserTabSwitcherPolicy.sort(value)) {
+        "oldest" -> "Oldest first"
+        "title" -> "Title"
+        "domain" -> "Website"
+        "group" -> "Group"
+        else -> "Most recent"
+    }
+
+    private fun chooseProfileTabLayout() {
+        val labels = arrayOf("Grid cards", "List rows", "Compact rows")
+        val values = BrowserTabSwitcherPolicy.layouts
+        showChoices("Profile tab preview layout", labels, values.indexOf(profileOptions.tabSwitcherLayout).coerceAtLeast(0)) { index ->
+            updateProfile { copy(tabSwitcherLayout = values[index]) }
+            buildScreen()
+        }
+    }
+
+    private fun chooseProfileTabSort() {
+        val labels = arrayOf("Most recent", "Oldest first", "Title", "Website", "Group")
+        val values = BrowserTabSwitcherPolicy.sorts
+        showChoices("Profile tab sorting", labels, values.indexOf(profileOptions.tabSortOrder).coerceAtLeast(0)) { index ->
+            updateProfile { copy(tabSortOrder = values[index]) }
+            buildScreen()
+        }
+    }
+
     private fun chooseTabStyle() {
         val labels = arrayOf("Grid cards", "List rows", "Compact rows")
         val values = BrowserTabSwitcherPolicy.layouts
@@ -1532,6 +1748,13 @@ class SettingsActivity : MilaActivity() {
             listOf("theme", "accent_hex", "search_engine", "custom_search_url").forEach { BrowserSettingsEngine.putGlobalString(this, it, "") }
             BrowserSettingsEngine.putGlobalString(this, "home_wallpaper", "")
             BrowserSettingsEngine.putGlobalString(this, "toolbar_layout", "top")
+            BrowserSettingsEngine.putGlobalString(this, "toolbar_style", "pill")
+            BrowserSettingsEngine.putGlobalString(this, "gradient_preset", "aurora")
+            BrowserSettingsEngine.putGlobalInt(this, "toolbar_height_dp", 48)
+            BrowserSettingsEngine.putGlobalInt(this, "toolbar_icon_size_dp", 34)
+            BrowserSettingsEngine.putGlobalInt(this, "toolbar_corner_dp", 28)
+            BrowserSettingsEngine.putGlobalInt(this, "tab_preview_height_dp", 120)
+            BrowserSettingsEngine.putGlobalInt(this, "tab_preview_width_dp", 168)
             BrowserSettingsEngine.putGlobalString(this, "tab_layout", "list")
             BrowserSettingsEngine.putGlobalString(this, "tab_sort", "recent")
             BrowserSettingsEngine.putGlobalString(this, "tab_style", "comfortable")

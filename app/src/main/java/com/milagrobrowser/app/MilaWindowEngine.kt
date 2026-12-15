@@ -12,8 +12,11 @@ internal object MilaWindowInsets {
         baseLeft: Int = 0,
         baseTop: Int = 0,
         baseRight: Int = 0,
-        baseBottom: Int = 0
-    ) = MilaSurfaceEngine.installWindowInsets(root, baseLeft, baseTop, baseRight, baseBottom)
+        baseBottom: Int = 0,
+        includeIme: Boolean = false
+    ) = MilaSurfaceEngine.installWindowInsets(
+        root, baseLeft, baseTop, baseRight, baseBottom, includeIme
+    )
 
     fun isVisible(window: Window): Boolean {
         val rootInsets = ViewCompat.getRootWindowInsets(window.decorView)

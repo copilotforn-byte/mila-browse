@@ -5,6 +5,7 @@ import com.milagrobrowser.core.*
 import androidx.core.view.ViewCompat
 import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
+import androidx.core.view.WindowInsetsAnimationCompat
 import androidx.core.view.WindowInsetsControllerCompat
 import android.app.Activity
 import android.app.Dialog
@@ -595,27 +596,58 @@ internal object MilaSurfaceEngine {
 
     /**
      * One edge-to-edge inset policy for Android 9 through current Android.
-     * Only stable system bars/cutout are applied to browser chrome; IME insets are
-     * deliberately excluded so the browser dock remains anchored to the window.
+     * Browser surfaces opt into IME insets so the webpage viewport and bottom chrome
+     * remain above the keyboard without recreating the WebView or changing its history.
+     * Other forms keep the platform's regular resize behaviour.
      */
     fun installWindowInsets(
         root: View,
         baseLeft: Int = 0,
         baseTop: Int = 0,
         baseRight: Int = 0,
-        baseBottom: Int = 0
+        baseBottom: Int = 0,
+        includeIme: Boolean = false
     ) {
-        ViewCompat.setOnApplyWindowInsetsListener(root) { view, insets ->
+        fun applyInsets(view: View, insets: WindowInsetsCompat) {
             val barsAndCutout = WindowInsetsCompat.Type.systemBars() or
                 WindowInsetsCompat.Type.displayCutout()
             val stable = insets.getInsetsIgnoringVisibility(barsAndCutout)
+            val ime = if (includeIme && insets.isVisible(WindowInsetsCompat.Type.ime())) {
+                insets.getInsets(WindowInsetsCompat.Type.ime())
+            } else androidx.core.graphics.Insets.NONE
+            val bottom = if (includeIme) BrowserChromeLayoutPolicy.bottomInset(stable.bottom, ime.bottom)
+                else stable.bottom
             view.setPadding(
                 baseLeft + stable.left,
                 baseTop + stable.top,
                 baseRight + stable.right,
-                baseBottom + stable.bottom
+                baseBottom + bottom
             )
+        }
+        ViewCompat.setOnApplyWindowInsetsListener(root) { view, insets ->
+            applyInsets(view, insets)
             insets
+        }
+        if (includeIme) {
+            ViewCompat.setWindowInsetsAnimationCallback(root,
+                object : WindowInsetsAnimationCompat.Callback(
+                    WindowInsetsAnimationCompat.Callback.DISPATCH_MODE_CONTINUE_ON_SUBTREE
+                ) {
+                    override fun onProgress(
+                        insets: WindowInsetsCompat,
+                        runningAnimations: MutableList<WindowInsetsAnimationCompat>
+                    ): WindowInsetsCompat {
+                        applyInsets(root, insets)
+                        return insets
+                    }
+
+                    override fun onEnd(animation: WindowInsetsAnimationCompat) {
+                        ViewCompat.requestApplyInsets(root)
+                    }
+                }
+            )
+        } else {
+            ViewCompat.setWindowInsetsAnimationCallback(root, null)
         }
         ViewCompat.requestApplyInsets(root)
     }
@@ -1014,7 +1046,9 @@ internal object MilaSurfaceEngine {
         onRecentlyClosed: () -> Unit,
         onChangeLayout: (String) -> Unit,
         onChangeSort: (String) -> Unit,
-        onNewTab: () -> Unit
+        onNewTab: () -> Unit,
+        tabPreviewHeightDp: Int = 120,
+        tabPreviewWidthDp: Int = 168
     ): Dialog {
         lateinit var dialog: Dialog
         val normalizedLayout = BrowserTabSwitcherPolicy.layout(layout)
@@ -1123,7 +1157,7 @@ internal object MilaSurfaceEngine {
         }
 
         val availableWidth = (context.resources.configuration.screenWidthDp - 32).coerceAtLeast(240)
-        val columns = BrowserTabSwitcherPolicy.columns(normalizedLayout, availableWidth)
+        val columns = BrowserTabSwitcherPolicy.columns(normalizedLayout, availableWidth, tabPreviewWidthDp)
         val cards = GridLayout(context).apply {
             columnCount = columns
             useDefaultMargins = false
@@ -1136,9 +1170,9 @@ internal object MilaSurfaceEngine {
                 orientation = if (gridMode) LinearLayout.VERTICAL else LinearLayout.HORIZONTAL
                 gravity = if (gridMode) Gravity.CENTER_HORIZONTAL else Gravity.CENTER_VERTICAL
                 minimumHeight = UiKit.dp(context, when {
-                    gridMode -> 132
-                    compactMode -> 62
-                    else -> 78
+                    gridMode -> tabPreviewHeightDp.coerceIn(76, 180)
+                    compactMode -> (tabPreviewHeightDp * 0.48f).toInt().coerceIn(54, 86)
+                    else -> (tabPreviewHeightDp * 0.62f).toInt().coerceIn(64, 112)
                 })
                 setPadding(
                     UiKit.dp(context, if (gridMode) 9 else 8),

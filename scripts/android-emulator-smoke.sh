@@ -37,7 +37,7 @@ capture_evidence() {
 trap capture_evidence EXIT
 
 case "$SDK_LEVEL" in
-  28|35) ;;
+  31|36) ;;
   *) echo "Unexpected Android API level: $SDK_LEVEL" >&2; exit 3 ;;
 esac
 
@@ -190,6 +190,18 @@ elif selector == "new-tab":
     match = next((n for n in nodes if n.attrib.get("content-desc") == "New tab" and n.attrib.get("clickable") == "true"), None)
 elif selector == "home":
     match = next((n for n in nodes if n.attrib.get("content-desc") == "Home" and n.attrib.get("clickable") == "true"), None)
+elif selector == "tabs":
+    match = next((n for n in nodes if re.fullmatch(r"\d+ open tabs", n.attrib.get("content-desc", "")) and n.attrib.get("clickable") == "true"), None)
+elif selector == "done":
+    match = next((n for n in nodes if n.attrib.get("text") == "Done" and n.attrib.get("clickable") == "true"), None)
+elif selector == "web-input":
+    match = next((n for n in nodes if n.attrib.get("content-desc") == "Web form input" or n.attrib.get("text") == "Type into webpage"), None)
+elif selector == "second-page":
+    match = next((n for n in nodes if n.attrib.get("text") == "Open second test page" or n.attrib.get("content-desc") == "Open second test page"), None)
+elif selector == "back":
+    match = next((n for n in nodes if n.attrib.get("content-desc") == "Back" and n.attrib.get("clickable") == "true"), None)
+elif selector == "forward":
+    match = next((n for n in nodes if n.attrib.get("content-desc") == "Forward" and n.attrib.get("clickable") == "true"), None)
 elif selector == "starter-chatgpt":
     match = next((n for n in nodes if n.attrib.get("content-desc", "").startswith("Open ChatGPT profile")), None)
 elif selector == "profile-one":
@@ -219,10 +231,40 @@ open_new_tab() {
 
 navigate_to_fixture() {
   local target="$1"
-  dump_accessibility_tree
-  read -r ADDRESS_X ADDRESS_Y < <(find_node_center address)
-  adb shell input tap "$ADDRESS_X" "$ADDRESS_Y"
-  adb shell input text "$target"
+  local attempt
+  local typed=false
+  for attempt in 1 2 3; do
+    dump_accessibility_tree
+    read -r ADDRESS_X ADDRESS_Y < <(find_node_center address)
+    adb shell input tap "$ADDRESS_X" "$ADDRESS_Y"
+    # Wait for the editor/input connection to acquire focus before sending text.
+    sleep 1
+    adb shell input text "$target"
+    sleep 1
+    dump_accessibility_tree
+    if python3 - "$ARTIFACT_DIR/current-window.xml" "$target" <<'PYVERIFY'
+import sys
+import xml.etree.ElementTree as ET
+
+path, expected = sys.argv[1:]
+root = ET.parse(path).getroot()
+fields = [node for node in root.iter("node") if node.attrib.get("class") == "android.widget.EditText"]
+actual = fields[0].attrib.get("text", "") if fields else ""
+if actual != expected:
+    print(f"Address entry mismatch; expected={expected!r} actual={actual!r}", file=sys.stderr)
+    raise SystemExit(1)
+print("Address entry verified")
+PYVERIFY
+    then
+      typed=true
+      break
+    fi
+    echo "Address entry incomplete on attempt $attempt/3; retrying." >&2
+  done
+  if [[ "$typed" != true ]]; then
+    echo "Could not enter the exact fixture URL after three attempts." >&2
+    exit 23
+  fi
   adb shell input keyevent 66
 }
 
@@ -264,10 +306,10 @@ for _ in range(60):
                 record.get("jsCookie") != expected_js_cookie):
             continue
         if expected_marker == "EMPTY":
-            if "mila_profile_marker=profileone" in request_cookie or \
-                    "mila_profile_marker=profiletwo" in request_cookie or \
-                    "mila_profile_js=profileone" in request_cookie or \
-                    "mila_profile_js=profiletwo" in request_cookie:
+            if "mila_profile_marker=profile1" in request_cookie or \
+                    "mila_profile_marker=profile2" in request_cookie or \
+                    "mila_profile_js=profile1" in request_cookie or \
+                    "mila_profile_js=profile2" in request_cookie:
                 continue
         else:
             if (f"mila_profile_marker={expected_marker}" not in request_cookie or
@@ -390,6 +432,79 @@ if [[ "$HTTP_PAGE_LOADED" != true ]]; then
 fi
 echo "HTTP_SMOKE_OK api=$SDK_LEVEL"
 
+# Exercise a real DOM input, not only the native address field. The WebView and
+# Activity stay alive while the IME appears; the fixture confirms received input.
+dump_accessibility_tree
+read -r WEB_INPUT_X WEB_INPUT_Y < <(find_node_center web-input)
+adb shell input tap "$WEB_INPUT_X" "$WEB_INPUT_Y"
+sleep 1
+adb shell input text 'MilaWebInput'
+sleep 1
+dump_accessibility_tree
+if ! grep -q 'WEB_INPUT_OK:MilaWebInput' "$ARTIFACT_DIR/current-window.xml"; then
+  echo "The webpage form did not receive the typed input." >&2
+  exit 24
+fi
+IME_DUMP="$(adb shell dumpsys input_method 2>/dev/null || true)"
+if ! grep -Eqi 'mInputShown=true|mShowRequested=true|isInputViewShown=true' <<<"$IME_DUMP"; then
+  echo "The webpage input accepted text but the IME visibility state was not observable." >&2
+  printf '%s\n' "$IME_DUMP" | tail -80 >&2
+  exit 25
+fi
+echo "WEBPAGE_KEYBOARD_SMOKE_OK api=$SDK_LEVEL"
+adb shell input keyevent 4
+sleep 1
+
+# Test WebView history and the title/label path using the same tab instance.
+dump_accessibility_tree
+read -r SECOND_LINK_X SECOND_LINK_Y < <(find_node_center second-page)
+adb shell input tap "$SECOND_LINK_X" "$SECOND_LINK_Y"
+for attempt in $(seq 1 20); do
+  dump_accessibility_tree
+  if grep -q 'HTTP_SECOND_PAGE_OK' "$ARTIFACT_DIR/current-window.xml"; then break; fi
+  sleep 1
+done
+if ! grep -q 'HTTP_SECOND_PAGE_OK' "$ARTIFACT_DIR/current-window.xml"; then
+  echo "The webpage link did not navigate to the second history page." >&2
+  exit 26
+fi
+read -r BACK_X BACK_Y < <(find_node_center back)
+adb shell input tap "$BACK_X" "$BACK_Y"
+for attempt in $(seq 1 20); do
+  dump_accessibility_tree
+  if grep -q 'HTTP_BROWSER_FIXTURE_OK' "$ARTIFACT_DIR/current-window.xml"; then break; fi
+  sleep 1
+done
+if ! grep -q 'HTTP_BROWSER_FIXTURE_OK' "$ARTIFACT_DIR/current-window.xml"; then
+  echo "Browser Back did not restore the prior page." >&2
+  exit 27
+fi
+read -r FORWARD_X FORWARD_Y < <(find_node_center forward)
+adb shell input tap "$FORWARD_X" "$FORWARD_Y"
+for attempt in $(seq 1 20); do
+  dump_accessibility_tree
+  if grep -q 'HTTP_SECOND_PAGE_OK' "$ARTIFACT_DIR/current-window.xml"; then break; fi
+  sleep 1
+done
+if ! grep -q 'HTTP_SECOND_PAGE_OK' "$ARTIFACT_DIR/current-window.xml"; then
+  echo "Browser Forward did not restore the next history page." >&2
+  exit 28
+fi
+echo "BROWSER_HISTORY_SMOKE_OK api=$SDK_LEVEL"
+# The native tab switcher must show the committed webpage title, not its URL or host.
+dump_accessibility_tree
+read -r TABS_X TABS_Y < <(find_node_center tabs)
+adb shell input tap "$TABS_X" "$TABS_Y"
+sleep 1
+dump_accessibility_tree
+if ! grep -q 'Mila second history page' "$ARTIFACT_DIR/current-window.xml"; then
+  echo "The tab switcher did not show the current webpage title." >&2
+  exit 31
+fi
+read -r DONE_X DONE_Y < <(find_node_center done)
+adb shell input tap "$DONE_X" "$DONE_Y"
+echo "TAB_TITLE_PREVIEW_SMOKE_OK api=$SDK_LEVEL"
+
 # The normal browser home page must render its ChatGPT Quick Access card on older
 # WebView providers too; a JavaScript exception here hides the shortcut grid.
 dump_accessibility_tree
@@ -415,12 +530,24 @@ if grep -q 'root.replaceChildren is not a function' "$ARTIFACT_DIR/home-logcat.t
 fi
 echo "HOME_QUICK_ACCESS_SMOKE_OK api=$SDK_LEVEL"
 
+open_new_tab
+dump_accessibility_tree
+if ! grep -q '2 open tabs' "$ARTIFACT_DIR/current-window.xml"; then
+  echo "One New tab action did not produce exactly two tabs." >&2
+  exit 29
+fi
+if ! grep -qi 'Open ChatGPT' "$ARTIFACT_DIR/current-window.xml"; then
+  echo "A newly opened tab did not render the Mila Browse home preview." >&2
+  exit 30
+fi
+echo "NEW_TAB_PREVIEW_SMOKE_OK api=$SDK_LEVEL"
+
 # Verify two user profiles do not share WebView cookies or localStorage and
 # both retain their own values after switching browser tasks.
 open_new_tab
 REPORT_OFFSET="$(report_offset)"
-navigate_to_fixture "$HTTP_BASE_URL/storage-check/profileone"
-wait_for_storage_report profileone profileone profileone profileone "$REPORT_OFFSET"
+navigate_to_fixture "$HTTP_BASE_URL/storage-check/profile1"
+wait_for_storage_report profile1 profile1 profile1 profile1 "$REPORT_OFFSET"
 
 # Keep the first browser task alive while bringing the separate dashboard task forward.
 bring_dashboard
@@ -449,8 +576,8 @@ wait_for_storage_report EMPTY EMPTY EMPTY EMPTY "$REPORT_OFFSET"
 
 open_new_tab
 REPORT_OFFSET="$(report_offset)"
-navigate_to_fixture "$HTTP_BASE_URL/storage-check/profiletwo"
-wait_for_storage_report profiletwo profiletwo profiletwo profiletwo "$REPORT_OFFSET"
+navigate_to_fixture "$HTTP_BASE_URL/storage-check/profile2"
+wait_for_storage_report profile2 profile2 profile2 profile2 "$REPORT_OFFSET"
 
 # Reopen profile one and confirm its values survived switching to profile two.
 bring_dashboard
@@ -458,7 +585,7 @@ open_profile_tile profile-one
 open_new_tab
 REPORT_OFFSET="$(report_offset)"
 navigate_to_fixture "$HTTP_BASE_URL/storage-check"
-wait_for_storage_report profileone profileone profileone profileone "$REPORT_OFFSET"
+wait_for_storage_report profile1 profile1 profile1 profile1 "$REPORT_OFFSET"
 
 # Reopen profile two and confirm its values also survived the reverse switch.
 bring_dashboard
@@ -466,7 +593,7 @@ open_profile_tile profile-two
 open_new_tab
 REPORT_OFFSET="$(report_offset)"
 navigate_to_fixture "$HTTP_BASE_URL/storage-check"
-wait_for_storage_report profiletwo profiletwo profiletwo profiletwo "$REPORT_OFFSET"
+wait_for_storage_report profile2 profile2 profile2 profile2 "$REPORT_OFFSET"
 
 echo "PROFILE_ISOLATION_SMOKE_OK api=$SDK_LEVEL"
 

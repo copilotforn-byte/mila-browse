@@ -6,11 +6,11 @@ internal object MilaSettingsPolicy {
     const val NAV_RAIL_WIDTH_DP = 176
 
     private val appCategories = listOf(
-        "Appearance", "Browsing", "Content & tools", "Privacy & safety",
+        "Customizations", "Browsing", "Content & tools", "Privacy & safety",
         "Performance", "Accessibility", "Data & safety"
     )
     private val profileCategories = listOf(
-        "Profile", "Page", "Content & tools", "Privacy & safety", "Performance", "Data & safety"
+        "Profile", "Customizations", "Page", "Content & tools", "Privacy & safety", "Performance", "Data & safety"
     )
 
     fun useNavigationRail(widthDp: Int): Boolean =
@@ -22,7 +22,7 @@ internal object MilaSettingsPolicy {
     fun iconKey(category: String): String = when (category) {
         "Profile" -> "user-round"
         "Page", "Browsing" -> "globe"
-        "Appearance" -> "palette"
+        "Appearance", "Customizations" -> "palette"
         "Content & tools" -> "wrench"
         "Privacy & safety" -> "shield-check"
         "Accessibility" -> "accessibility"

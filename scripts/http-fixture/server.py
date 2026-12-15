@@ -10,6 +10,7 @@ from urllib.parse import parse_qs, urlsplit
 PORT = int(sys.argv[1])
 REQUEST_LOG = Path(sys.argv[2])
 INDEX = Path(__file__).with_name("index.html").read_bytes()
+SECOND_PAGE = b'''<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Mila second history page</title></head><body><h1>HTTP_SECOND_PAGE_OK</h1><a href="/">Back to first test page</a></body></html>'''
 WRITE_LOCK = threading.Lock()
 
 STORAGE_PAGE = b'''<!doctype html>
@@ -74,6 +75,9 @@ class Handler(BaseHTTPRequestHandler):
         params = parse_qs(parsed.query)
         if parsed.path == "/":
             self._send(200, "text/html; charset=utf-8", INDEX)
+            return
+        if parsed.path == "/second":
+            self._send(200, "text/html; charset=utf-8", SECOND_PAGE)
             return
         if parsed.path == "/storage-check" or parsed.path.startswith("/storage-check/"):
             self._send(200, "text/html; charset=utf-8", STORAGE_PAGE)

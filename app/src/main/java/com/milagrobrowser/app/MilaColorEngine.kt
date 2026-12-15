@@ -24,7 +24,7 @@ internal object MilaColorEngine {
     data class AccentTriad(val primary: Int, val secondary: Int, val tertiary: Int)
 
     /** Pure RGB-to-HSV accent family generation shared by previews, native UI and home CSS. */
-    fun accentTriad(seed: Int): AccentTriad {
+    fun accentTriad(seed: Int, gradientPreset: String = "aurora"): AccentTriad {
         val red = (seed ushr 16 and 0xff) / 255f
         val green = (seed ushr 8 and 0xff) / 255f
         val blue = (seed and 0xff) / 255f
@@ -61,10 +61,22 @@ internal object MilaColorEngine {
             val b = ((b1 + offset) * 255f).toInt().coerceIn(0, 255)
             return (0xff shl 24) or (r shl 16) or (g shl 8) or b
         }
+        val (secondaryHue, tertiaryHue) = when (gradientPreset) {
+            "vivid" -> 82f to 172f
+            "sunset" -> -28f to 28f
+            "complement" -> 150f to 210f
+            "ocean" -> 28f to 92f
+            "forest" -> 42f to 112f
+            "sunrise" -> -52f to 24f
+            "candy" -> 112f to 198f
+            "twilight" -> 74f to 146f
+            "ember" -> -22f to 58f
+            else -> 34f to 76f // Aurora
+        }
         return AccentTriad(
             primary = seed,
-            secondary = rotate(34f, 0.98f, 0.68f, 1.06f, 0.64f),
-            tertiary = rotate(76f, 0.94f, 0.62f, 0.96f, 0.56f)
+            secondary = rotate(secondaryHue, 0.98f, 0.68f, 1.06f, 0.64f),
+            tertiary = rotate(tertiaryHue, 0.94f, 0.62f, 0.96f, 0.56f)
         )
     }
 

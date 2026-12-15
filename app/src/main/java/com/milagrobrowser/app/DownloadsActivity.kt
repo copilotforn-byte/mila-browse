@@ -528,7 +528,7 @@ class DownloadsActivity : MilaActivity() {
     }
 
     @Deprecated("Kept for Android 9 storage and installer permission callbacks")
-    override fun onRequestPermissionsResult(requestCode: Int, permissions: Array<out String>, grantResults: IntArray) {
+    override fun onRequestPermissionsResult(requestCode: Int, permissions: Array<String>, grantResults: IntArray) {
         super.onRequestPermissionsResult(requestCode, permissions, grantResults)
         if (requestCode == STORAGE_PERMISSION_REQUEST) {
             val item = pendingRetry

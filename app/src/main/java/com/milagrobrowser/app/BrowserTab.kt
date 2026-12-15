@@ -17,6 +17,8 @@ internal class BrowserTab(
     var lastUsedAt: Long = 0L
 ) : BrowserTabIdentity, BrowserNavigationRecord {
     private var liveView: WebView? = null
+    /** Exact WebView instance currently hosting this tab's profile-scoped home bridge. */
+    var homeBridgeView: WebView? = null
     val view: WebView get() = liveView ?: viewFactory(this).also { liveView = it }
     val existingView: WebView? get() = liveView
     fun releaseView(expected: WebView) {
