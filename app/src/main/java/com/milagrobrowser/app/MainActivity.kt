@@ -233,26 +233,14 @@ class MainActivity : MilaActivity() {
         }
         profileAdapter = ProfileAdapter()
         grid.adapter = profileAdapter
+        grid.descendantFocusability = ViewGroup.FOCUS_AFTER_DESCENDANTS
         grid.setOnItemClickListener { _, _, position, _ ->
             if (!reorderMode) profileAdapter?.itemAt(position)?.let(::openProfile)
         }
         grid.setOnItemLongClickListener { _, itemView, position, _ ->
             val profile = profileAdapter?.itemAt(position) ?: return@setOnItemLongClickListener false
             val tile = itemView as? ProfileTileFrame ?: return@setOnItemLongClickListener false
-            if (reorderMode) {
-                val payload = android.content.ClipData.newPlainText("Mila Browse profile", profile.id)
-                draggingProfileId = profile.id
-                dragOrderChanged = false
-                val started = tile.startDragAndDrop(payload, View.DragShadowBuilder(tile), profile.id, 0)
-                if (!started) draggingProfileId = null
-                true
-            } else {
-                when (AppPrefs.string(this, "profile_long_press_action", "menu")) {
-                    "open" -> { openProfile(profile); true }
-                    "off" -> true
-                    else -> { showProfileActions(profile, tile); true }
-                }
-            }
+            handleProfileLongPress(profile, tile)
         }
         grid.setOnDragListener { _, event ->
             fun dropPosition(): Int {
@@ -417,9 +405,9 @@ class MainActivity : MilaActivity() {
             outlineProvider = android.view.ViewOutlineProvider.BACKGROUND
             clipToOutline = true
             isDuplicateParentStateEnabled = true
-            isClickable = false
-            isFocusable = false
-            isLongClickable = false
+            isClickable = true
+            isFocusable = true
+            isLongClickable = true
             descendantFocusability = ViewGroup.FOCUS_AFTER_DESCENDANTS
         }
         val row = LinearLayout(this).apply {
@@ -536,15 +524,22 @@ class MainActivity : MilaActivity() {
 
         // Child artwork is passive; the GridView owns item tap and long-press routing.
         tile.setTag(R.id.profile_tile_id, profile.id)
-        tile.isClickable = false
-        tile.isFocusable = false
-        tile.isLongClickable = false
+        tile.isClickable = true
+        tile.isFocusable = true
+        tile.isLongClickable = true
         tile.contentDescription = if (reorderMode) "Drag ${profile.title} to reorder profiles" else
             "Open ${profile.title} profile. Long press for profile actions"
-        // GridView recycles passive, non-focusable tile roots. Explicit importance
-        // keeps each visible profile discoverable to TalkBack and UIAutomator without
-        // taking touch/long-press ownership away from AdapterView.
+        // GridView's recycled cells must be real accessibility targets. Clicks are
+        // forwarded into AdapterView's item listener; long presses use its same
+        // profile-action/reorder policy, rather than leaving inert description nodes.
         tile.importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_YES
+        tile.setOnClickListener {
+            val position = grid.getPositionForView(tile)
+            if (position != GridView.INVALID_POSITION) {
+                grid.performItemClick(tile, position, profile.id.hashCode().toLong())
+            }
+        }
+        tile.setOnLongClickListener { handleProfileLongPress(profile, tile) }
     }
 
     private fun showProfileControlsMenu(anchor: View) {
@@ -715,6 +710,22 @@ class MainActivity : MilaActivity() {
                 }
             }
         ), maxWidthDp = 380)
+    }
+
+    private fun handleProfileLongPress(profile: BrowserProfile, tile: ProfileTileFrame): Boolean {
+        if (reorderMode) {
+            val payload = android.content.ClipData.newPlainText("Mila Browse profile", profile.id)
+            draggingProfileId = profile.id
+            dragOrderChanged = false
+            val started = tile.startDragAndDrop(payload, View.DragShadowBuilder(tile), profile.id, 0)
+            if (!started) draggingProfileId = null
+            return true
+        }
+        return when (AppPrefs.string(this, "profile_long_press_action", "menu")) {
+            "open" -> { openProfile(profile); true }
+            "off" -> true
+            else -> { showProfileActions(profile, tile); true }
+        }
     }
 
     private fun showProfileActions(profile: BrowserProfile, anchor: View) {
