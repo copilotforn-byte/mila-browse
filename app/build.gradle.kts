@@ -52,6 +52,7 @@ dependencies {
     implementation("androidx.webkit:webkit:1.18.0")
     implementation("androidx.core:core:1.19.1")
     implementation("androidx.core:core-ktx:1.19.1")
+    implementation("androidx.customview:customview:1.0.0")
 }
 
 // Dependency-free regression checks for the renderer budget policy. They run on the

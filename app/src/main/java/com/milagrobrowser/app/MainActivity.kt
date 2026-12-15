@@ -3,6 +3,9 @@ package com.milagrobrowser.app
 import androidx.core.graphics.drawable.toDrawable
 import androidx.core.graphics.toColorInt
 import androidx.core.net.toUri
+import androidx.core.view.ViewCompat
+import androidx.core.view.accessibility.AccessibilityNodeInfoCompat
+import androidx.customview.widget.ExploreByTouchHelper
 import androidx.webkit.ProfileStore
 import androidx.webkit.WebViewCompat
 import android.app.Activity
@@ -39,6 +42,7 @@ private class ProfileTileFrame(context: Context) : FrameLayout(context)
 class MainActivity : MilaActivity() {
     private lateinit var grid: GridView
     private lateinit var profileSearch: EditText
+    private lateinit var profileGridAccessibility: ProfileGridAccessibilityHelper
     private var profileAdapter: ProfileAdapter? = null
     private lateinit var palette: Palette
     private var profileQuery = ""
@@ -242,6 +246,19 @@ class MainActivity : MilaActivity() {
             val tile = itemView as? ProfileTileFrame ?: return@setOnItemLongClickListener false
             handleProfileLongPress(profile, tile)
         }
+        profileGridAccessibility = ProfileGridAccessibilityHelper(grid)
+        ViewCompat.setAccessibilityDelegate(grid, profileGridAccessibility)
+        grid.setOnScrollListener(object : android.widget.AbsListView.OnScrollListener {
+            override fun onScrollStateChanged(view: android.widget.AbsListView?, scrollState: Int) = Unit
+            override fun onScroll(
+                view: android.widget.AbsListView?,
+                firstVisibleItem: Int,
+                visibleItemCount: Int,
+                totalItemCount: Int
+            ) {
+                if (::profileGridAccessibility.isInitialized) profileGridAccessibility.invalidateRoot()
+            }
+        })
         grid.setOnDragListener { _, event ->
             fun dropPosition(): Int {
                 val direct = grid.pointToPosition(event.x.toInt(), event.y.toInt())
@@ -375,6 +392,7 @@ class MainActivity : MilaActivity() {
             if (!forceRebind && nextItems == items) return
             items = nextItems
             notifyDataSetChanged()
+            if (::profileGridAccessibility.isInitialized) profileGridAccessibility.invalidateRoot()
         }
         override fun getCount(): Int = items.size
         fun itemAt(position: Int): BrowserProfile? = items.getOrNull(position)
@@ -405,9 +423,10 @@ class MainActivity : MilaActivity() {
             outlineProvider = android.view.ViewOutlineProvider.BACKGROUND
             clipToOutline = true
             isDuplicateParentStateEnabled = true
-            isClickable = true
-            isFocusable = true
-            isLongClickable = true
+            isClickable = false
+            isFocusable = false
+            isLongClickable = false
+            importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
             descendantFocusability = ViewGroup.FOCUS_AFTER_DESCENDANTS
         }
         val row = LinearLayout(this).apply {
@@ -524,22 +543,13 @@ class MainActivity : MilaActivity() {
 
         // Child artwork is passive; the GridView owns item tap and long-press routing.
         tile.setTag(R.id.profile_tile_id, profile.id)
-        tile.isClickable = true
-        tile.isFocusable = true
-        tile.isLongClickable = true
-        tile.contentDescription = if (reorderMode) "Drag ${profile.title} to reorder profiles" else
-            "Open ${profile.title} profile. Long press for profile actions"
-        // GridView's recycled cells must be real accessibility targets. Clicks are
-        // forwarded into AdapterView's item listener; long presses use its same
-        // profile-action/reorder policy, rather than leaving inert description nodes.
-        tile.importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_YES
-        tile.setOnClickListener {
-            val position = grid.getPositionForView(tile)
-            if (position != GridView.INVALID_POSITION) {
-                grid.performItemClick(tile, position, profile.id.hashCode().toLong())
-            }
-        }
-        tile.setOnLongClickListener { handleProfileLongPress(profile, tile) }
+        tile.isClickable = false
+        tile.isFocusable = false
+        tile.isLongClickable = false
+        tile.importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
+        tile.contentDescription = null
+        tile.setOnClickListener(null)
+        tile.setOnLongClickListener(null)
     }
 
     private fun showProfileControlsMenu(anchor: View) {
@@ -710,6 +720,90 @@ class MainActivity : MilaActivity() {
                 }
             }
         ), maxWidthDp = 380)
+    }
+
+    /**
+     * GridView exposes its recycled AdapterView children inconsistently across Android
+     * and System WebView/OEM combinations. Model the visible profile tiles as virtual
+     * accessibility children instead: this is the supported ExploreByTouchHelper path
+     * for custom/recycled drawing surfaces and keeps one stable, actionable node/card.
+     */
+    private inner class ProfileGridAccessibilityHelper(host: GridView) : ExploreByTouchHelper(host) {
+        override fun getVirtualViewAt(x: Float, y: Float): Int {
+            val position = grid.pointToPosition(x.toInt(), y.toInt())
+            return if (position == GridView.INVALID_POSITION || profileAdapter?.itemAt(position) == null) {
+                INVALID_ID
+            } else {
+                position + 1
+            }
+        }
+
+        override fun getVisibleVirtualViews(virtualViewIds: MutableList<Int>) {
+            val first = grid.firstVisiblePosition
+            for (offset in 0 until grid.childCount) {
+                val position = first + offset
+                if (profileAdapter?.itemAt(position) != null) virtualViewIds += position + 1
+            }
+        }
+
+        @Suppress("DEPRECATION") // ExploreByTouchHelper requires parent-relative bounds for virtual nodes.
+        override fun onPopulateNodeForVirtualView(
+            virtualViewId: Int,
+            node: AccessibilityNodeInfoCompat
+        ) {
+            val position = virtualViewId - 1
+            val profile = profileAdapter?.itemAt(position)
+            val child = grid.getChildAt(position - grid.firstVisiblePosition)
+            if (profile == null || child == null) {
+                node.contentDescription = "Profile unavailable"
+                node.isEnabled = false
+                return
+            }
+            node.className = android.widget.Button::class.java.name
+            node.text = profile.title
+            node.contentDescription = if (reorderMode) {
+                "Drag ${profile.title} to reorder profiles"
+            } else {
+                "Open ${profile.title} profile. Long press for profile actions"
+            }
+            node.isEnabled = child.isEnabled
+            node.isClickable = true
+            node.isLongClickable = true
+            node.addAction(AccessibilityNodeInfoCompat.ACTION_CLICK)
+            node.addAction(AccessibilityNodeInfoCompat.ACTION_LONG_CLICK)
+            node.setBoundsInParent(android.graphics.Rect(child.left, child.top, child.right, child.bottom))
+        }
+
+        override fun onPerformActionForVirtualView(
+            virtualViewId: Int,
+            action: Int,
+            arguments: Bundle?
+        ): Boolean {
+            val position = virtualViewId - 1
+            val profile = profileAdapter?.itemAt(position) ?: return false
+            val tile = grid.getChildAt(position - grid.firstVisiblePosition) as? ProfileTileFrame
+                ?: return false
+            return when (action) {
+                AccessibilityNodeInfoCompat.ACTION_CLICK -> {
+                    if (reorderMode) return false
+                    val handled = grid.performItemClick(tile, position, profile.id.hashCode().toLong())
+                    if (handled) sendEventForVirtualView(
+                        virtualViewId,
+                        android.view.accessibility.AccessibilityEvent.TYPE_VIEW_CLICKED
+                    )
+                    handled
+                }
+                AccessibilityNodeInfoCompat.ACTION_LONG_CLICK -> {
+                    val handled = handleProfileLongPress(profile, tile)
+                    if (handled) sendEventForVirtualView(
+                        virtualViewId,
+                        android.view.accessibility.AccessibilityEvent.TYPE_VIEW_LONG_CLICKED
+                    )
+                    handled
+                }
+                else -> false
+            }
+        }
     }
 
     private fun handleProfileLongPress(profile: BrowserProfile, tile: ProfileTileFrame): Boolean {
