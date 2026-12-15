@@ -79,6 +79,16 @@ jobs:
           name: mila-browse-debug-apk
           path: artifacts/apk
 
+      - name: Download previous and current signed release APKs
+        run: |
+          mkdir -p artifacts/apk
+          curl --fail --location --retry 3 --retry-delay 2 \
+            https://github.com/copilotforn-byte/mila-browse/releases/download/0.20.83/MilaBrowse-0.20.83.apk \
+            --output artifacts/apk/MilaBrowse-0.20.83.apk
+          curl --fail --location --retry 3 --retry-delay 2 \
+            https://github.com/copilotforn-byte/mila-browse/releases/download/0.20.84/MilaBrowse-0.20.84.apk \
+            --output artifacts/apk/MilaBrowse-0.20.84.apk
+
       - name: Enable KVM
         run: |
           echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
@@ -94,13 +104,28 @@ jobs:
           profile: pixel_5
           emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none
           disable-animations: true
-          script: bash scripts/android-emulator-smoke.sh artifacts/apk/app-debug.apk
+          script: |
+            set -euo pipefail
+            echo "Testing debug build first"
+            bash scripts/android-emulator-smoke.sh artifacts/apk/app-debug.apk
+
+            echo "Checking same-certificate in-place upgrade from 0.20.83 to 0.20.84"
+            adb uninstall com.milagrobrowser.app || true
+            adb install artifacts/apk/MilaBrowse-0.20.83.apk
+            adb install -r artifacts/apk/MilaBrowse-0.20.84.apk
+            echo "SIGNED_RELEASE_UPGRADE_INSTALL_OK api=$(adb shell getprop ro.build.version.sdk | tr -d '\\r')"
+
+            echo "Testing the signed, minified release APK"
+            MILA_ARTIFACT_ROOT=artifacts/release \
+              bash scripts/android-emulator-smoke.sh artifacts/apk/MilaBrowse-0.20.84.apk
 
       - name: Preserve emulator evidence
         if: always()
         uses: actions/upload-artifact@v4
         with:
           name: mila-browse-emulator-api-${{ matrix.api-level }}
-          path: artifacts/emulator-api-*/
+          path: |
+            artifacts/emulator-api-*/
+            artifacts/release/emulator-api-*/
           if-no-files-found: warn
           retention-days: 7
