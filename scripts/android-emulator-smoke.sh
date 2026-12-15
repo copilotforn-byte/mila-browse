@@ -364,11 +364,18 @@ configure_profile_one_bottom_toolbar() {
   tap_accessibility_text "More button position"
   tap_accessibility_text "Bottom bar"
   adb shell input keyevent 4
-  wait_for_resumed_activity "$PACKAGE_NAME/.*BrowserActivity" 35 >/dev/null || {
+  wait_for_resumed_activity "$PACKAGE_NAME/.*(BrowserActivity|ProfileBrowserSlot[0-9][0-9]Activity)" 35 >/dev/null || {
     echo "Browser did not return after changing profile toolbar layout." >&2
     exit 31
   }
   sleep 1
+  if ! grep -q 'PROFILE_STORAGE_CHECK' "$ARTIFACT_DIR/current-window.xml"; then
+    echo "Returning from Settings did not preserve the active profile page." >&2
+    echo "Current accessibility tree:" >&2
+    head -160 "$ARTIFACT_DIR/current-window.xml" >&2 || true
+    exit 33
+  fi
+  echo "PROFILE_PAGE_PRESERVED_AFTER_SETTINGS_OK api=$SDK_LEVEL"
   assert_toolbar_home_position bottom
   assert_toolbar_more_position bottom
 }
