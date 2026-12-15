@@ -173,13 +173,17 @@ internal object MilaBrowserChromeLayoutEngine {
             })
         }
 
-        val loading = loadingOverlay != null
+        // The first-document placeholder belongs to the webpage viewport, not the
+        // whole browser window. Hiding the root until WebView's first commit kept the
+        // toolbar and profile identity invisible while slow first-party/remote pages
+        // initialized, and made a new profile look as if its Activity had not opened.
         val shell = FrameLayout(activity).apply {
-            setBackgroundColor(if (loading) Color.TRANSPARENT else colors.background)
+            setBackgroundColor(colors.background)
         }
-        if (loading) root.alpha = 0f
         shell.addView(root, FrameLayout.LayoutParams(-1, -1))
-        loadingOverlay?.let { overlay -> shell.addView(overlay, FrameLayout.LayoutParams(-1, -1)) }
+        loadingOverlay?.let { overlay ->
+            webContainer.addView(overlay, FrameLayout.LayoutParams(-1, -1))
+        }
 
         return MilaBrowserChromeLayout(root, shell, desktopTabsHost, progress, webContainer)
     }

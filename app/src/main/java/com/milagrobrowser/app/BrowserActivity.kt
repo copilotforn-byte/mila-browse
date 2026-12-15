@@ -598,10 +598,15 @@ open class BrowserActivity : MilaActivity(), ProfileSessionOwner {
                 }
             }
         }
-        webContainer.removeAllViews()
+        // Keep the first-document placeholder as the topmost child of the WebView
+        // viewport while replacing only tab renderers. It must not cover the toolbar.
+        for (index in webContainer.childCount - 1 downTo 0) {
+            val child = webContainer.getChildAt(index)
+            if (child !== profileLoadingOverlay) webContainer.removeViewAt(index)
+        }
         activeTab?.let { tab ->
             (tab.view.parent as? android.view.ViewGroup)?.removeView(tab.view)
-            webContainer.addView(tab.view, FrameLayout.LayoutParams(-1, -1))
+            webContainer.addView(tab.view, 0, FrameLayout.LayoutParams(-1, -1))
             tab.view.visibility = View.VISIBLE
         }
         offlineOverlay = null
@@ -2156,7 +2161,8 @@ open class BrowserActivity : MilaActivity(), ProfileSessionOwner {
         }
         if (::webContainer.isInitialized && view.parent == null) {
             view.visibility = View.GONE
-            webContainer.addView(view, FrameLayout.LayoutParams(-1, -1))
+            // Renderer views sit below the profile's first-document placeholder.
+            webContainer.addView(view, 0, FrameLayout.LayoutParams(-1, -1))
         }
         return view
     }
@@ -2239,7 +2245,8 @@ open class BrowserActivity : MilaActivity(), ProfileSessionOwner {
         if (!browserEngine.contains(tab) || isFinishing || isDestroyed) return
         if (tab.view.parent !== webContainer) {
             (tab.view.parent as? android.view.ViewGroup)?.removeView(tab.view)
-            webContainer.addView(tab.view, FrameLayout.LayoutParams(-1, -1))
+            // Keep any viewport loading/recovery overlay above the selected renderer.
+            webContainer.addView(tab.view, 0, FrameLayout.LayoutParams(-1, -1))
         }
         tabs.forEach { other ->
             // Cold tabs are lightweight records with no WebView instance. Touch only
@@ -3992,7 +3999,7 @@ open class BrowserActivity : MilaActivity(), ProfileSessionOwner {
             if (::webContainer.isInitialized) {
                 if (tab.view.parent !== webContainer) {
                     (tab.view.parent as? android.view.ViewGroup)?.removeView(tab.view)
-                    webContainer.addView(tab.view, FrameLayout.LayoutParams(-1, -1))
+                    webContainer.addView(tab.view, 0, FrameLayout.LayoutParams(-1, -1))
                 }
                 tab.view.visibility = View.VISIBLE
                 val renderedUrl = runCatching { tab.view.url.orEmpty() }.getOrDefault("")
