@@ -379,6 +379,7 @@
             android:exported="false" />
         <activity
             android:name=".MainActivity"
+            android:launchMode="singleTask"
             android:taskAffinity="${applicationId}.dashboard"
             android:exported="true">
             <intent-filter>

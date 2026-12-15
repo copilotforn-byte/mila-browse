@@ -575,33 +575,34 @@ class MainActivity : MilaActivity() {
                     downX = event.x
                     downY = event.y
                     logProfileRoute("Physical profile tile touch down")
+                    false
                 }
                 android.view.MotionEvent.ACTION_MOVE -> {
                     if (kotlin.math.abs(event.x - downX) > touchSlop ||
                         kotlin.math.abs(event.y - downY) > touchSlop) touchMoved = true
+                    false
                 }
                 android.view.MotionEvent.ACTION_UP -> {
                     logProfileRoute("Physical profile tile touch up; moved=$touchMoved longPress=$longPressHandled")
-                    // Some GridView/provider combinations deliver DOWN/UP to a clickable
-                    // recycled child without invoking View.performClick(). Dispatch the
-                    // tap here as a guarded fallback; return false so ViewGroup scrolling,
-                    // pressed-state handling and the configured long-press callback remain intact.
                     if (!touchMoved && !longPressHandled && !tapDispatched) {
                         logProfileRoute("Dispatching direct ACTION_UP tap for ${profile.title}")
-                        // Do not set tapDispatched here. The OnClickListener below owns
-                        // that transition; it marks the gesture consumed immediately
-                        // before dispatching the profile action. Setting it first makes
-                        // performClick() invoke a listener that rejects its own click.
+                        // This listener owns the ACTION_UP click for recycled GridView
+                        // children. Consume it after performClick() so View.onTouchEvent
+                        // cannot dispatch a second click for the same physical gesture.
                         val delivered = tile.performClick()
                         logProfileRoute("Direct ACTION_UP performClick delivered=$delivered for ${profile.title}")
+                        delivered
+                    } else {
+                        false
                     }
                 }
                 android.view.MotionEvent.ACTION_CANCEL -> {
                     tapDispatched = true
                     touchMoved = true
+                    false
                 }
+                else -> false
             }
-            false
         }
         tile.setOnClickListener {
             if (!tapDispatched && !longPressHandled) {

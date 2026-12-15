@@ -272,7 +272,42 @@ PYVERIFY
     echo "Could not enter the exact fixture URL after three attempts." >&2
     exit 23
   fi
+  # A URL can be present in the address editor while the keyboard's action key
+  # has not yet dispatched IME_ACTION_GO. Confirm page navigation, not just text
+  # entry. If the editor remains focused, tap Gboard's bottom-right Go key once.
+  local expected_marker
+  case "$target" in
+    */storage-check*) expected_marker="PROFILE_STORAGE_CHECK" ;;
+    */second) expected_marker="HTTP_SECOND_PAGE_OK" ;;
+    *) expected_marker="HTTP_BROWSER_FIXTURE_OK" ;;
+  esac
   adb shell input keyevent 66
+  for attempt in $(seq 1 8); do
+    sleep 1
+    dump_accessibility_tree
+    if grep -q "$expected_marker" "$ARTIFACT_DIR/current-window.xml"; then
+      echo "Navigation committed: $target"
+      return 0
+    fi
+  done
+
+  # The CI AVDs use a 1080x2340 Gboard layout. Derive the screen dimensions so
+  # this fallback remains valid if runner density/resolution changes.
+  local screen_width screen_height
+  read -r screen_width screen_height < <(adb shell wm size | python3 -c 'import re,sys; m=re.findall(r"(\d+)x(\d+)",sys.stdin.read()); print(*m[-1]) if m else print("1080 2340")')
+  adb shell input tap "$((screen_width - 58))" "$((screen_height - 205))"
+  for attempt in $(seq 1 8); do
+    sleep 1
+    dump_accessibility_tree
+    if grep -q "$expected_marker" "$ARTIFACT_DIR/current-window.xml"; then
+      echo "Navigation committed after IME action tap: $target"
+      return 0
+    fi
+  done
+  echo "Address text was entered but the requested page did not load: $target" >&2
+  adb shell dumpsys activity activities | tail -100 >&2 || true
+  adb shell dumpsys window windows | grep -E 'mCurrentFocus|mFocusedApp|InputMethod|isOnScreen=true' | tail -40 >&2 || true
+  exit 27
 }
 
 report_offset() {
@@ -344,6 +379,16 @@ bring_dashboard() {
 
 open_profile_tile() {
   local selector="$1"
+  local expected_identity=""
+  case "$selector" in
+    starter-chatgpt) expected_identity="ChatGPT website icon" ;;
+    profile-one) expected_identity="MilaCITest website icon" ;;
+    profile-two) expected_identity="MilaCITestTwo website icon" ;;
+  esac
+  local before_clicks=0 after_clicks=0
+  if [[ -n "$expected_identity" ]]; then
+    before_clicks="$(adb logcat -d -v brief | grep -F "Profile tile OnClickListener accepted ${expected_identity% website icon}" | wc -l || true)"
+  fi
   dump_accessibility_tree
   read -r PROFILE_X PROFILE_Y < <(find_node_center "$selector")
   adb shell input tap "$PROFILE_X" "$PROFILE_Y"
@@ -357,6 +402,22 @@ open_profile_tile() {
     adb shell dumpsys window windows | grep -E 'mCurrentFocus|mFocusedApp|mTopFullscreenOpaqueWindowState' | tail -20 >&2 || true
     exit 17
   }
+  sleep 1
+  if [[ -n "$expected_identity" ]]; then
+    dump_accessibility_tree
+    if ! grep -Fq "$expected_identity" "$ARTIFACT_DIR/current-window.xml"; then
+      echo "Wrong profile task was foregrounded: expected $expected_identity" >&2
+      echo "Current browser identity:" >&2
+      grep -oE 'content-desc="[^"]*website icon"' "$ARTIFACT_DIR/current-window.xml" >&2 || true
+      exit 18
+    fi
+    after_clicks="$(adb logcat -d -v brief | grep -F "Profile tile OnClickListener accepted ${expected_identity% website icon}" | wc -l || true)"
+    if (( after_clicks - before_clicks != 1 )); then
+      echo "Profile tile tap was dispatched $((after_clicks - before_clicks)) times for ${expected_identity% website icon}; expected exactly once." >&2
+      adb logcat -d -v threadtime -s MilaProfileRoute:I MilaProfileRoute:W MilaProfileRoute:E | tail -120 >&2 || true
+      exit 19
+    fi
+  fi
 }
 
 sleep 2
@@ -452,16 +513,59 @@ read -r WEB_INPUT_X WEB_INPUT_Y < <(find_node_center web-input)
 adb shell input tap "$WEB_INPUT_X" "$WEB_INPUT_Y"
 sleep 1
 adb shell input text 'MilaWebInput'
-sleep 1
-dump_accessibility_tree
-if ! grep -q 'WEB_INPUT_OK:MilaWebInput' "$ARTIFACT_DIR/current-window.xml"; then
-  echo "The webpage form did not receive the typed input." >&2
+WEB_INPUT_REPORTED=false
+for attempt in $(seq 1 12); do
+  if python3 - "$HTTP_REQUEST_LOG" <<'PYINPUT'
+import json
+import sys
+from pathlib import Path
+
+path = Path(sys.argv[1])
+if not path.exists():
+    raise SystemExit(1)
+for line in path.read_text(encoding="utf-8").splitlines():
+    try:
+        record = json.loads(line)
+    except json.JSONDecodeError:
+        continue
+    if record.get("path") == "/input-report" and record.get("value") == "MilaWebInput":
+        print("WebView DOM input event confirmed by host fixture")
+        raise SystemExit(0)
+raise SystemExit(1)
+PYINPUT
+  then
+    WEB_INPUT_REPORTED=true
+    break
+  fi
+  sleep 1
+done
+if [[ "$WEB_INPUT_REPORTED" != true ]]; then
+  echo "The webpage DOM input event did not report the exact typed value." >&2
+  cat "$HTTP_REQUEST_LOG" >&2 || true
   exit 24
 fi
-IME_DUMP="$(adb shell dumpsys input_method 2>/dev/null || true)"
-if ! grep -Eqi 'mInputShown=true|mShowRequested=true|isInputViewShown=true' <<<"$IME_DUMP"; then
-  echo "The webpage input accepted text but the IME visibility state was not observable." >&2
-  printf '%s\n' "$IME_DUMP" | tail -80 >&2
+
+# Verify the actual IME window is on-screen. This is more stable across Android
+# versions than relying on version-specific InputMethodManager dump property names.
+IME_WINDOW_DUMP="$(adb shell dumpsys window windows 2>/dev/null || true)"
+if ! python3 - "$IME_WINDOW_DUMP" <<'PYIME'
+import re
+import sys
+
+dump = sys.argv[1]
+match = re.search(
+    r"^\s*Window #\d+ Window\{[^\n]*InputMethod[^\n]*\}:(.*?)(?=^\s*Window #\d+ |\Z)",
+    dump,
+    flags=re.MULTILINE | re.DOTALL,
+)
+if match is None or re.search(r"\bisOnScreen=true\b", match.group(1)) is None:
+    print("No on-screen InputMethod window was found", file=sys.stderr)
+    print(dump[-12000:], file=sys.stderr)
+    raise SystemExit(1)
+print("System InputMethod window is on-screen")
+PYIME
+then
+  echo "The webpage input event fired, but the system keyboard window was not visible." >&2
   exit 25
 fi
 echo "WEBPAGE_KEYBOARD_SMOKE_OK api=$SDK_LEVEL"

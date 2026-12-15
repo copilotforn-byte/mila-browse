@@ -96,6 +96,17 @@ class Handler(BaseHTTPRequestHandler):
                     output.write(json.dumps(record, separators=(",", ":")) + "\n")
             self._send(200, "text/plain; charset=utf-8", b"PROFILE_STORAGE_REPORTED")
             return
+        if parsed.path == "/input-report":
+            record = {
+                "path": parsed.path,
+                "value": params.get("value", [""])[0],
+            }
+            REQUEST_LOG.parent.mkdir(parents=True, exist_ok=True)
+            with WRITE_LOCK:
+                with REQUEST_LOG.open("a", encoding="utf-8") as output:
+                    output.write(json.dumps(record, separators=(",", ":")) + "\n")
+            self._send(200, "text/plain; charset=utf-8", b"WEB_INPUT_REPORTED")
+            return
         self._send(404, "text/plain; charset=utf-8", b"not found")
 
 
