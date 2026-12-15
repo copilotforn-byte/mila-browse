@@ -188,6 +188,8 @@ elif selector == "address":
         n.attrib.get("resource-id", "").endswith(":id/browser_address")), None)
 elif selector == "new-tab":
     match = next((n for n in nodes if n.attrib.get("content-desc") == "New tab" and n.attrib.get("clickable") == "true"), None)
+elif selector == "more-options":
+    match = next((n for n in nodes if n.attrib.get("content-desc", "").startswith("More options") and n.attrib.get("clickable") == "true"), None)
 elif selector == "home":
     match = next((n for n in nodes if n.attrib.get("content-desc") == "Home" and n.attrib.get("clickable") == "true"), None)
 elif selector == "tabs":
@@ -227,6 +229,108 @@ if len(coords) != 4:
     raise SystemExit(f"Invalid bounds for {selector}: {bounds}")
 print((coords[0] + coords[2]) // 2, (coords[1] + coords[3]) // 2)
 PY
+}
+
+find_accessibility_text_center() {
+  local wanted="$1"
+  python3 - "$ARTIFACT_DIR/current-window.xml" "$wanted" <<'PYTEXT'
+import re
+import sys
+import xml.etree.ElementTree as ET
+
+root = ET.parse(sys.argv[1]).getroot()
+wanted = sys.argv[2]
+parents = {child: parent for parent in root.iter() for child in parent}
+candidates = [node for node in root.iter("node") if
+    node.attrib.get("text", "") == wanted or
+    node.attrib.get("content-desc", "") in {wanted, wanted + ", selected"}]
+for candidate in candidates:
+    current = candidate
+    while current is not None:
+        attrs = current.attrib
+        if attrs.get("clickable") == "true" or attrs.get("checkable") == "true":
+            values = [int(value) for value in re.findall(r"-?\d+", attrs.get("bounds", ""))]
+            if len(values) == 4:
+                print((values[0] + values[2]) // 2, (values[1] + values[3]) // 2)
+                raise SystemExit(0)
+        current = parents.get(current)
+# Some menu providers expose the clickable item only through an exact child node.
+for candidate in candidates:
+    values = [int(value) for value in re.findall(r"-?\d+", candidate.attrib.get("bounds", ""))]
+    if len(values) == 4:
+        print((values[0] + values[2]) // 2, (values[1] + values[3]) // 2)
+        raise SystemExit(0)
+print(f"Could not locate clickable accessibility text: {wanted}", file=sys.stderr)
+print(ET.tostring(root, encoding="unicode")[:12000], file=sys.stderr)
+raise SystemExit(1)
+PYTEXT
+}
+
+tap_accessibility_text() {
+  local wanted="$1"
+  dump_accessibility_tree
+  local x y
+  read -r x y < <(find_accessibility_text_center "$wanted")
+  adb shell input tap "$x" "$y"
+  sleep 1
+}
+
+assert_toolbar_home_position() {
+  local expected="$1"
+  dump_accessibility_tree
+  python3 - "$ARTIFACT_DIR/current-window.xml" "$expected" <<'PYTOOLBAR'
+import re
+import sys
+import xml.etree.ElementTree as ET
+
+path, expected = sys.argv[1:]
+root = ET.parse(path).getroot()
+
+def center(node):
+    coords = [int(value) for value in re.findall(r"-?\d+", node.attrib.get("bounds", ""))]
+    if len(coords) != 4:
+        raise SystemExit(f"Missing bounds for toolbar node: {node.attrib}")
+    return ((coords[0] + coords[2]) // 2, (coords[1] + coords[3]) // 2)
+
+home = next((node for node in root.iter("node") if
+    node.attrib.get("content-desc", "") == "Home" and node.attrib.get("clickable") == "true"), None)
+address = next((node for node in root.iter("node") if
+    node.attrib.get("resource-id", "").endswith(":id/browser_address")), None)
+if home is None or address is None:
+    print("Toolbar Home or address node is missing", file=sys.stderr)
+    print(ET.tostring(root, encoding="unicode")[:12000], file=sys.stderr)
+    raise SystemExit(1)
+home_y = center(home)[1]
+address_y = center(address)[1]
+if expected == "bottom" and home_y <= address_y + 220:
+    raise SystemExit(f"Expected bottom button bar; Home y={home_y}, address y={address_y}")
+if expected == "top" and home_y >= address_y + 160:
+    raise SystemExit(f"Expected top toolbar; Home y={home_y}, address y={address_y}")
+print(f"PASS profile toolbar placement: expected={expected} home_y={home_y} address_y={address_y}")
+PYTOOLBAR
+}
+
+configure_profile_one_bottom_toolbar() {
+  local more_x more_y
+  dump_accessibility_tree
+  read -r more_x more_y < <(find_node_center more-options)
+  adb shell input tap "$more_x" "$more_y"
+  sleep 1
+  tap_accessibility_text "Settings"
+  wait_for_resumed_activity "$PACKAGE_NAME/.*SettingsActivity" 35 >/dev/null || {
+    echo "Profile Settings did not open from the browser More menu." >&2
+    exit 30
+  }
+  tap_accessibility_text "Customizations"
+  tap_accessibility_text "Toolbar layout"
+  tap_accessibility_text "Button bar"
+  adb shell input keyevent 4
+  wait_for_resumed_activity "$PACKAGE_NAME/.*BrowserActivity" 35 >/dev/null || {
+    echo "Browser did not return after changing profile toolbar layout." >&2
+    exit 31
+  }
+  sleep 1
+  assert_toolbar_home_position bottom
 }
 
 open_new_tab() {
@@ -845,6 +949,19 @@ navigate_to_fixture "$HTTP_BASE_URL/storage-check"
 wait_for_storage_report profile2 profile2 profile2 profile2 "$REPORT_OFFSET"
 
 echo "PROFILE_ISOLATION_SMOKE_OK api=$SDK_LEVEL"
+
+# Profile one chooses a bottom button bar; profile two must keep inheriting the
+# app-wide top toolbar. Reopening profile one must restore its own saved layout.
+bring_dashboard
+open_profile_tile profile-one
+configure_profile_one_bottom_toolbar
+bring_dashboard
+open_profile_tile profile-two
+assert_toolbar_home_position top
+bring_dashboard
+open_profile_tile profile-one
+assert_toolbar_home_position bottom
+echo "PROFILE_TOOLBAR_CUSTOMIZATION_SMOKE_OK api=$SDK_LEVEL"
 
 adb logcat -d -v threadtime > "$ARTIFACT_DIR/live-logcat.txt"
 if ! grep -E 'Browser entry: profile=.*route=(NamedWebViewProfile|IsolatedProcess)' "$ARTIFACT_DIR/live-logcat.txt" >/dev/null; then

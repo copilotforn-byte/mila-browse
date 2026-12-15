@@ -575,7 +575,7 @@ class SettingsActivity : MilaActivity() {
                     divider(this)
                     row("More button position", profileMorePositionLabel(id), "") { chooseProfileMorePosition(id) }
                     divider(this)
-                    row("Toolbar defaults", "Restore app toolbar settings", "") { resetProfileToolbarOverrides(id) }
+                    row("Toolbar layout defaults", "Restore app layout, button visibility and placement", "") { resetProfileToolbarOverrides(id) }
                     divider(this)
                     row("Toolbar style", toolbarStyleLabel(profileOptions.toolbarStyle), "") { chooseProfileToolbarStyle() }
                     divider(this)
@@ -1279,7 +1279,7 @@ class SettingsActivity : MilaActivity() {
         }
         val hasOverrides = toolbarButtonOptions.any { option ->
             BrowserSettingsEngine.profileUiBooleanOverride(this, targetProfileId, "toolbar_button_${option.key}") != null
-        }
+        } || BrowserSettingsEngine.profileUiStringOverride(this, targetProfileId, "toolbar_dock_position") != null
         return "$enabled of ${toolbarButtonOptions.size} enabled · ${if (hasOverrides) "Profile" else "App default"}"
     }
 
@@ -1365,12 +1365,7 @@ class SettingsActivity : MilaActivity() {
     }
 
     private fun resetProfileToolbarOverrides(targetProfileId: String) {
-        listOf("toolbar_layout", "more_position", "toolbar_dock_position").forEach { key ->
-            BrowserSettingsEngine.putProfileUiString(this, targetProfileId, key, null)
-        }
-        toolbarButtonOptions.forEach { option ->
-            BrowserSettingsEngine.putProfileUiBoolean(this, targetProfileId, "toolbar_button_${option.key}", null)
-        }
+        BrowserSettingsEngine.clearProfileUiOverrides(this, targetProfileId)
         buildScreen()
     }
 

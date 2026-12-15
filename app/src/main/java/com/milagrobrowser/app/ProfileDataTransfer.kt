@@ -74,6 +74,18 @@ object ProfileDataTransfer {
             put("tabSwitcherLayout", options.tabSwitcherLayout)
             put("tabSortOrder", options.tabSortOrder)
             put("showTabDomain", options.showTabDomain)
+            put("toolbarUi", JSONObject().apply {
+                listOf("toolbar_layout", "more_position", "toolbar_dock_position").forEach { key ->
+                    BrowserSettingsEngine.profileUiStringOverride(context, profileId, key)?.let { value ->
+                        put(key, value)
+                    }
+                }
+                listOf("back", "forward", "tabs", "home", "new_tab").forEach { button ->
+                    BrowserSettingsEngine.profileUiBooleanOverride(context, profileId, "toolbar_button_$button")?.let { value ->
+                        put("toolbar_button_$button", value)
+                    }
+                }
+            })
         }
 
         val root = JSONObject()
@@ -138,7 +150,12 @@ object ProfileDataTransfer {
         require(root.optInt("version", -1) == VERSION) { "This backup version is not supported." }
 
         val settings = root.optJSONObject("settings")
-        if (settings != null) importSettings(context, profileId, settings)
+        if (settings != null) {
+            importSettings(context, profileId, settings)
+            importToolbarUi(context, profileId, settings.optJSONObject("toolbarUi"), replaceExisting)
+        } else if (replaceExisting) {
+            BrowserSettingsEngine.clearProfileUiOverrides(context, profileId)
+        }
 
         val bookmarkPayload = root.optJSONObject("bookmarks")
         var bookmarkCount = 0
@@ -219,6 +236,29 @@ object ProfileDataTransfer {
         val exportedColor = root.optJSONObject("profile")?.optInt("colorIndex", -1) ?: -1
         if (exportedColor in Palette.ACCENT_NAMES.indices) Profiles.setColor(context, profileId, exportedColor)
         return ProfileImportResult(bookmarkCount, historyCount, mergedLinks.size, scriptsCount, blockedCount)
+    }
+
+    private fun importToolbarUi(
+        context: Context,
+        profileId: String,
+        json: JSONObject?,
+        replaceExisting: Boolean
+    ) {
+        if (replaceExisting) BrowserSettingsEngine.clearProfileUiOverrides(context, profileId)
+        if (json == null) return
+        listOf("toolbar_layout", "more_position", "toolbar_dock_position").forEach { key ->
+            if (!json.has(key) || json.isNull(key)) return@forEach
+            val value = json.optString(key, "")
+            if (BrowserSettingsEngine.isSupportedProfileUiStringValue(key, value)) {
+                BrowserSettingsEngine.putProfileUiString(context, profileId, key, value)
+            }
+        }
+        listOf("back", "forward", "tabs", "home", "new_tab").forEach { button ->
+            val key = "toolbar_button_$button"
+            if (!json.has(key)) return@forEach
+            val value = json.opt(key)
+            if (value is Boolean) BrowserSettingsEngine.putProfileUiBoolean(context, profileId, key, value)
+        }
     }
 
     private fun importSettings(context: Context, profileId: String, json: JSONObject) {

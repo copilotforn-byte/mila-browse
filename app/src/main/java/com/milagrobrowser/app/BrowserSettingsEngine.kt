@@ -190,6 +190,13 @@ internal object BrowserSettingsEngine {
         }
     }
 
+    fun clearProfileUiOverrides(context: Context, profileId: String) {
+        require(profileId.isNotBlank()) { "A profile must be selected" }
+        val preferences = profilePreferences(context)
+        val keys = (profileUiStringKeys + profileUiBooleanKeys).map { profileUiPreferenceKey(profileId, it) }
+        preferences.edit(commit = true) { keys.forEach(::remove) }
+    }
+
     fun readProfile(context: Context, profileId: String): BrowserOptions {
         val p = profilePreferences(context)
         return BrowserOptions(
