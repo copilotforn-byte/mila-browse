@@ -517,10 +517,10 @@ open class BrowserActivity : MilaActivity(), ProfileSessionOwner {
                     else -> displayTitle(current)
                 }
                 if (text.toString() != shown) setText(shown)
-                // A tap on the address field must replace the current URL/title, not
-                // append to it. The explicit end-caret assignment previously undid
-                // setSelectAllOnFocus(true), making ordinary URL replacement unreliable.
-                if (focused && length() > 0) setSelection(0, length())
+                // Preserve the 0.20.83 keyboard interaction: focus places the caret
+                // at the end of the current address/title. The user's next typing,
+                // cursor movement and IME action remain under normal EditText control.
+                if (focused) setSelection(text.length)
             }
             // A normal tap should focus/select the address for typing. Copy, clear and
             // select-all actions belong to the explicit long-press affordance.

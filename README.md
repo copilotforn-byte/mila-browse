@@ -1,7 +1,13 @@
-# Mila Browse 0.20.84
+# Mila Browse 0.20.85
 
-> **Current repository baseline — 14 December 2026**  
-> Application version `0.20.84` (`versionCode` 114), minimum Android 9 / API 28, target SDK 37. The historical release notes below are retained for project context; they are not all claims about the current build.
+> **Current release candidate — 15 December 2026**
+> Application version `0.20.85` (`versionCode` 115), minimum Android 9 / API 28, target SDK 37. The historical release notes below are retained for project context; they are not all claims about the current build.
+
+## 0.20.85 release-candidate changes
+
+- Restores the 0.20.83 address-bar focus behavior: focusing the address field places the caret at the end rather than forcing a full-text selection. The current debounced suggestions and profile/navigation rebuild remain in place.
+- Rotates APK signing from the previously used Android Debug certificate to a new private release key. The public signing-lineage file is only certificate history/proof-of-rotation; the new PKCS#12 private key and password are kept outside the repository and in the encrypted `mila-release` GitHub Actions environment.
+- The release workflow verifies in-place update from the published 0.20.84 APK before running the minified 0.20.85 smoke suite on Android API 31 and 36. Publication occurs only after both emulator jobs pass.
 
 ## Current source and verification
 
@@ -23,9 +29,9 @@ Build and verify with:
 ./gradlew :app:assembleRelease
 ```
 
-For the 0.20.84 development source state, a clean build completed `:browser-core:verifyCorePolicies`, `:app:verifyBrowserCorePolicies`, `:app:lintRelease`, `:app:assembleDebug` and `:app:assembleRelease`. The policy runner covers all 20 accents, four tint levels, light/dark/AMOLED and high-contrast combinations (3,520 foreground/background checks), plus adaptive component widths, profile backend routing, tab session restoration, Google OAuth routing, profile content, site-permission decisions and download request lifecycle. Release lint reports no issues. The debug APK packages the full 11-file home asset set; the minified release APK passes ZIP integrity checks. The release output is unsigned because no production signing key is configured in this checkout.
+For the 0.20.84 development source state, a clean build completed `:browser-core:verifyCorePolicies`, `:app:verifyBrowserCorePolicies`, `:app:lintRelease`, `:app:assembleDebug` and `:app:assembleRelease`. The policy runner covers all 20 accents, four tint levels, light/dark/AMOLED and high-contrast combinations (3,520 foreground/background checks), plus adaptive component widths, profile backend routing, tab session restoration, Google OAuth routing, profile content, site-permission decisions and download request lifecycle. Release lint reports no issues. The debug APK packages the full 11-file home asset set; the minified release APK passes ZIP integrity checks. Local Gradle output remains unsigned intentionally: GitHub Actions signs only in the protected `mila-release` environment, with the private PKCS#12 key supplied as an encrypted environment secret.
 
-Cloud Android UI testing was attempted but unavailable: both available device runners refused to start a session after the account exhausted its free device minutes. Therefore no physical-device/emulator install, screenshot or interaction pass is claimed. Successful compilation and JVM policy checks do not replace that device validation.
+The 0.20.85 candidate is gated by GitHub Actions emulator coverage on Android API 31 and 36. Those checks include the minified signed APK and an in-place upgrade from 0.20.84 using Android v3 signing-certificate lineage. A successful build or policy check alone is not treated as release acceptance.
 
 This remains a staged rebuild, not a claim that the entire browser UI has been decomposed. `BrowserActivity` and some settings/dashboard screen compositions still have substantial responsibilities and remain candidates for careful further extraction.
 
