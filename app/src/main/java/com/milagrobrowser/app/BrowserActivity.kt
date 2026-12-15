@@ -476,6 +476,7 @@ open class BrowserActivity : MilaActivity(), ProfileSessionOwner {
         }
         profileIllustrationView = profileMark
         address = MilaComponents.searchField(this, palette, "Search or enter URL").apply {
+            id = R.id.browser_address
             background = UiKit.inputBackground(this@BrowserActivity, palette, 24f)
             setSingleLine(true)
             ellipsize = android.text.TextUtils.TruncateAt.END
@@ -485,6 +486,10 @@ open class BrowserActivity : MilaActivity(), ProfileSessionOwner {
             inputType = android.text.InputType.TYPE_CLASS_TEXT or android.text.InputType.TYPE_TEXT_VARIATION_URI
             setSelectAllOnFocus(true)
             setOnFocusChangeListener { _, focused ->
+                if ((applicationInfo.flags and android.content.pm.ApplicationInfo.FLAG_DEBUGGABLE) != 0) android.util.Log.d(
+                    "MilaAddress",
+                    "focus profile=$profileId focused=$focused hasWindowFocus=${hasWindowFocus()} tab=${activeTab?.sessionId.orEmpty()}"
+                )
                 val current = activeTab ?: return@setOnFocusChangeListener
                 val shown = when {
                     current.url == HOME_ALIAS -> ""
@@ -499,6 +504,10 @@ open class BrowserActivity : MilaActivity(), ProfileSessionOwner {
             setOnLongClickListener { showAddressActions(); true }
             setOnEditorActionListener { _, actionId, event ->
                 val enter = event?.keyCode == KeyEvent.KEYCODE_ENTER && event.action == KeyEvent.ACTION_DOWN
+                if ((applicationInfo.flags and android.content.pm.ApplicationInfo.FLAG_DEBUGGABLE) != 0) android.util.Log.d(
+                    "MilaAddress",
+                    "editor profile=$profileId actionId=$actionId key=${event?.keyCode} action=${event?.action} focused=${address.hasFocus()} chars=${text?.length ?: 0}"
+                )
                 if (actionId == EditorInfo.IME_ACTION_GO || enter) { navigateFromAddress(); true } else false
             }
             addTextChangedListener(object : TextWatcher {
@@ -3568,10 +3577,22 @@ open class BrowserActivity : MilaActivity(), ProfileSessionOwner {
     private fun navigateFromAddress() {
         hideAddressSuggestions()
         val raw = address.text.toString().trim()
-        if (raw.isBlank()) return
+        if (raw.isBlank()) {
+            if ((applicationInfo.flags and android.content.pm.ApplicationInfo.FLAG_DEBUGGABLE) != 0) android.util.Log.w("MilaAddress", "navigation ignored: blank address profile=$profileId")
+            return
+        }
         val url = BrowserAddressPolicy.resolve(raw) { query -> AppPrefs.searchUrl(this, query, options) }
-            ?: return
-        activeTab?.let { navigateTo(it, url) }
+        if (url == null) {
+            if ((applicationInfo.flags and android.content.pm.ApplicationInfo.FLAG_DEBUGGABLE) != 0) android.util.Log.w("MilaAddress", "navigation rejected: invalid address profile=$profileId chars=${raw.length}")
+            return
+        }
+        if ((applicationInfo.flags and android.content.pm.ApplicationInfo.FLAG_DEBUGGABLE) != 0) android.util.Log.d(
+            "MilaAddress",
+            "navigate profile=$profileId tab=${activeTab?.sessionId.orEmpty()} host=${runCatching { url.toUri().host }.getOrNull()} focused=${address.hasFocus()}"
+        )
+        activeTab?.let { navigateTo(it, url) } ?: run {
+            if ((applicationInfo.flags and android.content.pm.ApplicationInfo.FLAG_DEBUGGABLE) != 0) android.util.Log.e("MilaAddress", "navigation has no active tab profile=$profileId")
+        }
         (getSystemService(Context.INPUT_METHOD_SERVICE) as? InputMethodManager)
             ?.hideSoftInputFromWindow(address.windowToken, 0)
         address.clearFocus()

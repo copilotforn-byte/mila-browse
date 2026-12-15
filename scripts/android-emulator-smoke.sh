@@ -184,8 +184,8 @@ elif selector == "edit":
     fields = [n for n in nodes if n.attrib.get("class") == "android.widget.EditText"]
     match = fields[-1] if fields else None
 elif selector == "address":
-    fields = [n for n in nodes if n.attrib.get("class") == "android.widget.EditText"]
-    match = fields[0] if fields else None
+    match = next((n for n in nodes if
+        n.attrib.get("resource-id", "").endswith(":id/browser_address")), None)
 elif selector == "new-tab":
     match = next((n for n in nodes if n.attrib.get("content-desc") == "New tab" and n.attrib.get("clickable") == "true"), None)
 elif selector == "home":
@@ -231,9 +231,46 @@ PY
 
 open_new_tab() {
   dump_accessibility_tree
+  local before_count after_count attempt
+  before_count="$(python3 - "$ARTIFACT_DIR/current-window.xml" <<'PYTABS'
+import re, sys, xml.etree.ElementTree as ET
+root = ET.parse(sys.argv[1]).getroot()
+for node in root.iter("node"):
+    match = re.fullmatch(r"(\d+) open tabs", node.attrib.get("content-desc", ""))
+    if match:
+        print(match.group(1))
+        raise SystemExit(0)
+raise SystemExit("Tab counter was not exposed in accessibility")
+PYTABS
+)"
   read -r NEW_TAB_X NEW_TAB_Y < <(find_node_center new-tab)
   adb shell input tap "$NEW_TAB_X" "$NEW_TAB_Y"
-  sleep 1
+  for attempt in $(seq 1 15); do
+    sleep 1
+    dump_accessibility_tree
+    after_count="$(python3 - "$ARTIFACT_DIR/current-window.xml" <<'PYTABS'
+import re, sys, xml.etree.ElementTree as ET
+root = ET.parse(sys.argv[1]).getroot()
+for node in root.iter("node"):
+    match = re.fullmatch(r"(\d+) open tabs", node.attrib.get("content-desc", ""))
+    if match:
+        print(match.group(1))
+        raise SystemExit(0)
+raise SystemExit(1)
+PYTABS
+)" || true
+    if [[ "$after_count" == "$((before_count + 1))" ]]; then
+      if grep -qi 'Open ChatGPT' "$ARTIFACT_DIR/current-window.xml"; then
+        echo "New tab created once with Mila Browse home content: $before_count -> $after_count"
+        return 0
+      fi
+    elif [[ -n "$after_count" && "$after_count" != "$before_count" ]]; then
+      echo "New-tab action changed count by more than one: $before_count -> $after_count" >&2
+      exit 29
+    fi
+  done
+  echo "New-tab action did not create exactly one home-preview tab: $before_count -> ${after_count:-unavailable}" >&2
+  exit 29
 }
 
 navigate_to_fixture() {
@@ -246,6 +283,21 @@ navigate_to_fixture() {
     adb shell input tap "$ADDRESS_X" "$ADDRESS_Y"
     # Wait for the editor/input connection to acquire focus before sending text.
     sleep 1
+    dump_accessibility_tree
+    if ! python3 - "$ARTIFACT_DIR/current-window.xml" <<'PYFOCUS'
+import sys
+import xml.etree.ElementTree as ET
+root = ET.parse(sys.argv[1]).getroot()
+field = next((n for n in root.iter("node") if n.attrib.get("resource-id", "").endswith(":id/browser_address")), None)
+if field is None or field.attrib.get("focused") != "true":
+    print("Browser address field did not acquire focus", file=sys.stderr)
+    if field is not None: print(field.attrib, file=sys.stderr)
+    raise SystemExit(1)
+PYFOCUS
+    then
+      echo "Address field is not focused after tap on attempt $attempt/3; retrying." >&2
+      continue
+    fi
     adb shell input text "$target"
     sleep 1
     dump_accessibility_tree
@@ -255,12 +307,14 @@ import xml.etree.ElementTree as ET
 
 path, expected = sys.argv[1:]
 root = ET.parse(path).getroot()
-fields = [node for node in root.iter("node") if node.attrib.get("class") == "android.widget.EditText"]
-actual = fields[0].attrib.get("text", "") if fields else ""
-if actual != expected:
-    print(f"Address entry mismatch; expected={expected!r} actual={actual!r}", file=sys.stderr)
+field = next((node for node in root.iter("node") if node.attrib.get("resource-id", "").endswith(":id/browser_address")), None)
+actual = field.attrib.get("text", "") if field else ""
+focused = field.attrib.get("focused", "false") if field else "false"
+if actual != expected or focused != "true":
+    print(f"Address entry mismatch; expected={expected!r} actual={actual!r} focused={focused}", file=sys.stderr)
+    if field is not None: print(field.attrib, file=sys.stderr)
     raise SystemExit(1)
-print("Address entry verified")
+print("Browser address entry and focus verified")
 PYVERIFY
     then
       typed=true
@@ -304,7 +358,10 @@ PYVERIFY
       return 0
     fi
   done
-  echo "Address text was entered but the requested page did not load: $target" >&2
+  echo "Browser address text was entered but the requested page did not load: $target" >&2
+  echo "Address field and IME diagnostics:" >&2
+  grep -E 'browser_address|Search or enter URL|focused=|HTTP_BROWSER_FIXTURE_OK|PROFILE_STORAGE_CHECK' "$ARTIFACT_DIR/current-window.xml" | head -80 >&2 || true
+  adb logcat -d -v threadtime -s MilaAddress:D MilaAddress:W MilaAddress:E MilaProfileRoute:I MilaProfileRoute:W MilaProfileRoute:E | tail -160 >&2 || true
   adb shell dumpsys activity activities | tail -100 >&2 || true
   adb shell dumpsys window windows | grep -E 'mCurrentFocus|mFocusedApp|InputMethod|isOnScreen=true' | tail -40 >&2 || true
   exit 27
@@ -381,9 +438,12 @@ open_profile_tile() {
   local selector="$1"
   local expected_identity="" expected_title=""
   case "$selector" in
-    starter-chatgpt) expected_identity="ChatGPT website icon"; expected_title="ChatGPT" ;;
-    profile-one) expected_identity="MilaCITest website icon"; expected_title="MilaCITest" ;;
-    profile-two) expected_identity="MilaCITestTwo website icon"; expected_title="MilaCITestTwo" ;;
+    # The dashboard tile label contains "website icon", but the browser toolbar
+    # intentionally exposes the profile's actual icon title/name. Assert the
+    # browser identity, not the dashboard accessibility label, after navigation.
+    starter-chatgpt) expected_identity="ChatGPT"; expected_title="ChatGPT" ;;
+    profile-one) expected_identity="MilaCITest"; expected_title="MilaCITest" ;;
+    profile-two) expected_identity="MilaCITestTwo"; expected_title="MilaCITestTwo" ;;
   esac
   local before_clicks=0 after_clicks=0
   if [[ -n "$expected_title" ]]; then
@@ -404,18 +464,36 @@ open_profile_tile() {
   }
   sleep 1
   if [[ -n "$expected_identity" ]]; then
-    dump_accessibility_tree
-    if ! grep -Fq "$expected_identity" "$ARTIFACT_DIR/current-window.xml"; then
-      echo "Wrong profile task was foregrounded: expected $expected_identity" >&2
-      echo "Current browser identity:" >&2
-      grep -oE 'content-desc="[^"]*website icon"' "$ARTIFACT_DIR/current-window.xml" >&2 || true
-      exit 18
-    fi
+    # Validate the single physical tap independently of the destination marker so
+    # an accessibility-label mismatch cannot hide duplicate or missing dispatch.
     after_clicks="$(adb logcat -d -v brief | grep -F "GridView item callback received for $expected_title at" | wc -l || true)"
     if (( after_clicks - before_clicks != 1 )); then
-      echo "Profile tile tap was dispatched $((after_clicks - before_clicks)) times for ${expected_identity% website icon}; expected exactly once." >&2
+      echo "Profile tile tap was dispatched $((after_clicks - before_clicks)) times for $expected_title; expected exactly once." >&2
       adb logcat -d -v threadtime -s MilaProfileRoute:I MilaProfileRoute:W MilaProfileRoute:E | tail -120 >&2 || true
       exit 19
+    fi
+    dump_accessibility_tree
+    if ! python3 - "$ARTIFACT_DIR/current-window.xml" "$expected_identity" <<'PYPROFILE'
+import sys
+import xml.etree.ElementTree as ET
+path, expected = sys.argv[1:]
+root = ET.parse(path).getroot()
+valid = {expected, expected + " website icon"}
+found = any(n.attrib.get("content-desc", "") in valid for n in root.iter("node"))
+if not found:
+    print(f"No exact profile identity node found for {expected!r}", file=sys.stderr)
+    for n in root.iter("node"):
+        desc = n.attrib.get("content-desc", "")
+        if desc: print(desc, file=sys.stderr)
+    raise SystemExit(1)
+PYPROFILE
+    then
+      :
+    else
+      echo "Wrong profile task was foregrounded: expected profile identity $expected_identity (with optional website icon suffix)" >&2
+      echo "Current toolbar identity candidates:" >&2
+      grep -oE 'content-desc=\"[^\"]+\"' "$ARTIFACT_DIR/current-window.xml" | tail -30 >&2 || true
+      exit 18
     fi
   fi
 }
@@ -685,6 +763,25 @@ wait_for_resumed_activity "$PACKAGE_NAME/.*(BrowserActivity|ProfileBrowserSlot[0
   echo "The second profile did not open its browser activity." >&2
   exit 18
 }
+dump_accessibility_tree
+if ! python3 - "$ARTIFACT_DIR/current-window.xml" "MilaCITestTwo" <<'PYPROFILE'
+import sys
+import xml.etree.ElementTree as ET
+root = ET.parse(sys.argv[1]).getroot()
+expected = sys.argv[2]
+valid = {expected, expected + " website icon"}
+if not any(n.attrib.get("content-desc", "") in valid for n in root.iter("node")):
+    print(f"New browser task does not belong to {expected}", file=sys.stderr)
+    for n in root.iter("node"):
+        value = n.attrib.get("content-desc", "")
+        if value: print(value, file=sys.stderr)
+    raise SystemExit(1)
+print("Second profile task identity verified")
+PYPROFILE
+then
+  echo "The second browser activity opened, but its active profile identity is wrong." >&2
+  exit 18
+fi
 
 open_new_tab
 REPORT_OFFSET="$(report_offset)"

@@ -337,7 +337,7 @@ class SettingsActivity : MilaActivity() {
                     divider(this)
                     row("Accent colour", accentLabel(), "") { chooseAccent() }
                     divider(this)
-                    row("Tint strength", Palette.INTENSITY_LEVEL_NAMES[Palette.tintIndex(this@SettingsActivity)], "") { chooseTintStrength() }
+                    row("Accent strength", Palette.INTENSITY_LEVEL_NAMES[Palette.tintIndex(this@SettingsActivity)], "") { chooseTintStrength() }
                     if (Build.VERSION.SDK_INT >= 31) {
                         divider(this)
                         toggleRow("Use device wallpaper colors", "Use Android's wallpaper-derived Material You colors", AppPrefs.bool(this@SettingsActivity, "dynamic_color", false)) { enabled ->
@@ -1128,7 +1128,7 @@ class SettingsActivity : MilaActivity() {
 
     private fun chooseTintStrength() {
         val labels = Palette.INTENSITY_LEVEL_NAMES
-        showChoices("Tint strength", labels, Palette.tintIndex(this)) { index ->
+        showChoices("Accent strength", labels, Palette.tintIndex(this)) { index ->
             BrowserSettingsEngine.putGlobalInt(this, "accent_intensity_v3", index.coerceIn(labels.indices))
             palette = Palette.from(this, profileAccentIndex(), profileOptions.gradientPreset.takeIf { isProfileMode }, profileOptions.tintStrengthIndex.takeIf { isProfileMode })
             UiKit.applyAccentTheme(this, profileAccentIndex())
