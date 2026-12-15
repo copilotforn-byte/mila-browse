@@ -115,38 +115,23 @@ jobs:
 
   sign-release:
     if: github.event_name == 'workflow_dispatch' && inputs.publish_release
-    name: Sign release with protected private key
+    name: Verify rotated release candidate
     needs: build-and-policy
     runs-on: ubuntu-latest
     timeout-minutes: 15
     environment: mila-release
     steps:
-      - name: Check out signing lineage
+      - name: Check out release candidate
         uses: actions/checkout@v6
 
-      - name: Set up Android SDK signing tools
+      - name: Set up Android SDK verification tools
         uses: android-actions/setup-android@v3
         with:
           packages: 'build-tools;37.0.0'
 
-      - name: Download minified unsigned release APK
-        uses: actions/download-artifact@v4
-        with:
-          name: mila-browse-release-unsigned
-          path: artifacts/unsigned
-
-      - name: Sign and verify rotated release APK
-        env:
-          MILA_RELEASE_KEYSTORE_BASE64: ${{ secrets.MILA_RELEASE_KEYSTORE_BASE64 }}
-          MILA_RELEASE_KEYSTORE_PASSWORD: ${{ secrets.MILA_RELEASE_KEYSTORE_PASSWORD }}
-          MILA_RELEASE_KEY_ALIAS: milaBrowseRelease2026
+      - name: Verify version, alignment and Android v3/v3.1 signing
         run: |
           set -euo pipefail
-          KEYSTORE="$RUNNER_TEMP/mila-release.p12"
-          chmod 700 "$RUNNER_TEMP"
-          printf '%s' "$MILA_RELEASE_KEYSTORE_BASE64" | base64 --decode > "$KEYSTORE"
-          chmod 600 "$KEYSTORE"
-          mkdir -p artifacts/signed
           SDK_ROOT="${ANDROID_HOME:-${ANDROID_SDK_ROOT:-}}"
           if [[ -z "$SDK_ROOT" ]]; then
             echo "Android SDK root is not configured." >&2
@@ -154,31 +139,24 @@ jobs:
           fi
           ZIPALIGN="$SDK_ROOT/build-tools/37.0.0/zipalign"
           APKSIGNER="$SDK_ROOT/build-tools/37.0.0/apksigner"
+          AAPT="$SDK_ROOT/build-tools/37.0.0/aapt"
+          APK="release-candidate/MilaBrowse-0.20.85.apk"
           test -x "$ZIPALIGN"
           test -x "$APKSIGNER"
-          "$ZIPALIGN" -f -p 4 \
-            artifacts/unsigned/app-release-unsigned.apk \
-            "$RUNNER_TEMP/mila-release-aligned.apk"
-          "$APKSIGNER" sign \
-            --v1-signing-enabled false \
-            --v2-signing-enabled false \
-            --v3-signing-enabled true \
-            --rotation-min-sdk-version 28 \
-            --ks "$KEYSTORE" \
-            --ks-type PKCS12 \
-            --ks-key-alias "$MILA_RELEASE_KEY_ALIAS" \
-            --ks-pass env:MILA_RELEASE_KEYSTORE_PASSWORD \
-            --key-pass env:MILA_RELEASE_KEYSTORE_PASSWORD \
-            --lineage signing/mila-release-lineage.bin \
-            --out artifacts/signed/MilaBrowse-0.20.85.apk \
-            "$RUNNER_TEMP/mila-release-aligned.apk"
-          "$ZIPALIGN" -c -v 4 artifacts/signed/MilaBrowse-0.20.85.apk
-          "$APKSIGNER" verify --verbose --min-sdk-version 28 \
-            artifacts/signed/MilaBrowse-0.20.85.apk
-          sha256sum artifacts/signed/MilaBrowse-0.20.85.apk > artifacts/signed/SHA256SUMS.txt
-          rm -f "$KEYSTORE" "$RUNNER_TEMP/mila-release-aligned.apk"
+          test -x "$AAPT"
+          test -s "$APK"
+          sha256sum -c release-candidate/SHA256SUMS.txt
+          "$ZIPALIGN" -c -v 4 "$APK"
+          "$APKSIGNER" verify --verbose --min-sdk-version 28 --max-sdk-version 32 "$APK"
+          "$APKSIGNER" verify --verbose --min-sdk-version 33 "$APK"
+          "$APKSIGNER" verify --verbose --min-sdk-version 28 --print-certs "$APK"
+          BADGING="$("$AAPT" dump badging "$APK")"
+          grep -F "package: name='com.milagrobrowser.app' versionCode='115' versionName='0.20.85'" <<< "$BADGING"
+          mkdir -p artifacts/signed
+          cp "$APK" artifacts/signed/MilaBrowse-0.20.85.apk
+          (cd artifacts/signed && sha256sum MilaBrowse-0.20.85.apk > SHA256SUMS.txt)
 
-      - name: Upload signed release candidate
+      - name: Upload verified signed release candidate
         uses: actions/upload-artifact@v4
         with:
           name: mila-browse-signed-release
@@ -231,7 +209,7 @@ jobs:
             set -euo pipefail
             echo "Installing published 0.20.84 before signing-key rotation"
             adb install artifacts/apk/MilaBrowse-0.20.84.apk
-            echo "Applying 0.20.85 with the new v3 signing certificate and verified lineage"
+            echo "Applying 0.20.85 with Android v3.0 legacy signer and v3.1 rotated signer"
             adb install -r artifacts/apk/MilaBrowse-0.20.85.apk
             echo "SIGNED_RELEASE_KEY_ROTATION_UPGRADE_OK api=$(adb shell getprop ro.build.version.sdk | tr -d '\\r')"
             MILA_ARTIFACT_ROOT=artifacts/release \
@@ -271,8 +249,8 @@ jobs:
 
           - Restores the 0.20.83 address-bar keyboard behavior: focusing the URL field places the caret at the end.
           - Includes the 0.20.84 browser rebuild: navigation/back-forward, tab-session handling, profile-specific storage and appearance, Quick Access, tab previews, and toolbar customization.
-          - Rotates from the Android Debug signing certificate to a new private release key using Android v3 signing-certificate lineage. Existing 0.20.84 installs can update in place; app data is retained by the signing rotation.
-          - Release checks: clean build, browser policy checks, debug/release lint, signed APK verification, and Android API 31 and API 36 signed-release emulator suites.
+          - Uses Android v3.0 with the original 0.20.84 certificate on Android 9–12 and v3.1 with the new private release certificate from Android 13 onward. The signed lineage carries installed-data and permission capabilities to support in-place migration.
+          - Release checks: clean build, browser policy checks, debug/release lint, v3.0/v3.1 signer verification, and Android API 31 and API 36 in-place upgrade plus signed-release emulator suites.
 
           Minimum Android: 9 (API 28). Target SDK: 37.
           NOTES
