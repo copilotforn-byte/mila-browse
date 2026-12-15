@@ -365,6 +365,8 @@ class SettingsActivity : MilaActivity() {
                     divider(this)
                     row("Toolbar buttons", toolbarButtonsLabel(), "") { chooseToolbarButtons() }
                     divider(this)
+                    row("Navigation dock position", if (AppPrefs.string(this@SettingsActivity, "toolbar_dock_position", "bottom") == "top") "Top" else "Bottom", "") { chooseToolbarDockPosition() }
+                    divider(this)
                     row("Toolbar style", toolbarStyleLabel(AppPrefs.string(this@SettingsActivity, "toolbar_style", "pill")), "") { chooseToolbarStyle() }
                     divider(this)
                     row("Toolbar height", "${AppPrefs.int(this@SettingsActivity, "toolbar_height_dp", 48)} dp", "") { chooseToolbarDimension("Toolbar height", "toolbar_height_dp", 42, 64, 48, 2) }
@@ -1336,9 +1338,6 @@ class SettingsActivity : MilaActivity() {
     }
 
     private fun chooseProfileToolbarButtons(targetProfileId: String) {
-        var pendingDockAtTop = BrowserSettingsEngine.profileUiString(
-            this, targetProfileId, "toolbar_dock_position", AppPrefs.string(this, "toolbar_dock_position", "bottom")
-        ) == "top"
         val initial = BooleanArray(toolbarButtonOptions.size) { index ->
             val key = "toolbar_button_${toolbarButtonOptions[index].key}"
             BrowserSettingsEngine.profileUiBoolean(this, targetProfileId, key, AppPrefs.bool(this, key, true))
@@ -1347,18 +1346,12 @@ class SettingsActivity : MilaActivity() {
             title = "Profile toolbar buttons",
             labels = toolbarButtonOptions.map { it.label },
             initial = initial,
-            toggleLabel = "Place the button bar at the top",
-            toggleChecked = pendingDockAtTop,
-            onToggleChange = { pendingDockAtTop = it },
             onApply = { checked ->
                 toolbarButtonOptions.forEachIndexed { index, option ->
                     BrowserSettingsEngine.putProfileUiBoolean(
                         this, targetProfileId, "toolbar_button_${option.key}", checked[index]
                     )
                 }
-                BrowserSettingsEngine.putProfileUiString(
-                    this, targetProfileId, "toolbar_dock_position", if (pendingDockAtTop) "top" else "bottom"
-                )
                 buildScreen()
             }
         )
@@ -1388,10 +1381,10 @@ class SettingsActivity : MilaActivity() {
         MoreToolOption("new_tab", "New tab")
     )
 
-    private fun toolbarButtonsLabel(): String = "${toolbarButtonOptions.count { AppPrefs.bool(this, "toolbar_button_${it.key}", true) }}/${toolbarButtonOptions.size} · ${if (AppPrefs.string(this, "toolbar_dock_position", "bottom") == "top") "Top" else "Bottom"}"
+    private fun toolbarButtonsLabel(): String =
+        "${toolbarButtonOptions.count { AppPrefs.bool(this, "toolbar_button_${it.key}", true) }}/${toolbarButtonOptions.size} enabled"
 
     private fun chooseToolbarButtons() {
-        var pendingDockAtTop = AppPrefs.string(this, "toolbar_dock_position", "bottom") == "top"
         val initial = BooleanArray(toolbarButtonOptions.size) { index ->
             AppPrefs.bool(this, "toolbar_button_${toolbarButtonOptions[index].key}", true)
         }
@@ -1399,17 +1392,23 @@ class SettingsActivity : MilaActivity() {
             title = "Toolbar buttons",
             labels = toolbarButtonOptions.map { it.label },
             initial = initial,
-            toggleLabel = "Place the button bar at the top",
-            toggleChecked = AppPrefs.string(this, "toolbar_dock_position", "bottom") == "top",
-            onToggleChange = { value -> pendingDockAtTop = value },
             onApply = { checked ->
                 toolbarButtonOptions.forEachIndexed { index, option ->
                     BrowserSettingsEngine.putGlobalBoolean(this, "toolbar_button_${option.key}", checked[index])
                 }
-                BrowserSettingsEngine.putGlobalString(this, "toolbar_dock_position", if (pendingDockAtTop) "top" else "bottom")
                 buildScreen()
             }
         )
+    }
+
+    private fun chooseToolbarDockPosition() {
+        val values = arrayOf("top", "bottom")
+        val labels = arrayOf("Top", "Bottom")
+        val selected = values.indexOf(AppPrefs.string(this, "toolbar_dock_position", "bottom")).coerceAtLeast(0)
+        showChoices("Navigation dock position", labels, selected) { index ->
+            BrowserSettingsEngine.putGlobalString(this, "toolbar_dock_position", values[index])
+            buildScreen()
+        }
     }
 
     private val moreToolOptions = BrowserMenuToolCatalog.all.map { MoreToolOption(it.key, it.label) }

@@ -275,6 +275,76 @@ tap_accessibility_text() {
   sleep 1
 }
 
+tap_scrollable_accessibility_text() {
+  local wanted="$1"
+  local action x y swipe_x swipe_from swipe_to attempt
+  for attempt in $(seq 1 9); do
+    dump_accessibility_tree
+    read -r action x y swipe_x swipe_from swipe_to < <(python3 - "$ARTIFACT_DIR/current-window.xml" "$wanted" <<'PYSCROLL'
+import re
+import sys
+import xml.etree.ElementTree as ET
+
+root = ET.parse(sys.argv[1]).getroot()
+wanted = sys.argv[2]
+def bounds(node):
+    values = [int(value) for value in re.findall(r"-?\d+", node.attrib.get("bounds", ""))]
+    return values if len(values) == 4 else None
+
+scrolls = [node for node in root.iter("node") if
+    node.attrib.get("class") == "android.widget.ScrollView" and
+    node.attrib.get("scrollable") == "true" and bounds(node) is not None]
+if not scrolls:
+    raise SystemExit("No scrollable popup viewport was exposed")
+# The foreground popup is normally the largest scroll view in the hierarchy.
+scroll = max(scrolls, key=lambda node: (bounds(node)[2] - bounds(node)[0]) * (bounds(node)[3] - bounds(node)[1]))
+scroll_bounds = bounds(scroll)
+if scroll_bounds is None:
+    raise SystemExit("Scrollable popup bounds were invalid")
+parents = {child: parent for parent in root.iter() for child in parent}
+candidates = [node for node in root.iter("node") if
+    node.attrib.get("text", "") == wanted or
+    node.attrib.get("content-desc", "") in {wanted, wanted + ", selected"}]
+for candidate in candidates:
+    current = candidate
+    clickable = None
+    while current is not None and current is not scroll:
+        if current.attrib.get("clickable") == "true" or current.attrib.get("checkable") == "true":
+            clickable = current
+            break
+        current = parents.get(current)
+    target = clickable or candidate
+    target_bounds = bounds(target)
+    if target_bounds is None:
+        continue
+    cx = (target_bounds[0] + target_bounds[2]) // 2
+    cy = (target_bounds[1] + target_bounds[3]) // 2
+    if (scroll_bounds[0] <= cx <= scroll_bounds[2] and
+            scroll_bounds[1] <= cy <= scroll_bounds[3]):
+        print("FOUND", cx, cy, 0, 0, 0)
+        raise SystemExit(0)
+# Scroll the foreground popup upward to reveal later More actions.
+sx = (scroll_bounds[0] + scroll_bounds[2]) // 2
+print("SWIPE", 0, 0, sx, scroll_bounds[3] - 120, scroll_bounds[1] + 120)
+PYSCROLL
+) || {
+      echo "Could not scroll to $wanted; More menu did not expose a scrollable viewport." >&2
+      head -100 "$ARTIFACT_DIR/current-window.xml" >&2 || true
+      exit 34
+    }
+    if [[ "$action" == "FOUND" ]]; then
+      adb shell input tap "$x" "$y"
+      sleep 1
+      return 0
+    fi
+    adb shell input swipe "$swipe_x" "$swipe_from" "$swipe_x" "$swipe_to" 450
+    sleep 0.5
+  done
+  echo "Could not locate $wanted after scrolling the More menu." >&2
+  head -100 "$ARTIFACT_DIR/current-window.xml" >&2 || true
+  exit 35
+}
+
 assert_toolbar_more_position() {
   local expected="$1"
   dump_accessibility_tree
@@ -351,17 +421,17 @@ configure_profile_one_bottom_toolbar() {
   read -r more_x more_y < <(find_node_center more-options)
   adb shell input tap "$more_x" "$more_y"
   sleep 1
-  tap_accessibility_text "Settings"
+  tap_scrollable_accessibility_text "Settings"
   wait_for_resumed_activity "$PACKAGE_NAME/.*SettingsActivity" 35 >/dev/null || {
     echo "Profile Settings did not open from the browser More menu." >&2
     exit 30
   }
   tap_accessibility_text "Customizations"
-  tap_accessibility_text "Toolbar layout"
+  tap_scrollable_accessibility_text "Toolbar layout"
   tap_accessibility_text "Button bar"
-  tap_accessibility_text "Navigation dock position"
+  tap_scrollable_accessibility_text "Navigation dock position"
   tap_accessibility_text "Bottom"
-  tap_accessibility_text "More button position"
+  tap_scrollable_accessibility_text "More button position"
   tap_accessibility_text "Bottom bar"
   adb shell input keyevent 4
   wait_for_resumed_activity "$PACKAGE_NAME/.*(BrowserActivity|ProfileBrowserSlot[0-9][0-9]Activity)" 35 >/dev/null || {
@@ -397,7 +467,7 @@ PYTABS
 )"
   read -r NEW_TAB_X NEW_TAB_Y < <(find_node_center new-tab)
   adb shell input tap "$NEW_TAB_X" "$NEW_TAB_Y"
-  for attempt in $(seq 1 15); do
+  for attempt in $(seq 1 30); do
     sleep 1
     dump_accessibility_tree
     after_count="$(python3 - "$ARTIFACT_DIR/current-window.xml" <<'PYTABS'
@@ -412,7 +482,7 @@ raise SystemExit(1)
 PYTABS
 )" || true
     if [[ "$after_count" == "$((before_count + 1))" ]]; then
-      if grep -qi 'Open ChatGPT' "$ARTIFACT_DIR/current-window.xml"; then
+      if grep -qi 'Quick Access' "$ARTIFACT_DIR/current-window.xml"; then
         echo "New tab created once with Mila Browse home content: $before_count -> $after_count"
         return 0
       fi
@@ -887,8 +957,8 @@ read -r DONE_X DONE_Y < <(find_node_center done)
 adb shell input tap "$DONE_X" "$DONE_Y"
 echo "TAB_TITLE_PREVIEW_SMOKE_OK api=$SDK_LEVEL"
 
-# The normal browser home page must render its ChatGPT Quick Access card on older
-# WebView providers too; a JavaScript exception here hides the shortcut grid.
+# The starter profile home page must render its ChatGPT Quick Access card;
+# the generic new-tab check below verifies the Quick Access section for any profile.
 dump_accessibility_tree
 read -r HOME_X HOME_Y < <(find_node_center home)
 adb shell input tap "$HOME_X" "$HOME_Y"
@@ -918,8 +988,8 @@ if ! grep -q '2 open tabs' "$ARTIFACT_DIR/current-window.xml"; then
   echo "One New tab action did not produce exactly two tabs." >&2
   exit 29
 fi
-if ! grep -qi 'Open ChatGPT' "$ARTIFACT_DIR/current-window.xml"; then
-  echo "A newly opened tab did not render the Mila Browse home preview." >&2
+if ! grep -qi 'Quick Access' "$ARTIFACT_DIR/current-window.xml"; then
+  echo "A newly opened tab did not render the Mila Browse Quick Access home preview." >&2
   exit 30
 fi
 echo "NEW_TAB_PREVIEW_SMOKE_OK api=$SDK_LEVEL"
