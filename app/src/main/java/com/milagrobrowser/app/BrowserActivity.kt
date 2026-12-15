@@ -138,6 +138,7 @@ open class BrowserActivity : MilaActivity(), ProfileSessionOwner {
     private var firstProfileDocumentVisible = false
     private var activeFloatingMenu: PopupWindow? = null
     private var addressSuggestionPopup: PopupWindow? = null
+    private var pendingAddressSuggestion: Runnable? = null
     private var bookmarkFolderFilter: String? = null
     private var tabGroupFilter: String? = null
     private val rendererRecoveryHandler = Handler(Looper.getMainLooper())
@@ -517,7 +518,7 @@ open class BrowserActivity : MilaActivity(), ProfileSessionOwner {
                 override fun beforeTextChanged(s: CharSequence?, start: Int, count: Int, after: Int) = Unit
                 override fun onTextChanged(s: CharSequence?, start: Int, before: Int, count: Int) {
                     if (!isPrivateSession && options.searchSuggestions) {
-                        showAddressSuggestions(s?.toString().orEmpty())
+                        scheduleAddressSuggestions(s?.toString().orEmpty())
                     } else hideAddressSuggestions()
                 }
                 override fun afterTextChanged(s: Editable?) = Unit
@@ -3601,7 +3602,35 @@ open class BrowserActivity : MilaActivity(), ProfileSessionOwner {
         address.clearFocus()
     }
 
+    /**
+     * Search suggestions are intentionally debounced. The previous TextWatcher
+     * rebuilt a PopupWindow and synchronously scanned profile history, quick links,
+     * and bookmarks for every character. That work ran on the UI thread while the
+     * IME was delivering keystrokes, causing long URLs to lose input under load.
+     * Keep typing on the hot path and render suggestions only after the user pauses.
+     */
+    private fun scheduleAddressSuggestions(rawQuery: String) {
+        pendingAddressSuggestion?.let(rendererRecoveryHandler::removeCallbacks)
+        pendingAddressSuggestion = null
+        addressSuggestionPopup?.dismiss()
+        addressSuggestionPopup = null
+        if (!BrowserSuggestionPolicy.shouldShow(options.searchSuggestions, isPrivateSession, address.hasFocus()) ||
+            rawQuery.isBlank() || rawQuery == activeTab?.url || rawQuery == activeTab?.let(::displayTitle)) {
+            return
+        }
+        val task = Runnable {
+            pendingAddressSuggestion = null
+            if (isFinishing || isDestroyed || !::address.isInitialized || !address.hasFocus() ||
+                address.text.toString() != rawQuery) return@Runnable
+            showAddressSuggestions(rawQuery)
+        }
+        pendingAddressSuggestion = task
+        rendererRecoveryHandler.postDelayed(task, 180L)
+    }
+
     private fun hideAddressSuggestions() {
+        pendingAddressSuggestion?.let(rendererRecoveryHandler::removeCallbacks)
+        pendingAddressSuggestion = null
         addressSuggestionPopup?.dismiss()
         addressSuggestionPopup = null
     }
