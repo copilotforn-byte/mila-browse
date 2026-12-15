@@ -147,10 +147,19 @@ jobs:
           printf '%s' "$MILA_RELEASE_KEYSTORE_BASE64" | base64 --decode > "$KEYSTORE"
           chmod 600 "$KEYSTORE"
           mkdir -p artifacts/signed
-          zipalign -f -p 4 \
+          SDK_ROOT="${ANDROID_HOME:-${ANDROID_SDK_ROOT:-}}"
+          if [[ -z "$SDK_ROOT" ]]; then
+            echo "Android SDK root is not configured." >&2
+            exit 1
+          fi
+          ZIPALIGN="$SDK_ROOT/build-tools/37.0.0/zipalign"
+          APKSIGNER="$SDK_ROOT/build-tools/37.0.0/apksigner"
+          test -x "$ZIPALIGN"
+          test -x "$APKSIGNER"
+          "$ZIPALIGN" -f -p 4 \
             artifacts/unsigned/app-release-unsigned.apk \
             "$RUNNER_TEMP/mila-release-aligned.apk"
-          apksigner sign \
+          "$APKSIGNER" sign \
             --v1-signing-enabled false \
             --v2-signing-enabled false \
             --v3-signing-enabled true \
@@ -163,7 +172,8 @@ jobs:
             --lineage signing/mila-release-lineage.bin \
             --out artifacts/signed/MilaBrowse-0.20.85.apk \
             "$RUNNER_TEMP/mila-release-aligned.apk"
-          apksigner verify --verbose --min-sdk-version 28 \
+          "$ZIPALIGN" -c -v 4 artifacts/signed/MilaBrowse-0.20.85.apk
+          "$APKSIGNER" verify --verbose --min-sdk-version 28 \
             artifacts/signed/MilaBrowse-0.20.85.apk
           sha256sum artifacts/signed/MilaBrowse-0.20.85.apk > artifacts/signed/SHA256SUMS.txt
           rm -f "$KEYSTORE" "$RUNNER_TEMP/mila-release-aligned.apk"
