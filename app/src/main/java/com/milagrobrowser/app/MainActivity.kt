@@ -554,15 +554,54 @@ class MainActivity : MilaActivity() {
         tile.isLongClickable = true
         tile.importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
         tile.contentDescription = null
+        var tapDispatched = false
+        var longPressHandled = false
+        var touchMoved = false
+        var downX = 0f
+        var downY = 0f
+        val touchSlop = android.view.ViewConfiguration.get(this).scaledTouchSlop
         tile.setOnTouchListener { _, event ->
-            if (event.actionMasked == android.view.MotionEvent.ACTION_DOWN ||
-                event.actionMasked == android.view.MotionEvent.ACTION_UP) {
-                logProfileRoute("Physical profile tile touch action=${event.actionMasked}")
+            when (event.actionMasked) {
+                android.view.MotionEvent.ACTION_DOWN -> {
+                    tapDispatched = false
+                    longPressHandled = false
+                    touchMoved = false
+                    downX = event.x
+                    downY = event.y
+                    logProfileRoute("Physical profile tile touch down")
+                }
+                android.view.MotionEvent.ACTION_MOVE -> {
+                    if (kotlin.math.abs(event.x - downX) > touchSlop ||
+                        kotlin.math.abs(event.y - downY) > touchSlop) touchMoved = true
+                }
+                android.view.MotionEvent.ACTION_UP -> {
+                    logProfileRoute("Physical profile tile touch up; moved=$touchMoved longPress=$longPressHandled")
+                    // Some GridView/provider combinations deliver DOWN/UP to a clickable
+                    // recycled child without invoking View.performClick(). Dispatch the
+                    // tap here as a guarded fallback; return false so ViewGroup scrolling,
+                    // pressed-state handling and the configured long-press callback remain intact.
+                    if (!touchMoved && !longPressHandled && !tapDispatched) {
+                        tapDispatched = true
+                        logProfileRoute("Dispatching direct ACTION_UP tap for ${profile.title}")
+                        performProfileTileClick(profile, tile)
+                    }
+                }
+                android.view.MotionEvent.ACTION_CANCEL -> {
+                    tapDispatched = true
+                    touchMoved = true
+                }
             }
             false
         }
-        tile.setOnClickListener { performProfileTileClick(profile, tile) }
+        tile.setOnClickListener {
+            if (!tapDispatched && !longPressHandled) {
+                tapDispatched = true
+                performProfileTileClick(profile, tile)
+            }
+        }
         tile.setOnLongClickListener {
+            longPressHandled = true
+            tapDispatched = true
             val position = visibleProfileTilePosition(profile.id, tile)
             if (position == GridView.INVALID_POSITION) {
                 android.util.Log.w("MilaProfileRoute", "Ignored stale long-press on a recycled profile tile")
