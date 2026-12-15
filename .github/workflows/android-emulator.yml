@@ -231,6 +231,9 @@ jobs:
     permissions:
       contents: write
     steps:
+      - name: Check out repository for GitHub CLI release creation
+        uses: actions/checkout@v6
+
       - name: Download signed release APK and checksum
         uses: actions/download-artifact@v4
         with:
