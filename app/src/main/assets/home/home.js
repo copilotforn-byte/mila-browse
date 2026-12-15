@@ -161,7 +161,9 @@
   // The same 23.5% icon radius and icon-first layout as the profile Apps view.
   function renderQuickAccess(items) {
     const root = $('shortcuts');
-    root.replaceChildren();
+    // Element.replaceChildren() is missing from some Android 9 System WebView builds.
+    // textContent clears the same subtree and is supported by the browser's full API range.
+    root.textContent = '';
     const valid = (items || []).filter(item => item && safeUrl(item.url));
     valid.forEach(item => {
       const card = document.createElement('article');

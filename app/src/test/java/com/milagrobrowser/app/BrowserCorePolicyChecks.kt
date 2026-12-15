@@ -69,6 +69,11 @@ fun main() {
     check(MilaBrowserLimits.MAX_PROFILES == 20)
     check(MilaBrowserLimits.MAX_TABS_PER_PROFILE == 20)
     check(MilaBrowserLimits.MAX_WARM_BACKGROUND_TABS == 5)
+    check(StarterProfilePolicy.shouldCreateChatGPT(0, 20))
+    check(StarterProfilePolicy.shouldCreateChatGPT(19, 20))
+    check(!StarterProfilePolicy.shouldCreateChatGPT(20, 20))
+    check(!StarterProfilePolicy.shouldCreateChatGPT(0, 0))
+    check(!StarterProfilePolicy.shouldCreateChatGPT(-1, 20))
     run {
         val plan = BrowserRendererPoolPolicy.plan(
             tabs = listOf(candidate("a", 1)),

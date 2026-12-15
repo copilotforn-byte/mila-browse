@@ -373,6 +373,9 @@ class MainActivity : MilaActivity() {
 
     private fun renderProfiles(forceRebind: Boolean = false) {
         if (!::grid.isInitialized) return
+        // Seed the dedicated ChatGPT profile once, without ever reusing the legacy
+        // compatibility profile's hidden storage or changing existing user profiles.
+        MilaProfileCatalogEngine.ensureStarterChatGPTProfile(this)
         profileAdapter?.refresh(forceRebind)
     }
 

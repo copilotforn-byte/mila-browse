@@ -26,8 +26,10 @@ STORAGE_PAGE = b'''<!doctype html>
   </main>
   <script>
     (function () {
-      const params = new URLSearchParams(location.search);
-      const valueToWrite = params.get('set');
+      // Keep the test value in the path so Android shell text input does not need
+      // to synthesize query punctuation on old emulator keyboard layouts.
+      const pathSegments = location.pathname.split('/').filter(Boolean);
+      const valueToWrite = pathSegments.length > 1 ? decodeURIComponent(pathSegments[1]) : '';
       const storageKey = 'mila-profile-storage-smoke';
       if (valueToWrite) {
         localStorage.setItem(storageKey, valueToWrite);
@@ -73,7 +75,7 @@ class Handler(BaseHTTPRequestHandler):
         if parsed.path == "/":
             self._send(200, "text/html; charset=utf-8", INDEX)
             return
-        if parsed.path == "/storage-check":
+        if parsed.path == "/storage-check" or parsed.path.startswith("/storage-check/"):
             self._send(200, "text/html; charset=utf-8", STORAGE_PAGE)
             return
         if parsed.path == "/report":

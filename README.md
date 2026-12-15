@@ -35,9 +35,9 @@ Mila Browse is a native Android browser built on the device's Android System Web
 
 ## Profiles and isolation
 
-- Up to **20 user-created persistent browser profiles**. There is no preinstalled ChatGPT profile; ChatGPT remains available as a normal website and Quick Access shortcut.
+- Up to **20 persistent browser profiles**, including a first-class ChatGPT starter profile whenever the catalog has room and no ChatGPT profile already exists. The starter uses its own storage identity and opens `https://chatgpt.com`; existing profiles and the hidden legacy compatibility store are never reused or migrated.
 - When the installed provider supports AndroidX WebKit `MULTI_PROFILE`, each WebView is assigned to its exact named profile before settings, clients or navigation are configured.
-- If named profiles are not supported, each profile is routed to its own Android process and unique `WebView.setDataDirectorySuffix`. If a provider advertises named-profile support but its exact profile cannot be assigned, Mila stops that launch instead of silently moving the profile into a new cookie store.
+- If named profiles are not supported, each profile is routed to its own Android process and unique `WebView.setDataDirectorySuffix`. If an existing named profile cannot be verified, Mila stops that launch and keeps its data pinned. Only a verified-new, unassigned profile may use process storage after its empty named entry is successfully deleted.
 - Existing native-profile data remains on the native backend when the provider supports it; fallback process slots are persisted and are never reassigned until their exact WebView data directory has been wiped. One reserved legacy slot does not reduce the 20-profile user limit.
 - Profile document tasks are keyed by a stable per-profile URI. The launcher explicitly foregrounds an existing matching task and creates a new document task only when none exists.
 - Each recycled profile tile has one gesture owner across its full surface, including its logo. Long-press respects the configured Show actions / Open profile / Disabled setting.

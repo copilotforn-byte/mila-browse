@@ -109,37 +109,59 @@ dump_accessibility_tree() {
       && adb shell test -s "$remote_path" >/dev/null 2>&1; then
       if adb pull "$remote_path" "$ARTIFACT_DIR/current-window.xml" >/dev/null 2>&1 \
         && grep -q '<hierarchy' "$ARTIFACT_DIR/current-window.xml"; then
-        # Pixel Launcher can show its own ANR dialog during a cold API 35 boot.
-        # Do not mistake the system dialog for the app's accessibility tree.
-        if grep -q "package=\"$PACKAGE_NAME\"" "$ARTIFACT_DIR/current-window.xml"; then
-          return 0
-        fi
-        if grep -qi "isn't responding" "$ARTIFACT_DIR/current-window.xml"; then
-          read -r WAIT_X WAIT_Y < <(python3 - "$ARTIFACT_DIR/current-window.xml" <<'PYWAIT'
+        # Android's UIAutomator dump can show the app behind a system ANR dialog.
+        # Inspect WindowManager as well; only the emulator's Pixel Launcher is
+        # eligible for dismissal here, never Mila Browse or a website renderer.
+        adb shell dumpsys window windows > "$ARTIFACT_DIR/current-windows.txt" 2>&1 || true
+        if grep -q 'Application Not Responding: com.google.android.apps.nexuslauncher' \
+          "$ARTIFACT_DIR/current-windows.txt"; then
+          local anr_path="/sdcard/mila-anr-window.xml"
+          adb shell rm -f "$anr_path" >/dev/null 2>&1 || true
+          adb shell uiautomator dump "$anr_path" >"$ARTIFACT_DIR/launcher-anr-dump.txt" 2>&1 || true
+          adb pull "$anr_path" "$ARTIFACT_DIR/launcher-anr-window.xml" >/dev/null 2>&1 || true
+          local action_x="" action_y="" action=""
+          read -r action_x action_y action < <(python3 - "$ARTIFACT_DIR/launcher-anr-window.xml" <<'PYANR'
 import re
 import sys
 import xml.etree.ElementTree as ET
-root = ET.parse(sys.argv[1]).getroot()
-for node in root.iter("node"):
-    attrs = node.attrib
-    if attrs.get("text") == "Wait" and attrs.get("clickable") == "true":
-        values = [int(value) for value in re.findall(r"-?\d+", attrs.get("bounds", ""))]
-        if len(values) == 4:
-            print((values[0] + values[2]) // 2, (values[1] + values[3]) // 2)
-            raise SystemExit(0)
+from pathlib import Path
+path = Path(sys.argv[1])
+if path.exists():
+    try:
+        root = ET.parse(path).getroot()
+    except ET.ParseError:
+        root = ET.Element("hierarchy")
+    nodes = list(root.iter("node"))
+    for wanted, action in (("Close app", "CLOSE"), ("Wait", "WAIT")):
+        for node in nodes:
+            attrs = node.attrib
+            if attrs.get("text") == wanted and attrs.get("clickable") == "true":
+                coords = [int(value) for value in re.findall(r"-?\d+", attrs.get("bounds", ""))]
+                if len(coords) == 4:
+                    print((coords[0] + coords[2]) // 2,
+                          (coords[1] + coords[3]) // 2, action)
+                    raise SystemExit(0)
 raise SystemExit(1)
-PYWAIT
+PYANR
           ) || true
-          if [[ -n "${WAIT_X:-}" && -n "${WAIT_Y:-}" ]]; then
-            echo "System launcher is unresponsive; tapping Wait and retrying app window attachment." >&2
-            adb shell input tap "$WAIT_X" "$WAIT_Y" || true
+          if [[ -n "$action_x" && -n "$action_y" && "$action" == "CLOSE" ]]; then
+            echo "Pixel Launcher is unresponsive; dismissing only its system ANR dialog." >&2
+            adb shell input tap "$action_x" "$action_y" >/dev/null 2>&1 || true
+          else
+            echo "Pixel Launcher is unresponsive; restarting only the emulator launcher process." >&2
+            adb shell am force-stop com.google.android.apps.nexuslauncher >/dev/null 2>&1 || true
           fi
+          sleep 2
+          continue
+        fi
+        if grep -q "package=\"$PACKAGE_NAME\"" "$ARTIFACT_DIR/current-window.xml"; then
+          return 0
         fi
       fi
     fi
     sleep 1
   done
-  echo "UIAutomator did not produce an accessibility hierarchy after 20 attempts." >&2
+  echo "UIAutomator did not produce an unobstructed app accessibility hierarchy after 20 attempts." >&2
   tail -40 "$ARTIFACT_DIR/uiautomator-attempt-$attempt.txt" >&2 || true
   adb shell dumpsys activity activities | tail -100 >&2 || true
   exit 5
@@ -166,6 +188,10 @@ elif selector == "address":
     match = fields[0] if fields else None
 elif selector == "new-tab":
     match = next((n for n in nodes if n.attrib.get("content-desc") == "New tab" and n.attrib.get("clickable") == "true"), None)
+elif selector == "home":
+    match = next((n for n in nodes if n.attrib.get("content-desc") == "Home" and n.attrib.get("clickable") == "true"), None)
+elif selector == "starter-chatgpt":
+    match = next((n for n in nodes if n.attrib.get("content-desc", "").startswith("Open ChatGPT profile")), None)
 elif selector == "profile-one":
     match = next((n for n in nodes if n.attrib.get("content-desc", "").startswith("Open MilaCITest profile")), None)
 elif selector == "profile-two":
@@ -238,10 +264,10 @@ for _ in range(60):
                 record.get("jsCookie") != expected_js_cookie):
             continue
         if expected_marker == "EMPTY":
-            if "mila_profile_marker=PROFILE_ONE" in request_cookie or \
-                    "mila_profile_marker=PROFILE_TWO" in request_cookie or \
-                    "mila_profile_js=PROFILE_ONE" in request_cookie or \
-                    "mila_profile_js=PROFILE_TWO" in request_cookie:
+            if "mila_profile_marker=profileone" in request_cookie or \
+                    "mila_profile_marker=profiletwo" in request_cookie or \
+                    "mila_profile_js=profileone" in request_cookie or \
+                    "mila_profile_js=profiletwo" in request_cookie:
                 continue
         else:
             if (f"mila_profile_marker={expected_marker}" not in request_cookie or
@@ -279,6 +305,20 @@ open_profile_tile() {
 }
 
 sleep 2
+dump_accessibility_tree
+if ! grep -q 'Open ChatGPT profile' "$ARTIFACT_DIR/current-window.xml"; then
+  echo "The first-run ChatGPT profile was not present on the profile dashboard." >&2
+  exit 19
+fi
+open_profile_tile starter-chatgpt
+sleep 2
+dump_accessibility_tree
+if ! grep -q 'ChatGPT' "$ARTIFACT_DIR/current-window.xml"; then
+  echo "The built-in ChatGPT profile did not expose its browser identity." >&2
+  exit 20
+fi
+echo "CHATGPT_STARTER_PROFILE_OPEN_OK api=$SDK_LEVEL"
+bring_dashboard
 dump_accessibility_tree
 read -r NEW_X NEW_Y < <(find_node_center new)
 adb shell input tap "$NEW_X" "$NEW_Y"
@@ -350,12 +390,37 @@ if [[ "$HTTP_PAGE_LOADED" != true ]]; then
 fi
 echo "HTTP_SMOKE_OK api=$SDK_LEVEL"
 
+# The normal browser home page must render its ChatGPT Quick Access card on older
+# WebView providers too; a JavaScript exception here hides the shortcut grid.
+dump_accessibility_tree
+read -r HOME_X HOME_Y < <(find_node_center home)
+adb shell input tap "$HOME_X" "$HOME_Y"
+HOME_QUICK_ACCESS=false
+for attempt in $(seq 1 30); do
+  dump_accessibility_tree
+  if grep -qi 'Open ChatGPT' "$ARTIFACT_DIR/current-window.xml"; then
+    HOME_QUICK_ACCESS=true
+    break
+  fi
+  sleep 1
+done
+if [[ "$HOME_QUICK_ACCESS" != true ]]; then
+  echo "The profile home page did not expose its ChatGPT Quick Access card." >&2
+  exit 21
+fi
+adb logcat -d -v threadtime > "$ARTIFACT_DIR/home-logcat.txt"
+if grep -q 'root.replaceChildren is not a function' "$ARTIFACT_DIR/home-logcat.txt"; then
+  echo "The profile home page hit an unsupported DOM method." >&2
+  exit 22
+fi
+echo "HOME_QUICK_ACCESS_SMOKE_OK api=$SDK_LEVEL"
+
 # Verify two user profiles do not share WebView cookies or localStorage and
 # both retain their own values after switching browser tasks.
 open_new_tab
 REPORT_OFFSET="$(report_offset)"
-navigate_to_fixture "$HTTP_BASE_URL/storage-check?set=PROFILE_ONE"
-wait_for_storage_report PROFILE_ONE PROFILE_ONE PROFILE_ONE PROFILE_ONE "$REPORT_OFFSET"
+navigate_to_fixture "$HTTP_BASE_URL/storage-check/profileone"
+wait_for_storage_report profileone profileone profileone profileone "$REPORT_OFFSET"
 
 # Keep the first browser task alive while bringing the separate dashboard task forward.
 bring_dashboard
@@ -384,8 +449,8 @@ wait_for_storage_report EMPTY EMPTY EMPTY EMPTY "$REPORT_OFFSET"
 
 open_new_tab
 REPORT_OFFSET="$(report_offset)"
-navigate_to_fixture "$HTTP_BASE_URL/storage-check?set=PROFILE_TWO"
-wait_for_storage_report PROFILE_TWO PROFILE_TWO PROFILE_TWO PROFILE_TWO "$REPORT_OFFSET"
+navigate_to_fixture "$HTTP_BASE_URL/storage-check/profiletwo"
+wait_for_storage_report profiletwo profiletwo profiletwo profiletwo "$REPORT_OFFSET"
 
 # Reopen profile one and confirm its values survived switching to profile two.
 bring_dashboard
@@ -393,7 +458,7 @@ open_profile_tile profile-one
 open_new_tab
 REPORT_OFFSET="$(report_offset)"
 navigate_to_fixture "$HTTP_BASE_URL/storage-check"
-wait_for_storage_report PROFILE_ONE PROFILE_ONE PROFILE_ONE PROFILE_ONE "$REPORT_OFFSET"
+wait_for_storage_report profileone profileone profileone profileone "$REPORT_OFFSET"
 
 # Reopen profile two and confirm its values also survived the reverse switch.
 bring_dashboard
@@ -401,7 +466,7 @@ open_profile_tile profile-two
 open_new_tab
 REPORT_OFFSET="$(report_offset)"
 navigate_to_fixture "$HTTP_BASE_URL/storage-check"
-wait_for_storage_report PROFILE_TWO PROFILE_TWO PROFILE_TWO PROFILE_TWO "$REPORT_OFFSET"
+wait_for_storage_report profiletwo profiletwo profiletwo profiletwo "$REPORT_OFFSET"
 
 echo "PROFILE_ISOLATION_SMOKE_OK api=$SDK_LEVEL"
 

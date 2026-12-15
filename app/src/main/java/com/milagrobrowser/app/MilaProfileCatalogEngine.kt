@@ -29,6 +29,7 @@ internal object MilaProfileCatalogEngine {
     private const val OPEN_COUNT = "open_count_"
     private const val PROFILE_ORDER = "profile_order"
     private const val SORT_MODE = "profile_sort_mode"
+    private const val CHATGPT_STARTER_CREATED = "starter_chatgpt_profile_created"
 
     private val mutationLock = Any()
     private val sortModes = setOf(
@@ -152,6 +153,53 @@ internal object MilaProfileCatalogEngine {
         return true
     }
 
+    /**
+     * Add a first-class ChatGPT profile without ever reusing the hidden legacy default.
+     * Existing visible profiles and their storage assignments remain untouched. If a
+     * profile already named ChatGPT exists, adopt it rather than creating a duplicate.
+     * The one-time marker stays false when the user is at capacity, allowing a later
+     * dashboard refresh after a profile is removed to seed the starter safely.
+     */
+    fun ensureStarterChatGPTProfile(context: Context): BrowserProfile? = synchronized(mutationLock) {
+        val store = prefs(context)
+        if (store.getBoolean(CHATGPT_STARTER_CREATED, false)) return@synchronized null
+        val ids = store.getStringSet(IDS, emptySet()).orEmpty().toMutableSet()
+        val visibleIds = ids.filterNot { it == DEFAULT_PROFILE_ID }
+        val existingChatGpt = visibleIds.firstOrNull { id ->
+            store.getString(TITLE + id, null).orEmpty().equals("ChatGPT", ignoreCase = true)
+        }
+        if (existingChatGpt != null) {
+            store.edit(commit = true) { putBoolean(CHATGPT_STARTER_CREATED, true) }
+            return@synchronized null
+        }
+        if (!StarterProfilePolicy.shouldCreateChatGPT(visibleIds.size, MAX_PROFILES)) {
+            return@synchronized null
+        }
+
+        var id: String
+        do {
+            id = "mila_" + UUID.randomUUID().toString().replace("-", "")
+        } while (id in ids)
+        ids += id
+        val newestStored = ids.asSequence().map { store.getLong(CREATED_AT + it, 0L) }.maxOrNull() ?: 0L
+        val createdAt = maxOf(System.currentTimeMillis(), newestStored + 1L)
+        val chatGptColor = Palette.ACCENT_NAMES.indexOf("Violet").takeIf { it >= 0 } ?: 0
+        store.edit(commit = true) {
+            putStringSet(IDS, ids)
+                .putString(TITLE + id, "ChatGPT")
+                .putInt(COLOR + id, chatGptColor)
+                .putString(ICON + id, "chatgpt")
+                .putLong(CREATED_AT + id, createdAt)
+                .putBoolean("restore_session_$id", true)
+                .putBoolean(CHATGPT_STARTER_CREATED, true)
+        }
+        // The first open of this dedicated profile enters ChatGPT directly. Home and
+        // Quick Access remain available inside the browser, and session restore takes
+        // over after the user begins browsing.
+        MilaBrowserSessionEngine.saveLastUrl(context, id, "https://chatgpt.com", commit = true)
+        BrowserProfile(id, "ChatGPT", chatGptColor, "chatgpt", createdAt = createdAt)
+    }
+
     fun create(
         context: Context,
         title: String,
@@ -230,6 +278,11 @@ internal object MilaProfileCatalogEngine {
     }
 
 
+}
+
+internal object StarterProfilePolicy {
+    fun shouldCreateChatGPT(visibleProfileCount: Int, maximumProfiles: Int): Boolean =
+        maximumProfiles > 0 && visibleProfileCount >= 0 && visibleProfileCount < maximumProfiles
 }
 
 internal object ProfileOrderPolicy {

@@ -103,9 +103,9 @@ internal object MilaBrowserSessionEngine {
     fun lastUrl(context: Context, profileId: String): String? =
         preferences(context).getString(LAST_URL_PREFIX + profileId, null)
 
-    fun saveLastUrl(context: Context, profileId: String, url: String) {
+    fun saveLastUrl(context: Context, profileId: String, url: String, commit: Boolean = false) {
         if (profileId.isBlank() || url.isBlank()) return
-        preferences(context).edit { putString(LAST_URL_PREFIX + profileId, url) }
+        preferences(context).edit(commit = commit) { putString(LAST_URL_PREFIX + profileId, url) }
     }
 
     fun clearLastUrl(context: Context, profileId: String) {
