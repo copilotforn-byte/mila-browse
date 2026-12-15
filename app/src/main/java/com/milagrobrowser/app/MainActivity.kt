@@ -239,7 +239,10 @@ class MainActivity : MilaActivity() {
         grid.adapter = profileAdapter
         grid.descendantFocusability = ViewGroup.FOCUS_AFTER_DESCENDANTS
         grid.setOnItemClickListener { _, _, position, _ ->
-            if (!reorderMode) profileAdapter?.itemAt(position)?.let(::openProfile)
+            if (!reorderMode) profileAdapter?.itemAt(position)?.let { profile ->
+                logProfileRoute("GridView item callback received for ${profile.title} at $position")
+                openProfile(profile)
+            }
         }
         grid.setOnItemLongClickListener { _, itemView, position, _ ->
             val profile = profileAdapter?.itemAt(position) ?: return@setOnItemLongClickListener false
@@ -396,6 +399,7 @@ class MainActivity : MilaActivity() {
         }
         override fun getCount(): Int = items.size
         fun itemAt(position: Int): BrowserProfile? = items.getOrNull(position)
+        fun positionOf(profileId: String): Int = items.indexOfFirst { it.id == profileId }
         override fun getItem(position: Int): Any? = itemAt(position)
         override fun getItemId(position: Int): Long = items[position].id.hashCode().toLong()
         override fun getView(position: Int, convertView: View?, parent: android.view.ViewGroup): View {
@@ -550,15 +554,18 @@ class MainActivity : MilaActivity() {
         tile.isLongClickable = true
         tile.importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
         tile.contentDescription = null
-        tile.setOnClickListener {
-            val position = grid.getPositionForView(tile)
-            if (position != GridView.INVALID_POSITION && profileAdapter?.itemAt(position)?.id == profile.id) {
-                grid.performItemClick(tile, position, profile.id.hashCode().toLong())
+        tile.setOnTouchListener { _, event ->
+            if (event.actionMasked == android.view.MotionEvent.ACTION_DOWN ||
+                event.actionMasked == android.view.MotionEvent.ACTION_UP) {
+                logProfileRoute("Physical profile tile touch action=${event.actionMasked}")
             }
+            false
         }
+        tile.setOnClickListener { performProfileTileClick(profile, tile) }
         tile.setOnLongClickListener {
-            val position = grid.getPositionForView(tile)
-            if (position == GridView.INVALID_POSITION || profileAdapter?.itemAt(position)?.id != profile.id) {
+            val position = visibleProfileTilePosition(profile.id, tile)
+            if (position == GridView.INVALID_POSITION) {
+                android.util.Log.w("MilaProfileRoute", "Ignored stale long-press on a recycled profile tile")
                 false
             } else {
                 handleProfileLongPress(profile, tile)
@@ -800,7 +807,7 @@ class MainActivity : MilaActivity() {
             return when (action) {
                 AccessibilityNodeInfoCompat.ACTION_CLICK -> {
                     if (reorderMode) return false
-                    val handled = grid.performItemClick(tile, position, profile.id.hashCode().toLong())
+                    val handled = performProfileTileClick(profile, tile)
                     if (handled) sendEventForVirtualView(
                         virtualViewId,
                         android.view.accessibility.AccessibilityEvent.TYPE_VIEW_CLICKED
@@ -818,6 +825,40 @@ class MainActivity : MilaActivity() {
                 else -> false
             }
         }
+    }
+
+    private fun logProfileRoute(message: String) {
+        if (applicationInfo.flags and android.content.pm.ApplicationInfo.FLAG_DEBUGGABLE != 0) {
+            android.util.Log.i("MilaProfileRoute", message)
+        }
+    }
+
+    /** Resolve a visible adapter row and verify it still owns the recycled view. */
+    private fun visibleProfileTilePosition(profileId: String, tile: ProfileTileFrame): Int {
+        val position = profileAdapter?.positionOf(profileId) ?: GridView.INVALID_POSITION
+        val childIndex = position - grid.firstVisiblePosition
+        if (position == GridView.INVALID_POSITION || childIndex !in 0 until grid.childCount) {
+            logProfileRoute("Profile tile $profileId is not visible: position=$position first=${grid.firstVisiblePosition} childIndex=$childIndex childCount=${grid.childCount}")
+            return GridView.INVALID_POSITION
+        }
+        val ownsView = grid.getChildAt(childIndex) === tile && profileAdapter?.itemAt(position)?.id == profileId
+        if (!ownsView) logProfileRoute("Profile tile $profileId no longer owns child index $childIndex")
+        return if (ownsView) position else GridView.INVALID_POSITION
+    }
+
+    /** Route touch and virtual accessibility clicks through the same AdapterView callback. */
+    private fun performProfileTileClick(profile: BrowserProfile, tile: ProfileTileFrame): Boolean {
+        if (reorderMode) return false
+        val position = visibleProfileTilePosition(profile.id, tile)
+        if (position == GridView.INVALID_POSITION) {
+            android.util.Log.w("MilaProfileRoute", "Ignored stale click on a recycled profile tile")
+            return false
+        }
+        logProfileRoute("Dispatching profile tile click at adapter position $position")
+        val handled = grid.performItemClick(tile, position, profile.id.hashCode().toLong())
+        logProfileRoute("Profile tile click dispatched: $handled")
+        if (!handled) openProfile(profile)
+        return true
     }
 
     private fun handleProfileLongPress(profile: BrowserProfile, tile: ProfileTileFrame): Boolean {
@@ -994,6 +1035,7 @@ class MainActivity : MilaActivity() {
 
     @android.annotation.SuppressLint("RequiresFeature")
     private fun openProfile(profile: BrowserProfile) {
+        logProfileRoute("openProfile entered for ${profile.title}")
         if (!openingProfileIds.add(profile.id)) return
         val current = Profiles.all(this).firstOrNull { it.id == profile.id }
         if (current == null) {
@@ -1003,7 +1045,9 @@ class MainActivity : MilaActivity() {
             return
         }
         val app = application as MilaApplication
+        logProfileRoute("Requesting WebView startup gate for ${current.title}")
         app.afterWebViewStartup {
+            logProfileRoute("WebView startup gate released for ${current.title}")
             runOnUiThread {
                 try {
                     if (isFinishing || isDestroyed) return@runOnUiThread

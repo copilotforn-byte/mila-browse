@@ -115,6 +115,7 @@ class MilaApplication : Application() {
                 false
             }
         }
+        android.util.Log.i("MilaWebViewStartup", "Startup callback ${if (runNow) "running immediately" else "queued"}; process=${Application.getProcessName()}")
         if (runNow) callback()
     }
 
@@ -123,6 +124,7 @@ class MilaApplication : Application() {
             webViewStartupComplete = true
             startupCallbacks.toList().also { startupCallbacks.clear() }
         }
+        android.util.Log.i("MilaWebViewStartup", "Startup complete; releasing ${callbacks.size} queued callbacks in ${Application.getProcessName()}")
         callbacks.forEach { callback -> callback() }
     }
 
