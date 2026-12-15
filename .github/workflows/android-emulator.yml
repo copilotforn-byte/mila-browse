@@ -116,8 +116,7 @@ jobs:
             echo "SIGNED_RELEASE_UPGRADE_INSTALL_OK api=$(adb shell getprop ro.build.version.sdk | tr -d '\\r')"
 
             echo "Testing the signed, minified release APK"
-            MILA_ARTIFACT_ROOT=artifacts/release \
-              bash scripts/android-emulator-smoke.sh artifacts/apk/MilaBrowse-0.20.84.apk
+            MILA_ARTIFACT_ROOT=artifacts/release bash scripts/android-emulator-smoke.sh artifacts/apk/MilaBrowse-0.20.84.apk
 
       - name: Preserve emulator evidence
         if: always()
